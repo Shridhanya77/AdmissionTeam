@@ -1,0 +1,53 @@
+{% load i18n static %}
+<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'en-us' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% translate "Sign in" %} | BoardingEdu</title>
+  <link rel="icon" href="{% static 'admin/img/boardingedu-logo.jpeg' %}" type="image/jpeg">
+  <link rel="stylesheet" href="{% static 'admin/css/boardingedu_admin.css' %}">
+</head>
+<body class="be-login-page">
+  <main class="be-login">
+    <section class="be-login__intro">
+      <img src="{% static 'admin/img/boardingedu-logo.jpeg' %}" alt="" width="72" height="72">
+      <p>BoardingEdu</p>
+      <h1>School administration</h1>
+      <span>Sign in to approve schools, update listings, and manage the admission leads sent to them.</span>
+    </section>
+    <section class="be-login__form">
+      <h2>{% translate "Sign in" %}</h2>
+      <p>{% translate "Use the username or email on the account." %}</p>
+
+      {% if form.non_field_errors %}
+        {% for error in form.non_field_errors %}
+          <p class="be-login__error">{{ error }}</p>
+        {% endfor %}
+      {% endif %}
+      {% if form.errors and not form.non_field_errors %}
+        <p class="be-login__error">{% translate "Please correct the errors below." %}</p>
+      {% endif %}
+      {% if user.is_authenticated %}
+        <p class="be-login__error">
+          {% blocktranslate trimmed %}
+            You are signed in as {{ username }}, but this account cannot open the control panel.
+          {% endblocktranslate %}
+        </p>
+      {% endif %}
+
+      <form action="{{ app_path }}" method="post">
+        {% csrf_token %}
+        <label for="id_username">{{ form.username.label }}</label>
+        {{ form.username.errors }}
+        {{ form.username }}
+        <label for="id_password">{{ form.password.label }}</label>
+        {{ form.password.errors }}
+        {{ form.password }}
+        <input type="hidden" name="next" value="{{ next }}">
+        <button type="submit">{% translate "Sign in" %}</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

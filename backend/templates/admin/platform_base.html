@@ -1,0 +1,128 @@
+{% load i18n static %}
+<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'en-us' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ title }} | BoardingEdu{% endblock %}</title>
+  <link rel="icon" href="{% static 'admin/img/boardingedu-logo.jpeg' %}" type="image/jpeg">
+  <link rel="stylesheet" href="{% static 'admin/css/boardingedu_admin.css' %}">
+  <script
+    src="{% static 'admin/js/panel-notifications.js' %}"
+    data-endpoint="{% url 'admin:panel_notifications' %}"
+    data-user-id="{{ user.pk }}"
+    defer
+  ></script>
+</head>
+<body class="be-panel-app">
+  <div class="be-shell">
+    <aside class="be-side">
+      <a class="be-side__brand" href="{% url 'admin:index' %}">
+        <img src="{% static 'admin/img/boardingedu-logo.jpeg' %}" alt="" width="36" height="36">
+        <span><strong>BoardingEdu</strong><small>Control panel</small></span>
+      </a>
+      <nav>
+        {% if user.is_superuser or user.role == "SUPER_ADMIN" or user.role == "STAFF_ADMIN" %}
+          <a class="{% if request.resolver_match.url_name == 'index' %}is-active{% endif %}" href="{% url 'admin:index' %}">Home</a>
+          <details class="be-side__group" open>
+            <summary>Schools</summary>
+            <a href="{% url 'admin:schools_school_changelist' %}">All schools</a>
+            <a href="{% url 'admin:schools_school_changelist' %}?verification_status__exact=VERIFIED">Approved schools</a>
+            <a href="{% url 'admin:schools_school_changelist' %}?is_featured__exact=1">Featured schools</a>
+            <a href="{% url 'admin:index' %}?section=popularity">Top &amp; popularity rankings</a>
+            <a href="{% url 'admin:index' %}?section=pending">Pending applications</a>
+          </details>
+          <p>Moderation</p>
+          <a href="{% url 'admin:index' %}?section=reviews">Reviews</a>
+          <p>Admissions</p>
+          <a class="{% if request.resolver_match.url_name == 'admissions_admissionenquiry_changelist' %}is-active{% endif %}" href="{% url 'admin:admissions_admissionenquiry_changelist' %}">Admission leads</a>
+          <a class="{% if request.resolver_match.url_name == 'admissions_counsellingrequest_changelist' %}is-active{% endif %}" href="{% url 'admin:admissions_counsellingrequest_changelist' %}">Counselling requests</a>
+          {% if user.is_superuser or user.role == "SUPER_ADMIN" %}
+            <p>People</p>
+            <a href="{% url 'admin:index' %}?section=users">All users</a>
+            <a class="{% if request.GET.role__exact == 'SCHOOL_ADMIN' %}is-active{% endif %}" href="{% url 'admin:users_user_changelist' %}?role__exact=SCHOOL_ADMIN">School administrators</a>
+            <a class="{% if request.resolver_match.url_name == 'records_index' %}is-active{% endif %}" href="{% url 'admin:records_index' %}">All records</a>
+          {% endif %}
+        {% else %}
+          <a
+            class="{% if request.resolver_match.url_name == 'school_workspace' %}is-active{% endif %}"
+            href="{% url 'admin:school_workspace' %}"
+            {% if request.resolver_match.url_name == 'school_workspace' %}aria-current="page"{% endif %}
+          >Home</a>
+          <a
+            class="{% if request.resolver_match.url_name == 'records_index' %}is-active{% endif %}"
+            href="{% url 'admin:records_index' %}"
+            {% if request.resolver_match.url_name == 'records_index' %}aria-current="page"{% endif %}
+          >All records</a>
+          <a
+            class="{% if request.resolver_match.url_name == 'schools_school_changelist' %}is-active{% endif %}"
+            href="{% url 'admin:schools_school_changelist' %}"
+            {% if request.resolver_match.url_name == 'schools_school_changelist' %}aria-current="page"{% endif %}
+          >School profile</a>
+          <a
+            class="{% if request.resolver_match.url_name == 'admissions_admissionenquiry_changelist' %}is-active{% endif %}"
+            href="{% url 'admin:admissions_admissionenquiry_changelist' %}"
+            {% if request.resolver_match.url_name == 'admissions_admissionenquiry_changelist' %}aria-current="page"{% endif %}
+          >Leads</a>
+          <a
+            href="{% url 'admin:school_workspace' %}?section=facilities"
+          >Facilities</a>
+          <a
+            href="{% url 'admin:school_workspace' %}?section=grades"
+          >Grades</a>
+          <a
+            href="{% url 'admin:school_workspace' %}?section=fees"
+          >Fees</a>
+          <a href="{% url 'admin:school_workspace' %}?section=photographs">Photographs</a>
+          <a href="{% url 'admin:school_workspace' %}?section=documents">Brochure &amp; documents</a>
+          <a href="{% url 'admin:school_workspace' %}?section=reviews">Reviews</a>
+        {% endif %}
+      </nav>
+    </aside>
+    <div class="be-main">
+      <header class="be-top">
+        <h1>
+          {% if request.resolver_match.url_name == "admissions_admissionenquiry_changelist" %}
+            Admission leads
+          {% elif request.resolver_match.url_name == "admissions_counsellingrequest_changelist" %}
+            Counselling requests
+          {% elif request.resolver_match.url_name == "reviews_review_changelist" %}
+            Reviews
+          {% elif request.resolver_match.url_name == "schools_schoolpopularity_changelist" %}
+            Top &amp; popularity rankings
+          {% elif request.resolver_match.url_name == "schools_schoolengagementchangelist" %}
+            Engagement events
+          {% elif request.resolver_match.url_name == "schools_schoolengagementweight_changelist" %}
+            Scoring weights
+          {% elif request.resolver_match.url_name == "users_user_changelist" %}
+            {% if request.GET.role__exact == "SCHOOL_ADMIN" %}School administrators{% else %}All users{% endif %}
+          {% elif request.resolver_match.url_name == "records_index" %}
+            All records
+          {% else %}
+            {% block page_heading %}{{ title }}{% endblock %}
+          {% endif %}
+        </h1>
+        <div class="be-top__user">
+          <span>
+            <strong>{{ user.get_full_name|default:user.get_username }}</strong>
+            <small>{{ user.get_role_display }}</small>
+          </span>
+          <form method="post" action="{% url 'admin:boardingedu_logout' %}">
+            {% csrf_token %}
+            <button type="submit">{% translate "Log out" %}</button>
+          </form>
+        </div>
+      </header>
+      <main>
+        {% if messages %}
+          {% for message in messages %}
+            <p class="be-flash">{{ message }}</p>
+          {% endfor %}
+        {% endif %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  <script src="{% get_static_prefix %}admin/js/sidebar-scroll.js?v=3" defer></script>
+</body>
+</html>

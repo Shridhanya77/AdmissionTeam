@@ -1,0 +1,183 @@
+{% extends "admin/platform_base.html" %}
+{% load i18n school_cards %}
+
+{% block page_heading %}{% translate "Home" %}{% endblock %}
+
+{% block content %}
+{% with s=boardingedu_stats %}
+{% if s.section != "overview" %}
+<section class="be-directory be-home-section" aria-label="Admin home section">
+  {% if s.section == "popularity" %}
+  <header><h2>School popularity rankings</h2><a href="{% url 'admin:schools_schoolpopularity_changelist' %}">Open popularity records</a></header>
+  <div class="be-home-table-wrap"><table class="be-home-table"><thead><tr><th>Rank</th><th>School</th><th>Popularity score</th><th>Views</th><th>Enquiries</th><th>Actions</th></tr></thead><tbody>
+  {% for row in s.popular_schools %}<tr><td>{{ forloop.counter }}</td><td><strong>{{ row.school.school_name }}</strong></td><td>{{ row.popularity_score }}</td><td>{{ row.unique_school_views }}</td><td>{{ row.unique_enquiries }}</td><td><a class="be-table-edit" href="{% url 'admin:schools_schoolpopularity_change' row.pk %}">Edit</a></td></tr>{% empty %}<tr><td colspan="6">Popularity rankings are not calculated yet.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% elif s.section == "pending" %}
+  <header><h2>Pending school applications</h2><a href="{% url 'admin:schools_school_verification_queue' %}">Open full verification queue</a></header>
+  <div class="be-home-table-wrap"><table class="be-home-table"><thead><tr><th>School</th><th>Location</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+  {% for school in s.pending_schools %}<tr>
+    <td><strong>{{ school.school_name }}</strong><small>{{ school.school_code }}</small></td>
+    <td>{{ school.city_name }}, {{ school.state_name }}</td>
+    <td><span class="be-status be-status--pending">Pending review</span></td>
+    <td>
+      <form method="post" action="{% url 'admin:school_action' %}" class="be-inline-action">
+        {% csrf_token %}
+        <input type="hidden" name="school_id" value="{{ school.object.pk }}">
+        <select name="status" aria-label="Verification status">
+          <option value="PENDING" selected>Pending</option>
+          <option value="VERIFIED">Approve</option>
+          <option value="UNVERIFIED">Reject</option>
+        </select>
+        <textarea name="note" maxlength="1000" rows="2" placeholder="Review note"></textarea>
+        <button type="submit" name="action" value="approve" class="be-table-approve">Save decision</button>
+        <a class="be-table-edit" href="{% url 'admin:schools_school_change' school.object.pk %}">Edit</a>
+      </form>
+    </td>
+  </tr>{% empty %}<tr><td colspan="4">No pending school applications.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% elif s.section == "reviews" %}
+  <header><h2>Reviews</h2><a href="{% url 'admin:reviews_review_changelist' %}">Open review moderation</a></header>
+  <div class="be-home-table-wrap"><table class="be-home-table"><thead><tr><th>School</th><th>Review</th><th>Rating</th><th>Status</th><th>Moderation</th></tr></thead><tbody>
+  {% for review in s.section_reviews %}<tr><td><strong>{{ review.school.school_name }}</strong><small>{{ review.display_name }}</small></td><td>{{ review.title|default:"School review"|truncatechars:50 }}<small>{{ review.body|truncatechars:100 }}</small></td><td>{{ review.rating }}/5</td><td>{{ review.status }}</td><td>
+  {% if review.status == "PENDING" %}
+  <form method="post" action="{% url 'admin:review_action' %}" class="be-inline-action">
+    {% csrf_token %}
+    <input type="hidden" name="review_id" value="{{ review.review_id }}">
+    <button type="submit" name="action" value="approve" class="be-table-approve">Approve / Publish</button>
+    <button type="submit" name="action" value="reject" class="be-table-reject">Reject</button>
+  </form>
+  {% else %}
+  <a class="be-table-edit" href="{% url 'admin:reviews_review_change' review.review_id %}">View</a>
+  {% endif %}
+  </td></tr>{% empty %}<tr><td colspan="5">No reviews found.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% elif s.section == "users" %}
+  <header><h2>Users</h2><a href="{% url 'admin:users_user_changelist' %}">Open full user records</a></header>
+  <div class="be-home-table-wrap"><table class="be-home-table"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+  {% for app_user in s.section_users %}<tr><td><strong>{{ app_user.get_full_name|default:"No name" }}</strong><small>{{ app_user.email|default:"No email" }}</small></td><td>{{ app_user.username }}</td><td>{{ app_user.get_role_display }}</td><td>{% if app_user.is_active %}Active{% else %}Inactive{% endif %}</td><td><a class="be-table-edit" href="{% url 'admin:users_user_change' app_user.pk %}">Edit</a></td></tr>{% empty %}<tr><td colspan="5">No users found.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% endif %}
+</section>
+{% else %}
+<section class="be-home-stats">
+  <a href="{% url 'admin:schools_school_changelist' %}"><span>Schools</span><strong>{{ s.school_total }}</strong></a>
+  <a href="{% url 'admin:schools_school_changelist' %}?verification_status__exact=VERIFIED"><span>Approved</span><strong>{{ s.verification.verified }}</strong></a>
+  <a href="{% url 'admin:index' %}?section=pending"><span>Pending school applications</span><strong>{{ s.verification.pending }}</strong></a>
+  <a href="{% url 'admin:schools_school_changelist' %}?is_featured__exact=1"><span>Featured schools</span><strong>{{ s.featured_schools }}</strong></a>
+  <a href="{% url 'admin:index' %}?section=popularity"><span>Popularity rankings</span><strong>{{ s.popularity_rows }}</strong></a>
+  <a href="{% url 'admin:index' %}?section=reviews"><span>Reviews</span><strong>{{ s.total_reviews }}</strong></a>
+  <a href="{% url 'admin:admissions_admissionenquiry_changelist' %}"><span>Admission leads</span><strong>{{ s.enquiry_new }}</strong></a>
+  <a href="{% url 'admin:admissions_counsellingrequest_changelist' %}"><span>Counselling requests</span><strong>{{ s.new_counselling }}</strong></a>
+</section>
+
+{% if s.verification.pending %}
+<section class="be-directory" role="status">
+  <header>
+    <h2>New school applications need review</h2>
+    <a href="{% url 'admin:index' %}?section=pending">Review applications</a>
+    <a href="{% url 'admin:schools_school_verification_queue' %}">Open verification queue</a>
+  </header>
+  <p>{{ s.verification.pending }} school application{{ s.verification.pending|pluralize }} {{ s.verification.pending|yesno:"is,are" }} waiting for approval.</p>
+</section>
+{% endif %}
+
+<section class="be-admin-analytics" aria-label="Platform statistics and graphs">
+  <article class="be-analytics-card be-analytics-card--trend">
+    <header class="be-analytics-card__header">
+      <div>
+        <span>ADMISSIONS</span>
+        <h2>New enquiry trend</h2>
+      </div>
+      <strong>Last 6 months</strong>
+    </header>
+    <div
+      class="be-enquiry-chart"
+      role="img"
+      aria-label="Monthly new admission enquiries: {% for month in s.months %}{{ month.label }} {{ month.value }}{% if not forloop.last %}, {% endif %}{% endfor %}"
+    >
+      {% for month in s.months %}
+        <div class="be-enquiry-chart__month">
+          <strong>{{ month.value }}</strong>
+          <div class="be-enquiry-chart__track">
+            <span style="height: {{ month.pct }}%"></span>
+          </div>
+          <span class="be-enquiry-chart__label">{{ month.label }}</span>
+        </div>
+      {% endfor %}
+    </div>
+    <p class="be-analytics-card__note">New admission enquiries received per month.</p>
+  </article>
+
+  <article class="be-analytics-card be-analytics-card--distribution">
+    <section>
+      <header class="be-analytics-card__header">
+        <div>
+          <span>SCHOOL DIRECTORY</span>
+          <h2>Verification status</h2>
+        </div>
+        <strong>{{ s.school_total }} total</strong>
+      </header>
+      <div
+        class="be-segmented-chart"
+        role="img"
+        aria-label="{{ s.verification.verified }} verified, {{ s.verification.pending }} pending, {{ s.verification.unverified }} unverified schools"
+      >
+        <span class="be-segmented-chart__verified" style="width: {{ s.verification.verified_pct }}%"></span>
+        <span class="be-segmented-chart__pending" style="width: {{ s.verification.pending_pct }}%"></span>
+        <span class="be-segmented-chart__unverified" style="width: {{ s.verification.unverified_pct }}%"></span>
+      </div>
+      <ul class="be-chart-legend">
+        <li><span class="be-chart-legend__swatch be-chart-legend__swatch--verified"></span><span>Verified</span><strong>{{ s.verification.verified }}</strong></li>
+        <li><span class="be-chart-legend__swatch be-chart-legend__swatch--pending"></span><span>Pending</span><strong>{{ s.verification.pending }}</strong></li>
+        <li><span class="be-chart-legend__swatch be-chart-legend__swatch--unverified"></span><span>Unverified</span><strong>{{ s.verification.unverified }}</strong></li>
+      </ul>
+    </section>
+
+    <section>
+      <header class="be-analytics-card__header">
+        <div>
+          <span>PARENT FEEDBACK</span>
+          <h2>Review moderation</h2>
+        </div>
+        <strong>{{ s.total_reviews }} total</strong>
+      </header>
+      <div
+        class="be-segmented-chart"
+        role="img"
+        aria-label="{% for status in s.review_status %}{{ status.value }} {{ status.label|lower }} reviews{% if not forloop.last %}, {% endif %}{% endfor %}"
+      >
+        {% for status in s.review_status %}
+          <span class="be-segmented-chart__review be-segmented-chart__review--{{ status.label|lower }}" style="width: {{ status.pct }}%"></span>
+        {% endfor %}
+      </div>
+      <ul class="be-chart-legend">
+        {% for status in s.review_status %}
+          <li><span class="be-chart-legend__swatch be-chart-legend__swatch--review-{{ status.label|lower }}"></span><span>{{ status.label }}</span><strong>{{ status.value }}</strong></li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section>
+      <header class="be-analytics-card__header">
+        <div>
+          <span>PEOPLE</span>
+          <h2>Account mix</h2>
+        </div>
+      </header>
+      <div class="be-role-chart">
+        {% for role in s.roles %}
+          <div class="be-role-chart__row">
+            <div><span>{{ role.label }}</span><strong>{{ role.value }}</strong></div>
+            <div class="be-role-chart__track"><span style="width: {{ role.pct }}%"></span></div>
+          </div>
+        {% empty %}
+          <p class="be-empty">No user accounts yet.</p>
+        {% endfor %}
+      </div>
+    </section>
+  </article>
+</section>
+
+  {% endif %}
+{% endwith %}
+{% endblock %}

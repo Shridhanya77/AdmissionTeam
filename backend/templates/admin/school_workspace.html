@@ -1,0 +1,575 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block bodyclass %}{{ block.super }} dashboard be-dashboard be-school-admin{% endblock %}
+
+{% block content_title %}{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <nav class="be-breadcrumbs" aria-label="{% translate 'Breadcrumb' %}">
+    {% for breadcrumb in breadcrumbs %}
+      {% if not forloop.first %}<span aria-hidden="true">/</span>{% endif %}
+      {% if breadcrumb.url %}<a href="{{ breadcrumb.url }}">{{ breadcrumb.label }}</a>{% else %}<span aria-current="page">{{ breadcrumb.label }}</span>{% endif %}
+    {% endfor %}
+  </nav>
+  <section class="be-welcome">
+    <div>
+      <p class="be-welcome__kicker">{% translate "School admin" %}</p>
+      <h2>{{ school.school_name }}</h2>
+      <p>
+        {{ school.city.city_name }}, {{ school.state.state_name }} · {{ school.school_code }}
+        · {{ school.get_verification_status_display }}
+        · {% if school.admission_open %}{% translate "Admissions open" %}{% else %}{% translate "Admissions closed" %}{% endif %}
+      </p>
+    </div>
+    <div class="be-welcome__actions">
+      {% if can_select_school %}
+      <a href="{% url 'admin:school_workspace_select' section_slug='facilities' %}"><strong>{% translate "Choose another school" %}</strong><span>{% translate "Switch school workspace" %}</span></a>
+      {% endif %}
+      <a href="{{ school_url }}"><strong>{% translate "Edit school profile" %}</strong><span>{% translate "Contact, photos, about" %}</span></a>
+      {% if view_public_url %}
+      <a href="{{ view_public_url }}" target="_blank" rel="noopener"><strong>{% translate "View in public site" %}</strong><span>{% translate "See the approved profile" %}</span></a>
+      {% else %}
+      <a href="{{ school_url }}"><strong>{% translate "Public profile" %}</strong><span>{% translate "Available after admin approval" %}</span></a>
+      {% endif %}
+      <a href="{{ leads_url }}"><strong>{% translate "Manage leads" %}</strong><span>{{ lead_new }} {% translate "new" %}</span></a>
+      <a href="{{ facilities_url }}"><strong>{% translate "Facilities" %}</strong><span>{{ facility_count }} {% translate "available" %}</span></a>
+      <a href="{{ grades_url }}"><strong>{% translate "Grades" %}</strong><span>{{ grade_count }} {% translate "active" %}</span></a>
+      <a href="{{ fees_url }}"><strong>{% translate "Fees & admissions" %}</strong><span>{% translate "Academic year schedules" %}</span></a>
+      <a href="{{ photos_url }}"><strong>{% translate "Photographs" %}</strong><span>{{ photo_count }} {% translate "images" %}</span></a>
+      <a href="{{ documents_url }}"><strong>{% translate "Brochure & documents" %}</strong><span>{% translate "School resources" %}</span></a>
+      <a href="{{ reviews_url }}"><strong>{% translate "Reviews" %}</strong><span>{{ review_stats.total }} {% translate "reviews" %}</span></a>
+    </div>
+  </section>
+  <nav class="be-school-workspace-nav" aria-label="{% translate 'School admin sections' %}">
+    <a class="{% if active_section == 'overview' %}is-active{% endif %}" href="{% url 'admin:school_workspace' %}">{% translate "Overview" %}</a>
+    <a class="{% if active_section == 'grades' %}is-active{% endif %}" href="{{ grades_url }}">{% translate "Grades" %}</a>
+    <a class="{% if active_section == 'facilities' %}is-active{% endif %}" href="{{ facilities_url }}">{% translate "Facilities" %}</a>
+    <a class="{% if active_section == 'fees' %}is-active{% endif %}" href="{{ fees_url }}">{% translate "Fees" %}</a>
+    <a class="{% if active_section == 'photographs' %}is-active{% endif %}" href="{{ photos_url }}">{% translate "Photos" %}</a>
+    <a class="{% if active_section == 'documents' %}is-active{% endif %}" href="{{ documents_url }}">{% translate "Documents" %}</a>
+    <a class="{% if active_section == 'reviews' %}is-active{% endif %}" href="{{ reviews_url }}">{% translate "Reviews" %}</a>
+  </nav>
+
+  {% if pending_profile_change %}
+  <div class="be-panel be-panel--review" role="status">
+    <strong>{% translate "Profile edits awaiting Super Admin approval" %}</strong>
+    <p>{% translate "Your currently approved profile remains public until the submitted edits are approved." %}</p>
+  </div>
+  {% endif %}
+  {% if pending_content_change_count %}
+  <div class="be-panel be-panel--review" role="status">
+    <strong>{{ pending_content_change_count }} {% translate "school update(s) awaiting Super Admin approval" %}</strong>
+    <p>{% translate "Facilities, grades, fees, photographs, videos, and documents stay as currently approved on the public profile until review is complete." %}</p>
+  </div>
+  {% endif %}
+  {% if latest_content_change.status == "REJECTED" %}
+  <div class="be-panel be-panel--review" role="status">
+    <strong>{% translate "The latest" %} {{ latest_content_change.get_content_type_display|lower }} {% translate "update was not approved" %}</strong>
+    {% if latest_content_change.review_note %}<p>{% translate "Super Admin note:" %} {{ latest_content_change.review_note }}</p>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if active_section == "overview" %}
+  <div class="be-cards">
+    <a class="be-card be-card--brand" href="{{ leads_url }}">
+      <span class="be-card__label">{% translate "New leads" %}</span>
+      <strong class="be-card__value">{{ lead_new }}</strong>
+      <span class="be-card__hint">{{ lead_open }} {% translate "still open" %}</span>
+    </a>
+    <a class="be-card be-card--info" href="{{ leads_url }}">
+      <span class="be-card__label">{% translate "All leads" %}</span>
+      <strong class="be-card__value">{{ lead_total }}</strong>
+      <span class="be-card__hint">{% translate "Admission enquiries for this school" %}</span>
+    </a>
+    <a class="be-card be-card--{% if completion_score < 100 %}warn{% else %}info{% endif %}" href="{{ school_url }}">
+      <span class="be-card__label">{% translate "Profile completion" %}</span>
+      <strong class="be-card__value">{{ completion_score }}%</strong>
+      <span class="be-card__hint">{% translate "Filled sections of the public profile" %}</span>
+    </a>
+    <a class="be-card" href="{{ school_url }}">
+      <span class="be-card__label">{% translate "Photographs" %}</span>
+      <strong class="be-card__value">{{ photo_count }}</strong>
+      <span class="be-card__hint">{% translate "Gallery images on the profile" %}</span>
+    </a>
+  </div>
+
+  <div class="be-panels">
+    <section class="be-panel">
+      <h3>{% translate "Enquiries by status" %}</h3>
+      <div class="be-chart" role="group" aria-label="{% translate 'Admission enquiry counts by status' %}">
+        {% for row in lead_statuses %}
+        <div class="be-chart__col" role="img" aria-label="{{ row.label }}: {{ row.total }}">
+          <strong class="be-chart__value">{{ row.total }}</strong>
+          <span class="be-chart__bar" style="height: {{ row.chart_height }}%"></span>
+          <span class="be-chart__label">{{ row.label }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="be-panel">
+      <h3>{% translate "Review moderation status" %}</h3>
+      <div class="be-chart" role="group" aria-label="{% translate 'Review counts by moderation status' %}">
+        {% for row in review_statuses %}
+        <div class="be-chart__col" role="img" aria-label="{{ row.label }}: {{ row.total }}">
+          <strong class="be-chart__value">{{ row.total }}</strong>
+          <span class="be-chart__bar be-chart__bar--{{ row.code }}" style="height: {{ row.chart_height }}%"></span>
+          <span class="be-chart__label">{{ row.label }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="be-panel">
+      <h3>{% translate "Profile still to complete" %}</h3>
+      {% if gaps %}
+      <ul class="be-list">
+        {% for gap in gaps %}
+        <li>
+          <a href="{{ gap.url }}">{{ gap.label }}</a>
+          <strong>{{ gap.score }}%</strong>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="be-empty">{% translate "Every required section has information. BoardingEdu approval still controls whether parents can find the school." %}</p>
+      {% endif %}
+    </section>
+  </div>
+  {% endif %}
+
+  {% if active_section == "facilities" %}
+  <section class="be-panel" id="facilities">
+    <h3>{% translate "Facilities" %}</h3>
+    <p>{% translate "Choose the facilities available at your school. These details help families understand your campus." %}</p>
+    <div class="be-campus-tabs">
+      {% for group in campus_groups %}
+      <a class="{% if group.active %}is-active{% endif %}" href="{{ group.url }}">{{ group.label }}</a>
+      {% endfor %}
+    </div>
+    <p>{{ campus_hint }}</p>
+    {% if campus_facilities %}
+    <ul class="be-yesno">
+      {% for item in campus_facilities %}
+      <li>
+        <span>{{ item.name }}</span>
+        <form method="post" action="{{ workspace_section_url }}">
+          {% csrf_token %}
+          <input type="hidden" name="school_id" value="{{ school.pk }}">
+          <input type="hidden" name="facility" value="{{ item.id }}">
+          <input type="hidden" name="campus" value="{{ campus_group }}">
+          <button type="submit" name="campus_action" value="yes" class="{% if item.available %}is-yes{% endif %}">{% translate "Yes" %}</button>
+          <button type="submit" name="campus_action" value="no" class="{% if not item.available %}is-no{% endif %}">{% translate "No" %}</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="be-empty">{% translate "No facilities are in this group yet. A platform admin can add them to the facility list." %}</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if active_section == "grades" %}
+  <section class="be-panel" id="grades">
+    <h3>{% translate "Grades offered" %}</h3>
+    <p>{% translate "Grades are the classes this school admits. Seats are optional; leave the field blank if they are not decided yet." %}</p>
+    <div class="be-campus-tabs" aria-label="{% translate 'Grade levels' %}">
+      {% for group in grade_groups %}
+      <a class="{% if group.active %}is-active{% endif %}" href="{{ group.url }}">{{ group.label }}</a>
+      {% endfor %}
+    </div>
+    <form class="be-grade-form" method="post" action="{{ workspace_section_url }}">
+      {% csrf_token %}
+      <input type="hidden" name="school_id" value="{{ school.pk }}">
+      <input type="hidden" name="grade_group" value="{{ grade_group }}">
+      <select name="grade" required>
+        <option value="">{% translate "Choose a grade" %}</option>
+        {% for grade in grade_catalog %}
+        <option value="{{ grade.id }}">{{ grade.name }}</option>
+        {% endfor %}
+      </select>
+      <input type="number" name="seats_available" min="0" inputmode="numeric" placeholder="{% translate 'Seats' %}">
+      <button type="submit" name="grade_action" value="add" class="be-btn">{% translate "Add grade" %}</button>
+    </form>
+    {% if grades %}
+    <table class="be-table">
+      <thead>
+        <tr>
+          <th>{% translate "Grade" %}</th>
+          <th>{% translate "Seats" %}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in grades %}
+        <tr>
+          <td>{{ row.name }}</td>
+          <td>
+            <form class="be-grade-seats" method="post" action="{{ workspace_section_url }}">
+              {% csrf_token %}
+              <input type="hidden" name="school_id" value="{{ school.pk }}">
+              <input type="hidden" name="school_grade" value="{{ row.id }}">
+              <input type="hidden" name="grade_group" value="{{ grade_group }}">
+              <input type="number" name="seats_available" min="0" inputmode="numeric" value="{% if row.seats is not None %}{{ row.seats }}{% endif %}" placeholder="—" aria-label="{% translate 'Seats available' %}">
+              <button type="submit" name="grade_action" value="seats">{% translate "Save" %}</button>
+            </form>
+          </td>
+          <td class="be-table__action">
+            <form method="post" action="{{ workspace_section_url }}">
+              {% csrf_token %}
+              <input type="hidden" name="school_id" value="{{ school.pk }}">
+              <input type="hidden" name="school_grade" value="{{ row.id }}">
+              <input type="hidden" name="grade_group" value="{{ grade_group }}">
+              <button type="submit" name="grade_action" value="remove">{% translate "Remove" %}</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="be-empty">{% translate "No grades recorded yet." %}</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if active_section == "fees" %}
+  <section class="be-panel" id="fees">
+    <h3>{% translate "Fees & admissions" %}</h3>
+    <p>{% translate "Propose a clear fee schedule for each academic year. A Super Admin must approve additions, edits, removals, and publication before they affect the public profile." %}</p>
+    {% if fee_years %}
+    <form class="be-fee-form" method="post" action="{{ workspace_section_url }}">
+      {% csrf_token %}
+      <input type="hidden" name="school_id" value="{{ school.pk }}">
+      <label>
+        {% translate "Academic year" %}
+        <select name="academic_year" required>
+          {% for year in fee_years %}
+          <option value="{{ year.pk }}" {% if current_fee_year.pk == year.pk %}selected{% endif %}>{{ year.year_name }} ({{ year.year_code }})</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        {% translate "Fee name" %}
+        <input type="text" name="item_name" maxlength="200" required placeholder="{% translate 'e.g. Tuition fee' %}">
+      </label>
+      <label>
+        {% translate "Category" %}
+        <select name="item_category" required>
+          {% for value, label in fee_category_choices %}
+          <option value="{{ value }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        {% translate "Frequency" %}
+        <select name="payment_frequency" required>
+          {% for value, label in fee_frequency_choices %}
+          <option value="{{ value }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        {% translate "Grade (optional)" %}
+        <select name="grade">
+          <option value="">{% translate "All grades" %}</option>
+          {% for school_grade in fee_grades %}
+          <option value="{{ school_grade.grade_id }}">{{ school_grade.grade.grade_name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        {% translate "Stream (Grades 11-12)" %}
+        <select name="stream">
+          <option value="">{% translate "Common / not applicable" %}</option>
+          {% for value, label in fee_stream_choices %}
+          <option value="{{ value }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        {% translate "Amount (₹)" %}
+        <input type="number" name="amount" min="0" step="0.01" inputmode="decimal" placeholder="{% translate 'Leave blank for variable fees' %}">
+      </label>
+      <button type="submit" name="fee_action" value="add" class="be-btn">{% translate "Add fee" %}</button>
+    </form>
+    {% else %}
+    <p class="be-empty">{% translate "No active academic years are configured. Contact a platform administrator to add one before creating a fee schedule." %}</p>
+    {% endif %}
+
+    {% if fee_structures %}
+    <div class="be-fee-years">
+      {% for structure in fee_structures %}
+      <section class="be-fee-year">
+        <header class="be-fee-year__header">
+          <div>
+            <h4>{{ structure.academic_year.year_name }}</h4>
+            <span class="be-tag">{{ structure.academic_year.year_code }}</span>
+            {% if structure.published %}
+            <span class="be-tag be-tag--published">{% translate "Published" %}</span>
+            {% else %}
+            <span class="be-tag">{% translate "Draft" %}</span>
+            {% endif %}
+          </div>
+          <form method="post" action="{{ workspace_section_url }}">
+            {% csrf_token %}
+            <input type="hidden" name="school_id" value="{{ school.pk }}">
+            <input type="hidden" name="fee_structure_id" value="{{ structure.fee_structure_id }}">
+            {% if structure.published %}
+            <button type="submit" name="fee_action" value="unpublish" class="be-btn be-btn--ghost">{% translate "Unpublish" %}</button>
+            {% else %}
+            <button type="submit" name="fee_action" value="publish" class="be-btn">{% translate "Publish" %}</button>
+            {% endif %}
+          </form>
+        </header>
+        {% if structure.fee_items.all %}
+        <div class="be-fee-list">
+          {% for item in structure.fee_items.all %}
+          <article class="be-fee-item">
+            <div class="be-fee-item__details">
+              <strong>{{ item.item_name }}</strong>
+              <span>{{ item.get_item_category_display }} · {{ item.get_payment_frequency_display }}{% if item.grade %} · {{ item.grade.grade_name }}{% endif %} · {% if item.stream %}{{ item.get_stream_display }}{% else %}{% translate "Common / all streams" %}{% endif %}</span>
+            </div>
+            <form method="post" action="{{ workspace_section_url }}" class="be-fee-item__edit">
+              {% csrf_token %}
+              <input type="hidden" name="school_id" value="{{ school.pk }}">
+              <input type="hidden" name="fee_item_id" value="{{ item.fee_item_id }}">
+              <label>
+                {% translate "Fee name" %}
+                <input type="text" name="item_name" maxlength="200" value="{{ item.item_name }}" required>
+              </label>
+              <label>
+                {% translate "Amount (₹)" %}
+                <input type="number" name="amount" min="0" step="0.01" inputmode="decimal" value="{{ item.amount|default_if_none:'' }}" placeholder="{% translate 'Variable' %}">
+              </label>
+              <label>
+                {% translate "Stream (Grades 11-12)" %}
+                <select name="stream">
+                  <option value="" {% if not item.stream %}selected{% endif %}>{% translate "Common / not applicable" %}</option>
+                  {% for value, label in fee_stream_choices %}
+                  <option value="{{ value }}" {% if item.stream == value %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+              <button type="submit" name="fee_action" value="update" class="be-btn be-btn--ghost">{% translate "Save" %}</button>
+            </form>
+            <form method="post" action="{{ workspace_section_url }}" class="be-fee-item__delete">
+              {% csrf_token %}
+              <input type="hidden" name="school_id" value="{{ school.pk }}">
+              <input type="hidden" name="fee_item_id" value="{{ item.fee_item_id }}">
+              <button type="submit" name="fee_action" value="delete">{% translate "Delete" %}</button>
+            </form>
+          </article>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="be-empty">{% translate "No fees have been added to this academic year yet." %}</p>
+        {% endif %}
+      </section>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="be-empty">{% translate "No fee schedules have been created yet." %}</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if active_section == "photographs" %}
+  <section class="be-panel" id="photographs">
+    <h3>{% translate "Photographs" %}</h3>
+    <p>{% translate "School logo, cover image, and active gallery photographs." %}</p>
+    <div class="be-photo-grid">
+      {% if school.school_logo_url %}
+      <figure class="be-photo-card">
+        <img src="{{ school.school_logo_url }}" alt="{% translate 'School logo' %}" loading="lazy">
+        <figcaption>{% translate "School logo" %}</figcaption>
+      </figure>
+      {% endif %}
+      {% if school.school_image_url %}
+      <figure class="be-photo-card">
+        <img src="{{ school.school_image_url }}" alt="{% translate 'School cover image' %}" loading="lazy">
+        <figcaption>{% translate "School cover image" %}</figcaption>
+      </figure>
+      {% endif %}
+      {% for photo in photos %}
+      <figure class="be-photo-card">
+        <img src="{{ photo.photo_url }}" alt="{{ photo.alt_text|default:photo.caption|default:school.school_name }}" loading="lazy">
+        <figcaption>
+          {{ photo.caption|default:photo.get_category_display }}
+          {% if photo.category %}<span class="be-tag">{{ photo.get_category_display }}</span>{% endif %}
+        </figcaption>
+      </figure>
+      {% empty %}
+      {% if not school.school_logo_url and not school.school_image_url %}
+      <p class="be-empty">{% translate "No school photographs have been added yet." %}</p>
+      {% endif %}
+      {% endfor %}
+    </div>
+    <p><a href="{{ school_url }}">{% translate "Manage profile images" %}</a></p>
+  </section>
+  {% endif %}
+
+  {% if active_section == "documents" %}
+  <section class="be-panel" id="documents">
+    <h3>{% translate "Brochure & admission documents" %}</h3>
+    <p>{% translate "Add public links to your school brochure and documents families need for admission." %}</p>
+    <form class="be-resource-form" method="post" action="{{ workspace_section_url }}" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="hidden" name="school_id" value="{{ school.pk }}">
+      <select name="resource_type" required aria-label="{% translate 'Document type' %}">
+        {% for value, label in resource_type_choices %}
+        <option value="{{ value }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+      <label>
+        {% translate "Document title" %}
+        <input type="text" name="title" maxlength="180" required>
+      </label>
+      <label class="be-resource-form__wide">
+        {% translate "Upload a PDF" %}
+        <input type="file" name="file" accept="application/pdf,.pdf">
+      </label>
+      <label class="be-resource-form__wide">
+        {% translate "Or enter a public document URL" %}
+        <input type="url" name="document_url" placeholder="{% translate 'https://…' %}">
+      </label>
+      <label class="be-resource-form__wide">
+        {% translate "Description (optional)" %}
+        <textarea name="description" maxlength="500" rows="2"></textarea>
+      </label>
+      <button type="submit" name="resource_action" value="add" class="be-btn">{% translate "Add document" %}</button>
+    </form>
+    {% if admission_resources %}
+    <table class="be-table">
+      <thead>
+        <tr>
+          <th>{% translate "Type" %}</th>
+          <th>{% translate "Document" %}</th>
+          <th>{% translate "Description" %}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for resource in admission_resources %}
+        <tr>
+          <td>{{ resource.get_resource_type_display }}</td>
+          <td><a href="{{ resource.document_url }}" target="_blank" rel="noopener">{{ resource.title }}</a></td>
+          <td>{{ resource.description|default:"—" }}</td>
+          <td class="be-table__action">
+            <form method="post" action="{{ workspace_section_url }}">
+              {% csrf_token %}
+              <input type="hidden" name="school_id" value="{{ school.pk }}">
+              <input type="hidden" name="resource_id" value="{{ resource.resource_id }}">
+              <button type="submit" name="resource_action" value="remove">{% translate "Remove" %}</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="be-empty">{% translate "No brochure or admission documents have been added yet." %}</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if active_section == "reviews" %}
+  <section class="be-panel" id="reviews">
+    <h3>{% translate "Reviews" %}</h3>
+    <ul class="be-chips">
+      <li><span>{% translate "Total" %}</span><strong>{{ review_stats.total }}</strong></li>
+      <li><span>{% translate "Approved" %}</span><strong>{{ review_stats.approved }}</strong></li>
+      <li><span>{% translate "Pending" %}</span><strong>{{ review_stats.pending }}</strong></li>
+      <li><span>{% translate "Rejected" %}</span><strong>{{ review_stats.rejected }}</strong></li>
+    </ul>
+    <p class="be-panel--review" role="note">{% translate "Reviews are view-only here. Only a Super Admin can approve or reject them." %}</p>
+    {% if reviews %}
+    <div class="be-review-list">
+      {% for review in reviews %}
+      <article class="be-review-card">
+        <div class="be-review-card__heading">
+          <strong>{{ review.title|default:"School review" }}</strong>
+          <span class="be-tag">{{ review.get_status_display }}</span>
+        </div>
+        <p>{{ review.body }}</p>
+        <div class="be-review-card__meta">
+          <span>{{ review.display_name|default:"Parent" }}</span>
+          <span>{{ review.rating }}/5</span>
+          <time datetime="{{ review.created_at|date:'c' }}">{{ review.created_at|date:"M j, Y" }}</time>
+        </div>
+        {% if review.school_response %}
+        <div class="be-review-card__response">
+          <strong>{% translate "School response" %}</strong>
+          <p>{{ review.school_response }}</p>
+        </div>
+        {% endif %}
+        <form class="be-review-reply" method="post" action="{{ workspace_section_url }}">
+          {% csrf_token %}
+          <input type="hidden" name="school_id" value="{{ school.pk }}">
+          <input type="hidden" name="review_id" value="{{ review.review_id }}">
+          <label>
+            {% translate "Reply to this review" %}
+            <textarea name="school_response" maxlength="2000" rows="3" placeholder="{% translate 'Write a helpful public response…' %}">{{ review.school_response }}</textarea>
+          </label>
+          <button type="submit" name="review_reply" value="save" class="be-btn">
+            {% if review.school_response %}{% translate "Update reply" %}{% else %}{% translate "Publish reply" %}{% endif %}
+          </button>
+        </form>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="be-empty">{% translate "No reviews have been submitted for this school yet." %}</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if active_section == "overview" %}
+  <section class="be-panel">
+    <h3>{% translate "Latest leads" %}</h3>
+    <p>
+      {% translate "Parent names, phone numbers, and email addresses are available only with an active lead-access subscription." %}
+      <a href="{{ subscription_url }}">{% translate "Manage or claim a plan" %}</a>
+    </p>
+    {% if recent_leads %}
+    <table class="be-table">
+      <thead>
+        <tr>
+          <th>{% translate "Lead" %}</th>
+          <th>{% translate "Parent name" %}</th>
+          <th>{% translate "Phone" %}</th>
+          <th>{% translate "Email" %}</th>
+          <th>{% translate "Grade" %}</th>
+          <th>{% translate "Status" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for lead in recent_leads %}
+        <tr>
+          <td><a href="{{ lead.url }}">{{ lead.code }}</a></td>
+          {% if lead.contacts_locked %}
+          <td><a href="{{ subscription_url }}">{{ lead.parent }}</a></td>
+          <td><a href="{{ subscription_url }}">{{ lead.phone }}</a></td>
+          <td><a href="{{ subscription_url }}">{{ lead.email }}</a></td>
+          {% else %}
+          <td>{{ lead.parent }}</td>
+          <td>{{ lead.phone }}</td>
+          <td>{{ lead.email }}</td>
+          {% endif %}
+          <td>{{ lead.grade }}</td>
+          <td><span class="be-tag">{{ lead.status }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p><a href="{{ leads_url }}">{% translate "Open the full lead list" %}</a></p>
+    {% else %}
+    <p class="be-empty">{% translate "No leads yet. New admission enquiries for this school will appear here." %}</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

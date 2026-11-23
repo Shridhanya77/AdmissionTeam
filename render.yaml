@@ -1,0 +1,73 @@
+# Render Blueprint: PostgreSQL + Django API.
+# Dashboard: New → Blueprint → connect this GitHub repo.
+# Root directory of the web service is backend/.
+# The public API is https://admissionteam-backend.onrender.com
+
+databases:
+  - name: admissionteam-db
+    postgresMajorVersion: "16"
+    plan: basic-256mb
+    databaseName: admissionteam
+    user: admissionteam
+
+services:
+  - type: web
+    name: admissionteam-backend
+    runtime: python
+    plan: starter
+    rootDir: backend
+    buildCommand: chmod +x ./build.sh && ./build.sh
+    startCommand: bash ./start.sh
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.6"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: admissionteam-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: admissionteam-redis
+          property: connectionString
+      - key: OTP_BACKEND
+        value: database
+      - key: FRONTEND_URL
+        value: https://admissionteam.vercel.app
+      - key: PUBLIC_SITE_URL
+        value: https://www.admissionteam.com
+      - key: PUBLIC_FRONTEND_URL
+        value: https://admissionteam.vercel.app
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://admissionteam.vercel.app
+      - key: CSRF_TRUSTED_ORIGINS
+        value: https://admissionteam.vercel.app
+      - key: CORS_ORIGIN_REGEX
+        value: "^https://admissionteam(-[a-z0-9-]+)?\\.vercel\\.app$"
+      - key: CLOUDFLARE_R2_ACCOUNT_ID
+        sync: false
+      - key: CLOUDFLARE_R2_ACCESS_KEY_ID
+        sync: false
+      - key: CLOUDFLARE_R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: CLOUDFLARE_R2_BUCKET
+        sync: false
+      - key: CLOUDFLARE_R2_PUBLIC_BASE
+        sync: false
+      - key: EMAIL_PROVIDER
+        value: resend
+      - key: DEFAULT_FROM_EMAIL
+        value: "AdmissionTeam <no-reply@admissionteam.com>"
+      - key: RESEND_API_KEY
+        sync: false
+
+  - type: redis
+    name: admissionteam-redis
+    plan: starter
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []

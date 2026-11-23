@@ -1,0 +1,55 @@
+{% extends "admin/platform_base.html" %}
+{% load i18n school_cards %}
+
+{% block page_heading %}
+  {% if request.GET.verification_status__exact == "PENDING" %}
+    {% translate "Pending approval" %}
+  {% elif request.GET.verification_status__exact == "VERIFIED" %}
+    {% translate "Approved schools" %}
+  {% elif request.GET.verification_status__exact == "UNVERIFIED" %}
+    {% translate "Unverified schools" %}
+  {% else %}
+    {% translate "Manage schools" %}
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<section class="be-directory">
+  <header>
+    <form method="get" class="be-search">
+      <input type="search" name="q" value="{{ cl.query }}" placeholder="{% translate 'Search by school, city, email, or code' %}">
+      {% if request.GET.verification_status__exact %}
+        <input type="hidden" name="verification_status__exact" value="{{ request.GET.verification_status__exact }}">
+      {% endif %}
+      <button type="submit">{% translate "Search" %}</button>
+    </form>
+    {% if has_add_permission %}
+      <a class="be-btn" href="{% url 'admin:schools_school_add' %}">{% translate "Add school" %}</a>
+    {% endif %}
+  </header>
+
+  <p class="be-count">
+    {% if cl.result_count %}
+      {% translate "Showing" %} {{ cl.result_list|length }} {% translate "of" %} {{ cl.result_count }} {% translate "schools" %}
+    {% endif %}
+  </p>
+
+  {% for school in cl.result_list %}
+    {% school_card school %}
+  {% empty %}
+    <p class="be-empty">{% translate "No schools match this list." %}</p>
+  {% endfor %}
+
+  {% if cl.paginator.num_pages > 1 %}
+    <nav class="be-pager">
+      {% if cl.page_num > 1 %}
+        <a href="?p={{ cl.page_num|add:'-1' }}{% if cl.query %}&amp;q={{ cl.query|urlencode }}{% endif %}{% if request.GET.verification_status__exact %}&amp;verification_status__exact={{ request.GET.verification_status__exact }}{% endif %}">{% translate "Previous" %}</a>
+      {% endif %}
+      <span>{{ cl.page_num }} / {{ cl.paginator.num_pages }}</span>
+      {% if cl.page_num < cl.paginator.num_pages %}
+        <a href="?p={{ cl.page_num|add:'1' }}{% if cl.query %}&amp;q={{ cl.query|urlencode }}{% endif %}{% if request.GET.verification_status__exact %}&amp;verification_status__exact={{ request.GET.verification_status__exact }}{% endif %}">{% translate "Next" %}</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+</section>
+{% endblock %}

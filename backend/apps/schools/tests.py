@@ -1,0 +1,2256 @@
+from datetime import date
+from decimal import Decimal
+from importlib import import_module
+from io import BytesIO
+from types import ModuleType, SimpleNamespace
+from unittest.mock import Mock, patch
+from botocore.exceptions import ClientError
+from django.apps import apps
+from django.contrib import admin
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.forms.utils import ErrorDict
+from django.core.management.base import CommandError
+from django.db import connection
+from django.http import QueryDict
+from django.urls import reverse
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from rest_framework.exceptions import ValidationError
+from rest_framework.test import APIClient
+from PIL import Image
+
+from apps.admissions.models import CounsellingRequest
+from apps.fees.models import AcademicYear, FeeItem, FeeStructure
+from apps.fees.admin import FeeItemInline
+from apps.geography.models import City, Country, Location, State
+from apps.users.models import SchoolAdminProfile, User
+from .management.commands.manage_school_photos import Command as ManageSchoolPhotosCommand
+from config.admin_dashboard import _grade_catalog_rows, _grade_group
+from config.school_media import cover_image_url_for_school
+from .admin import (
+    FeaturedPromotionAdminForm,
+    FeaturedPromotionAdmin,
+    SchoolAdmin,
+    SchoolAdminForm,
+    SchoolFacilityAdmin,
+    SchoolGradeAdmin,
+    SchoolGradeInline,
+    SchoolPhotoInline,
+)
+from .management.commands.import_scraped_schools import Command as ImportScrapedSchoolsCommand
+from .models import (
+    Board,
+    Facility,
+    FeaturedPromotion,
+    Grade,
+    School,
+    SchoolAdmissionResource,
+    SchoolContentChange,
+    SchoolFacility,
+    SchoolFAQ,
+    SchoolGrade,
+    SchoolPhoto,
+    SchoolType,
+    SchoolVerificationEvent,
+    SchoolVideo,
+)
+from .profile_changes import review_school_profile_change
+from .content_changes import review_school_content_change, submit_school_content_change
+from .public_urls import public_school_url
+from .templatetags.school_cards import school_card
+from .serializers import (
+    SchoolDetailSerializer,
+    SchoolListSerializer,
+    SchoolPortalSerializer,
+    SchoolRegistrationSerializer,
+)
+from .seo import school_seo_keywords
+from .utils import unique_school_slug
+from .views import SchoolFilter, SchoolViewSet
+
+
+class PublicSchoolUrlTests(SimpleTestCase):
+    @override_settings(
+        FRONTEND_URL="https://boardingedu-bay.vercel.app",
+        PUBLIC_SITE_URL="https://www.boardingedu.com",
+        PUBLIC_FRONTEND_URL="https://boardingedu-bay.vercel.app",
+    )
+    def test_public_school_url_uses_deployed_vercel_domain_and_canonical_profile_path(self):
+        school = SimpleNamespace(
+            country=SimpleNamespace(slug="india", country_name="India"),
+            state=SimpleNamespace(slug="karnataka", state_name="Karnataka"),
+            city=SimpleNamespace(slug="bengaluru", city_name="Bengaluru"),
+            slug="sample-public-school",
+        )
+
+        self.assertEqual(
+            public_school_url(school),
+            "https://boardingedu-bay.vercel.app/india/karnataka/bengaluru/sample-public-school/",
+        )
+
+
+class SchoolCardPublicUrlTests(SimpleTestCase):
+    @override_settings(PUBLIC_FRONTEND_URL="https://boardingedu.test")
+    def test_school_card_uses_canonical_deployed_profile_url_and_sanitizes_slug(self):
+        school = SimpleNamespace(
+            pk="school-id",
+            verification_status="VERIFIED",
+            school_types=SimpleNamespace(all=lambda: []),
+            school_image_url="",
+            school_logo_url="",
+            school_name="Sample Academy",
+            country=SimpleNamespace(slug="india?", country_name="India"),
+            state=SimpleNamespace(slug="karna?taka", state_name="Karnataka"),
+            city=SimpleNamespace(slug="bengaluru", city_name="Bengaluru"),
+            slug="sample?academy",
+        )
+
+        profile_url = school_card(school)["profile_url"]
+
+        self.assertEqual(
+            profile_url,
+            "https://boardingedu.test/india/karna-taka/bengaluru/sample-academy/",
+        )
+        self.assertNotIn("?", profile_url)
+
+    def test_school_card_hides_profile_url_before_publication(self):
+        for status in ("PENDING", "UNVERIFIED"):
+            school = SimpleNamespace(
+                pk="school-id",
+                verification_status=status,
+                status=False,
+                published_at=None,
+                school_types=SimpleNamespace(all=lambda: []),
+                school_image_url="",
+                school_logo_url="",
+                school_name="Sample Academy",
+            )
+            self.assertEqual(school_card(school)["profile_url"], "")
+
+
+class ImportedSchoolSlugTests(SimpleTestCase):
+    def test_duplicate_school_name_uses_numeric_slug_suffix_not_school_code(self):
+        taken = {"green-valley-school"}
+
+        slug = ImportScrapedSchoolsCommand._unique_slug("green-valley-school", taken)
+
+        self.assertEqual(slug, "green-valley-school-2")
+        self.assertNotIn("sch001", slug)
+
+
+class SchoolRegistrationContactValidationTests(SimpleTestCase):
+    def test_login_phone_requires_country_code_and_exactly_ten_digits(self):
+        serializer = SchoolRegistrationSerializer()
+
+        with self.assertRaises(ValidationError):
+            serializer.validate_phone("9876543210")
+
+        with self.assertRaises(ValidationError):
+            serializer.validate_phone("+91 98765 4321099")
+
+        self.assertEqual(
+            serializer.validate_phone("+91 98765 43210"),
+            "919876543210",
+        )
+
+    def test_optional_school_phone_uses_the_same_validation(self):
+        serializer = SchoolRegistrationSerializer()
+
+        with self.assertRaises(ValidationError):
+            serializer.validate_school_phone("9876543210")
+
+        self.assertEqual(
+            serializer.validate_school_phone("+91 135 123 4567"),
+            "911351234567",
+        )
+
+    def test_school_portal_validates_phone_and_email(self):
+        serializer = SchoolPortalSerializer()
+
+        with self.assertRaises(ValidationError):
+            serializer.validate_phone("9876543210")
+
+        with self.assertRaises(ValidationError):
+            serializer.fields["email"].run_validation("not-an-email")
+
+
+class SchoolApplicationRegistrationTests(TestCase):
+    def test_registration_creates_a_pending_application_visible_to_admin(self):
+        country = Country.objects.create(
+            country_code="IN",
+            country_name="India",
+            slug="india-school-application",
+        )
+        state = State.objects.create(
+            country=country,
+            state_code="KA",
+            state_name="Karnataka",
+            slug="karnataka-school-application",
+        )
+        city = City.objects.create(
+            state=state,
+            city_code="BLR",
+            city_name="Bengaluru",
+            slug="bengaluru-school-application",
+            status=True,
+        )
+        email_response = Mock(status_code=200, ok=True)
+        email_response.json.return_value = {
+            "success": True,
+            "result": {
+                "delivered": ["application-contact@example.test"],
+                "queued": [],
+                "message_id": "application-test",
+            },
+        }
+
+        with override_settings(
+            OTP_BACKEND="memory",
+            CLOUDFLARE_EMAIL_API_TOKEN="test-token",
+            CLOUDFLARE_EMAIL_ACCOUNT_ID="test-account",
+            CLOUDFLARE_EMAIL_FROM="no-reply@boardingedu.com",
+        ), patch("apps.notifications.otp.generate_code", return_value="654321"), patch(
+            "apps.notifications.email_provider.requests.post",
+            return_value=email_response,
+        ):
+            registration = APIClient().post(
+                "/api/schools/schools/register/",
+                {
+                    "school_name": "New Applicant Academy",
+                    "city": str(city.pk),
+                    "address": "Bengaluru",
+                    "contact_full_name": "Principal Applicant",
+                    "username": "applicant-principal",
+                    "email": "application-contact@example.test",
+                    "phone": "+91 98765 43210",
+                    "password": "application-password-123",
+                    "password_confirm": "application-password-123",
+                },
+                format="json",
+            )
+
+        self.assertEqual(registration.status_code, 201, registration.data)
+        self.assertTrue(registration.data.get("otp_required"))
+        school = School.objects.get(school_name="New Applicant Academy")
+        applicant = User.objects.get(username="applicant-principal")
+        self.assertEqual(school.verification_status, "PENDING")
+        self.assertFalse(school.status)
+        self.assertFalse(applicant.is_email_verified)
+        self.assertEqual(
+            SchoolAdminProfile.objects.get(user=applicant).school,
+            school,
+        )
+
+        admin_user = User.objects.create_user(
+            username="application-reviewer",
+            password="test-password",
+            role=User.ROLE_STAFF_ADMIN,
+            is_staff=True,
+        )
+        school.is_featured = True
+        school.save(update_fields=["is_featured"])
+        admin_client = APIClient()
+        admin_client.force_login(admin_user)
+        dashboard = admin_client.get(reverse("admin:index"))
+        self.assertContains(dashboard, "New school applications need review")
+        self.assertContains(
+            dashboard,
+            f'{reverse("admin:index")}?section=pending',
+        )
+        self.assertNotContains(dashboard, "Featured Schools")
+        self.assertContains(
+            dashboard,
+            f'{reverse("admin:schools_school_changelist")}?is_featured__exact=1',
+        )
+        self.assertContains(
+            dashboard,
+            f'href="{reverse("admin:schools_school_changelist")}?is_featured__exact=1"><span>Featured schools</span>',
+        )
+        pending_section = admin_client.get(
+            reverse("admin:index"),
+            {"section": "pending"},
+        )
+        self.assertContains(pending_section, "Pending school applications")
+        self.assertContains(pending_section, school.school_name)
+        self.assertContains(pending_section, "Save decision")
+        queue = admin_client.get(
+            reverse("admin:schools_school_verification_queue")
+        )
+        self.assertContains(queue, school.school_name)
+
+
+class SchoolBulkEntryAdminTests(SimpleTestCase):
+    def test_school_and_fee_inlines_offer_multiple_rows_per_save(self):
+        self.assertEqual(SchoolGradeInline.extra, 5)
+        self.assertEqual(FeeItemInline.extra, 5)
+        self.assertIn("seats_available", SchoolGradeInline.fields)
+        self.assertIn("amount", FeeItemInline.fields)
+        self.assertIn("grade", FeeItemInline.fields)
+
+
+class SchoolAdminGradeGroupingTests(SimpleTestCase):
+    def test_grade_names_are_grouped_into_school_levels(self):
+        self.assertEqual(_grade_group("Nursery"), "EARLY")
+        self.assertEqual(_grade_group("Class 4"), "PRIMARY")
+        self.assertEqual(_grade_group("Grade 7"), "MIDDLE")
+        self.assertEqual(_grade_group("Standard 10"), "SECONDARY")
+        self.assertEqual(_grade_group("Grade 12"), "SENIOR")
+        self.assertEqual(_grade_group("Foundation"), "OTHER")
+
+    def test_grade_catalog_combines_early_years_before_lkg(self):
+        pre_nursery = SimpleNamespace(
+            grade_id="00000000-0000-0000-0000-000000000001",
+            grade_code="PN",
+            grade_name="Pre Nursery",
+        )
+        nursery = SimpleNamespace(
+            grade_id="00000000-0000-0000-0000-000000000002",
+            grade_code="NUR",
+            grade_name="Nursery",
+        )
+        lkg = SimpleNamespace(
+            grade_id="00000000-0000-0000-0000-000000000003",
+            grade_code="LKG",
+            grade_name="LKG",
+        )
+
+        catalog = _grade_catalog_rows([pre_nursery, nursery, lkg], set(), "EARLY")
+
+        self.assertEqual(
+            catalog,
+            [
+                {
+                    "id": (
+                        "00000000-0000-0000-0000-000000000001,"
+                        "00000000-0000-0000-0000-000000000002"
+                    ),
+                    "name": "Pre-Nursery/Nursery",
+                },
+                {"id": lkg.grade_id, "name": "LKG"},
+            ],
+        )
+
+
+class SchoolContentAdminNavigationTests(SimpleTestCase):
+    def test_school_admin_facility_and_grade_links_open_the_school_workspace(self):
+        request_factory = RequestFactory()
+        request = request_factory.get("/admin/schools/schoolfacility/")
+        request.user = SimpleNamespace(
+            is_authenticated=True,
+            is_superuser=False,
+            role=User.ROLE_SCHOOL_ADMIN,
+            school_admin_profile=SimpleNamespace(school_id="school-id"),
+        )
+        school = SimpleNamespace(slug="school-id", school_name="School")
+
+        with patch.object(
+            School.objects,
+            "filter",
+            return_value=Mock(first=Mock(return_value=school)),
+        ):
+            facility_response = SchoolFacilityAdmin(
+                SchoolFacility, admin.site
+            ).changelist_view(request)
+            grade_response = SchoolGradeAdmin(
+                SchoolGrade, admin.site
+            ).changelist_view(request)
+
+        self.assertEqual(
+            facility_response.url,
+            reverse("admin:school_workspace_subsection", kwargs={
+                "school_slug": "school-id",
+                "section_slug": "facilities",
+                "subsection_slug": "academic",
+            }),
+        )
+        self.assertEqual(
+            grade_response.url,
+            reverse("admin:school_workspace_subsection", kwargs={
+                "school_slug": "school-id",
+                "section_slug": "grades",
+                "subsection_slug": "early",
+            }),
+        )
+
+    def test_platform_facility_and_grade_links_open_the_school_selector(self):
+        request = RequestFactory().get("/admin/schools/schoolgrade/")
+        request.user = SimpleNamespace(is_authenticated=True, is_superuser=True)
+
+        facility_response = SchoolFacilityAdmin(
+            SchoolFacility, admin.site
+        ).changelist_view(request)
+        grade_response = SchoolGradeAdmin(
+            SchoolGrade, admin.site
+        ).changelist_view(request)
+
+        self.assertEqual(
+            facility_response.url,
+            reverse(
+                "admin:school_workspace_select",
+                kwargs={"section_slug": "facilities"},
+            ),
+        )
+        self.assertEqual(
+            grade_response.url,
+            reverse(
+                "admin:school_workspace_select",
+                kwargs={"section_slug": "grades"},
+            ),
+        )
+
+
+@override_settings(PUBLIC_FRONTEND_URL="https://boardingedu-bay.vercel.app")
+class SchoolWorkspaceSelectionTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        country = Country.objects.create(
+            country_code="IN",
+            country_name="India",
+            slug="india-admin-workspace",
+        )
+        state = State.objects.create(
+            country=country,
+            state_code="KA",
+            state_name="Karnataka",
+            slug="karnataka-admin-workspace",
+        )
+        city = City.objects.create(
+            state=state,
+            city_code="BLR",
+            city_name="Bengaluru",
+            slug="bengaluru-admin-workspace",
+        )
+        cls.school = School.objects.create(
+            school_code="ADM-FAC-1",
+            school_name="Admin Facilities School",
+            slug="admin-facilities-school",
+            country=country,
+            state=state,
+            city=city,
+            address="Bengaluru",
+            status=True,
+            verification_status="VERIFIED",
+        )
+        cls.facility = Facility.objects.create(
+            facility_code="ADM-LIB",
+            category="ACADEMIC",
+            facility_name="Library",
+            slug="admin-library",
+        )
+        SchoolFacility.objects.create(
+            school=cls.school,
+            facility=cls.facility,
+            available=True,
+        )
+        grade = Grade.objects.create(
+            grade_code="ADM-G1",
+            grade_name="Grade 1",
+            sort_order=1,
+        )
+        SchoolGrade.objects.create(school=cls.school, grade=grade)
+        cls.admin_user = User.objects.create_superuser(
+            username="workspace-admin",
+            email="workspace-admin@example.test",
+            password="secret-pass",
+            role=User.ROLE_SUPER_ADMIN,
+        )
+
+    def setUp(self):
+        self.client.force_login(self.admin_user)
+
+    def test_platform_admin_can_select_school_and_view_facilities(self):
+        selector = self.client.get(
+            reverse(
+                "admin:school_workspace_select",
+                kwargs={"section_slug": "facilities"},
+            ),
+        )
+        self.assertEqual(selector.status_code, 200)
+        self.assertContains(selector, self.school.school_name)
+        self.assertContains(selector, "Open facilities")
+
+        response = self.client.post(
+            reverse(
+                "admin:school_workspace_select",
+                kwargs={"section_slug": "facilities"},
+            ),
+            {"school_id": self.school.pk},
+        )
+        self.assertEqual(response.status_code, 302)
+        workspace = self.client.get(response.url)
+        self.assertEqual(workspace.status_code, 200)
+        self.assertContains(workspace, "Library")
+        self.assertContains(workspace, "Classrooms &amp; laboratories")
+        self.assertContains(
+            workspace,
+            "https://boardingedu-bay.vercel.app/india-admin-workspace/"
+            "karnataka-admin-workspace/bengaluru-admin-workspace/admin-facilities-school/",
+        )
+
+    def test_facility_action_keeps_the_selected_school(self):
+        response = self.client.post(
+            reverse(
+                "admin:school_workspace_subsection",
+                kwargs={
+                    "school_slug": self.school.slug,
+                    "section_slug": "facilities",
+                    "subsection_slug": "academic",
+                },
+            ),
+            {
+                "school_id": self.school.pk,
+                "facility": self.facility.pk,
+                "campus": "ACADEMIC",
+                "campus_action": "yes",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.url,
+            reverse(
+                "admin:school_workspace_subsection",
+                kwargs={
+                    "school_slug": self.school.slug,
+                    "section_slug": "facilities",
+                    "subsection_slug": "academic",
+                },
+            ),
+        )
+        workspace = self.client.get(response.url)
+        self.assertContains(workspace, self.school.school_name)
+
+    def test_legacy_query_navigation_redirects_to_clean_school_slug_path(self):
+        response = self.client.get(
+            reverse("admin:school_workspace"),
+            {
+                "section": "facilities",
+                "campus": "ACADEMIC",
+                "school_id": self.school.pk,
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "admin:school_workspace_subsection",
+                kwargs={
+                    "school_slug": self.school.slug,
+                    "section_slug": "facilities",
+                    "subsection_slug": "academic",
+                },
+            ),
+        )
+
+    def test_platform_admin_can_select_school_and_view_grades(self):
+        workspace = self.client.get(
+            reverse(
+                "admin:school_workspace_subsection",
+                kwargs={
+                    "school_slug": self.school.slug,
+                    "section_slug": "grades",
+                    "subsection_slug": "primary",
+                },
+            ),
+        )
+
+        self.assertEqual(workspace.status_code, 200)
+        self.assertContains(workspace, "Grades offered")
+        self.assertContains(workspace, "Grade 1")
+
+
+class AdminRelatedModalTests(TestCase):
+    def test_related_add_popup_can_render_in_a_same_origin_frame(self):
+        user = User.objects.create_superuser(
+            username="related-modal-admin",
+            email="related-modal-admin@example.test",
+            password="secret-pass",
+            role=User.ROLE_SUPER_ADMIN,
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(
+            reverse("admin:geography_country_add"),
+            {"_popup": "1"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers.get("X-Frame-Options"), "SAMEORIGIN")
+
+    def test_school_add_page_renders_for_super_admin(self):
+        user = User.objects.create_superuser(
+            username="school-add-admin",
+            email="school-add-admin@example.test",
+            password="secret-pass",
+            role=User.ROLE_SUPER_ADMIN,
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("admin:schools_school_add"))
+
+        self.assertEqual(response.status_code, 200)
+
+
+class SchoolImageAdminTests(SimpleTestCase):
+    def test_school_images_are_entered_as_urls_without_upload_fields(self):
+        identity_fields = SchoolAdmin.fieldsets[0][1]["fields"]
+        self.assertIn("school_logo_url", identity_fields)
+        self.assertIn("school_image_url", identity_fields)
+        self.assertNotIn("school_logo_upload", identity_fields)
+        self.assertNotIn("school_image_upload", identity_fields)
+        self.assertIn("photo_url", SchoolPhotoInline.fields)
+        self.assertNotIn("photo_upload", SchoolPhotoInline.fields)
+
+
+class FeaturedPromotionAdminPermissionTests(SimpleTestCase):
+    def setUp(self):
+        self.model_admin = FeaturedPromotionAdmin(FeaturedPromotion, admin.site)
+
+    @staticmethod
+    def request(user):
+        return SimpleNamespace(user=user)
+
+    def test_staff_admin_requires_explicit_promotion_model_permissions(self):
+        permissions = set()
+        staff_user = SimpleNamespace(
+            is_authenticated=True,
+            is_superuser=False,
+            role=User.ROLE_STAFF_ADMIN,
+            has_perm=lambda permission: permission in permissions,
+        )
+        request = self.request(staff_user)
+
+        self.assertFalse(self.model_admin.has_module_permission(request))
+        self.assertFalse(self.model_admin.has_add_permission(request))
+
+        permissions.add("schools.view_featuredpromotion")
+        self.assertTrue(self.model_admin.has_module_permission(request))
+        self.assertTrue(self.model_admin.has_view_permission(request))
+        self.assertFalse(self.model_admin.has_add_permission(request))
+
+        permissions.add("schools.add_featuredpromotion")
+        self.assertTrue(self.model_admin.has_add_permission(request))
+
+    def test_school_admin_cannot_manage_platform_promotions(self):
+        school_user = SimpleNamespace(
+            is_authenticated=True,
+            is_superuser=False,
+            role=User.ROLE_SCHOOL_ADMIN,
+            has_perm=lambda permission: True,
+        )
+        request = self.request(school_user)
+
+        self.assertFalse(self.model_admin.has_module_permission(request))
+        self.assertFalse(self.model_admin.has_view_permission(request))
+        self.assertFalse(self.model_admin.has_add_permission(request))
+        self.assertFalse(self.model_admin.has_change_permission(request))
+        self.assertFalse(self.model_admin.has_delete_permission(request))
+
+    def test_super_admin_can_manage_all_promotions(self):
+        admin_user = SimpleNamespace(
+            is_authenticated=True,
+            is_superuser=False,
+            role=User.ROLE_SUPER_ADMIN,
+        )
+        request = self.request(admin_user)
+
+        self.assertTrue(self.model_admin.has_module_permission(request))
+        self.assertTrue(self.model_admin.has_view_permission(request))
+        self.assertTrue(self.model_admin.has_add_permission(request))
+        self.assertTrue(self.model_admin.has_change_permission(request))
+        self.assertTrue(self.model_admin.has_delete_permission(request))
+
+
+class FeaturedPromotionAdminFormTests(SimpleTestCase):
+    def test_oversized_banner_is_reported_as_a_form_validation_error(self):
+        from django import forms
+
+        from .images import MAX_IMAGE_BYTES
+
+        form = FeaturedPromotionAdminForm()
+        form.cleaned_data = {
+            "banner_upload": SimpleUploadedFile(
+                "oversized.jpg",
+                b"x" * (MAX_IMAGE_BYTES + 1),
+                content_type="image/jpeg",
+            )
+        }
+
+        with self.assertRaises(forms.ValidationError) as raised:
+            form.clean_banner_upload()
+
+        self.assertIn("15 MB limit", str(raised.exception))
+
+    def test_banner_storage_failure_is_reported_as_a_form_error(self):
+        form = FeaturedPromotionAdminForm()
+        form._errors = ErrorDict()
+        form.cleaned_data = {
+            "banner_upload": SimpleUploadedFile(
+                "banner.jpg",
+                b"processed image",
+                content_type="image/jpeg",
+            ),
+            "banner_url": "",
+        }
+        form.optimized_banner = b"optimized image"
+        storage_error = ClientError(
+            {"Error": {"Code": "AccessDenied", "Message": "Upload failed"}},
+            "PutObject",
+        )
+
+        with patch(
+            "django.core.files.storage.default_storage.save",
+            side_effect=storage_error,
+        ), self.assertLogs("apps.schools.admin", level="ERROR"):
+            form.clean()
+
+        self.assertIn("banner_upload", form.errors)
+        self.assertIn(
+            "Write permission for the configured bucket",
+            str(form.errors["banner_upload"]),
+        )
+
+
+class SchoolAdminIdentityFieldsTests(SimpleTestCase):
+    def test_school_code_is_read_only_after_creation_but_slug_is_editable(self):
+        model_admin = SchoolAdmin(School, admin.site)
+        request = SimpleNamespace(
+            user=SimpleNamespace(
+                is_superuser=True,
+                role=User.ROLE_SUPER_ADMIN,
+            )
+        )
+        existing_school = SimpleNamespace(pk="existing-school")
+
+        self.assertIn(
+            "school_code",
+            model_admin.get_readonly_fields(request, existing_school),
+        )
+        self.assertNotIn("slug", model_admin.get_readonly_fields(request, existing_school))
+        self.assertNotIn("school_code", model_admin.get_readonly_fields(request))
+        self.assertNotIn("slug", model_admin.get_readonly_fields(request))
+        self.assertEqual(model_admin.get_prepopulated_fields(request, existing_school), {})
+        self.assertIn("slug", model_admin.get_prepopulated_fields(request))
+
+    def test_school_admin_phone_validation_accepts_country_code_and_ten_digits(self):
+        form = SchoolAdminForm()
+        form.cleaned_data = {"phone": "+91 98765 43210"}
+        self.assertEqual(form.clean_phone(), "+91 9876543210")
+
+    def test_school_admin_phone_validation_rejects_phone_without_country_code(self):
+        form = SchoolAdminForm()
+        form.cleaned_data = {"phone": "9876543210"}
+        with self.assertRaises(DjangoValidationError):
+            form.clean_phone()
+
+
+class SchoolPhotoCommandImageTests(SimpleTestCase):
+    def test_images_are_optimized_to_webp_and_gallery_images_are_watermarked(self):
+        source = BytesIO()
+        Image.new("RGB", (1800, 900), color=(235, 235, 235)).save(source, format="JPEG")
+        command = ManageSchoolPhotosCommand()
+
+        cover = command._optimize_image(source.getvalue(), add_watermark=False)
+        gallery = command._optimize_image(source.getvalue(), add_watermark=True)
+
+        with Image.open(BytesIO(cover)) as cover_image:
+            self.assertEqual(cover_image.format, "WEBP")
+            self.assertEqual(cover_image.size, (1600, 800))
+            cover_pixels = cover_image.convert("RGB").tobytes()
+        with Image.open(BytesIO(gallery)) as gallery_image:
+            self.assertEqual(gallery_image.format, "WEBP")
+            self.assertEqual(gallery_image.size, (1600, 800))
+            self.assertNotEqual(gallery_image.convert("RGB").tobytes(), cover_pixels)
+
+    def test_image_download_rejects_non_https_urls(self):
+        command = ManageSchoolPhotosCommand()
+
+        with patch("apps.schools.management.commands.manage_school_photos.requests.get") as get:
+            with self.assertRaises(CommandError):
+                command._download_image("http://example.com/image.jpg")
+
+        get.assert_not_called()
+
+    def test_optimized_images_upload_to_configured_r2_bucket(self):
+        command = ManageSchoolPhotosCommand()
+        client = Mock()
+        boto3 = ModuleType("boto3")
+        boto3.client = Mock(return_value=client)
+        with (
+            override_settings(
+                R2_ACCOUNT_ID="account",
+                R2_ACCESS_KEY_ID="access-key",
+                R2_SECRET_ACCESS_KEY="secret-key",
+                R2_BUCKET_NAME="school-images",
+            ),
+            patch.dict("sys.modules", {"boto3": boto3}),
+        ):
+            command._upload_to_r2("school-cover-123.webp", b"optimized")
+
+        boto3.client.assert_called_once()
+        client_kwargs = boto3.client.call_args.kwargs
+        self.assertEqual(client_kwargs["endpoint_url"], "https://account.r2.cloudflarestorage.com")
+        self.assertEqual(client_kwargs["aws_access_key_id"], "access-key")
+        self.assertEqual(client_kwargs["aws_secret_access_key"], "secret-key")
+        self.assertEqual(client_kwargs["region_name"], "auto")
+        self.assertTrue(client_kwargs["verify"])
+        client.put_object.assert_called_once_with(
+            Bucket="school-images",
+            Key="schools/school-cover-123.webp",
+            Body=b"optimized",
+            ContentType="image/webp",
+            CacheControl="public, max-age=31536000, immutable",
+        )
+
+
+class SchoolClassificationTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.country = Country.objects.create(
+            country_code='IN',
+            country_name='India',
+            slug='india',
+        )
+        cls.state = State.objects.create(
+            country=cls.country,
+            state_code='KA',
+            state_name='Karnataka',
+            slug='karnataka',
+        )
+        cls.city = City.objects.create(
+            state=cls.state,
+            city_code='BLR',
+            city_name='Bengaluru',
+            slug='bengaluru',
+        )
+        cls.cbse = Board.objects.create(
+            board_code='CBSE',
+            board_name='CBSE',
+            slug='cbse',
+        )
+        cls.ib = Board.objects.create(
+            board_code='IB',
+            board_name='International Baccalaureate',
+            slug='ib',
+        )
+        cls.day = SchoolType.objects.get(
+            type_code='DAY',
+        )
+        cls.day_boarding = SchoolType.objects.get(
+            type_code='DAY-BOARDING',
+        )
+        cls.boarding = SchoolType.objects.get(
+            type_code='BOARDING',
+        )
+        cls.full_boarding = SchoolType.objects.create(
+            type_code='FULL-BOARDING',
+            type_name='Full Boarding',
+            slug='full-boarding',
+        )
+
+    def test_school_keywords_cover_distinct_parent_searches(self):
+        school = self.create_school('SEOKEY')
+        school.school_name = 'Green Valley Academy'
+        school.save(update_fields=['school_name'])
+        school.boards.add(self.cbse)
+        school.school_types.add(self.boarding)
+
+        keywords = school_seo_keywords(school)
+
+        self.assertLessEqual(len(keywords), 12)
+        self.assertEqual(len(keywords), len({item.lower() for item in keywords}))
+        self.assertIn('Green Valley Academy admissions', keywords)
+        self.assertIn('Green Valley Academy fees', keywords)
+        self.assertIn('CBSE schools in Bengaluru', keywords)
+        self.assertIn('Boarding School in Bengaluru', keywords)
+        self.assertFalse(any(keywords.count(item) > 1 for item in keywords))
+
+    def test_unique_school_slug_excludes_the_school_being_updated(self):
+        school = self.create_school('EXISTING')
+
+        self.assertEqual(
+            unique_school_slug(school.school_name, school.school_id),
+            'existing-school',
+        )
+
+
+    def test_inactive_school_is_not_available_by_public_slug(self):
+        school = self.create_school('INACTIVE')
+        school.status = False
+        school.save(update_fields=['status'])
+
+        response = self.client.get(
+            f'/api/schools/schools/by-slug/{school.slug}/'
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_active_unverified_schools_are_available_in_public_directory(self):
+        school = self.create_school('UNVERIFIED-PUBLIC')
+        inactive = self.create_school('INACTIVE-PUBLIC')
+        inactive.status = False
+        inactive.save(update_fields=['status'])
+
+        list_response = self.client.get('/api/schools/schools/')
+        detail_response = self.client.get(
+            f'/api/schools/schools/{school.pk}/'
+        )
+        inactive_response = self.client.get(
+            f'/api/schools/schools/by-slug/{inactive.slug}/'
+        )
+
+        self.assertEqual(list_response.status_code, 200)
+        school_codes = {
+            item['school_code'] for item in list_response.data['results']
+        }
+        self.assertIn(school.school_code, school_codes)
+        self.assertNotIn(inactive.school_code, school_codes)
+        self.assertEqual(detail_response.status_code, 200)
+        self.assertEqual(inactive_response.status_code, 404)
+
+    def test_canonical_school_types_include_day_boarding_as_its_own_type(self):
+        self.assertEqual(self.day.type_name, 'Day School')
+        self.assertEqual(self.day_boarding.type_name, 'Day Boarding School')
+        self.assertEqual(self.boarding.type_name, 'Boarding School')
+
+    def test_featured_school_is_returned_and_filterable(self):
+        featured = self.create_school('FEATURED')
+        featured.is_featured = True
+        featured.save(update_fields=['is_featured'])
+        regular = self.create_school('REGULAR')
+
+        featured_filter = SchoolFilter(
+            QueryDict('is_featured=true'),
+            queryset=School.objects.all(),
+        )
+        self.assertTrue(featured_filter.is_valid(), featured_filter.errors)
+        self.assertSetEqual(
+            set(featured_filter.qs.values_list('school_code', flat=True)),
+            {'FEATURED'},
+        )
+        response = self.client.get(
+            '/api/schools/schools/',
+            {'is_featured': 'true', 'status': 'true'},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [item['school_code'] for item in response.data['results']],
+            ['FEATURED'],
+        )
+        self.assertTrue(SchoolListSerializer(featured).data['is_featured'])
+        self.assertFalse(SchoolListSerializer(regular).data['is_featured'])
+        self.assertTrue(SchoolDetailSerializer(featured).data['is_featured'])
+        serializer = SchoolDetailSerializer(
+            featured,
+            data={'is_featured': False},
+            partial=True,
+        )
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        serializer.save()
+        featured.refresh_from_db()
+        self.assertTrue(featured.is_featured)
+
+    def test_expired_or_inactive_promotions_are_hidden_from_the_public_filter(self):
+        from datetime import date, timedelta
+
+        active = self.create_school("PROMO-ACTIVE")
+        expired = self.create_school("PROMO-EXPIRED")
+        paused = self.create_school("PROMO-PAUSED")
+        today = date.today()
+        FeaturedPromotion.objects.create(
+            school=active,
+            heading="Open Day at the School",
+            description="Open day this month",
+            highlights="Science labs\nSports grounds",
+            priority=5,
+            is_active=True,
+        )
+        FeaturedPromotion.objects.create(
+            school=expired,
+            description="Last year's campaign",
+            is_active=True,
+            starts_on=today - timedelta(days=30),
+            ends_on=today - timedelta(days=1),
+        )
+        expired.is_featured = True
+        expired.save(update_fields=["is_featured"])
+        FeaturedPromotion.objects.create(
+            school=paused,
+            description="Paused campaign",
+            is_active=False,
+        )
+
+        response = self.client.get("/api/schools/schools/", {"is_featured": "true"})
+        codes = [item["school_code"] for item in response.data["results"]]
+        self.assertEqual(codes, ["PROMO-ACTIVE"])
+        promotion = response.data["results"][0]["promotion"]
+        self.assertEqual(promotion["label"], "FEATURED")
+        self.assertEqual(promotion["heading"], "Open Day at the School")
+        self.assertEqual(promotion["description"], "Open day this month")
+        self.assertEqual(promotion["highlights"], ["Science labs", "Sports grounds"])
+        active.refresh_from_db()
+        paused.refresh_from_db()
+        self.assertTrue(active.is_featured)
+        self.assertFalse(paused.is_featured)
+
+    def test_featured_priority_precedes_requested_school_sorting(self):
+        low_priority = self.create_school("PROMO-LOW")
+        high_priority = self.create_school("PROMO-HIGH")
+        low_priority.school_name = "A School"
+        high_priority.school_name = "Z School"
+        low_priority.save(update_fields=["school_name"])
+        high_priority.save(update_fields=["school_name"])
+        FeaturedPromotion.objects.create(school=low_priority, priority=1)
+        FeaturedPromotion.objects.create(school=high_priority, priority=10)
+
+        response = self.client.get(
+            "/api/schools/schools/",
+            {"is_featured": "true", "ordering": "school_name"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [school["school_code"] for school in response.data["results"]],
+            ["PROMO-HIGH", "PROMO-LOW"],
+        )
+
+    def test_type_migration_merges_legacy_full_boarding_school_assignments(self):
+        school = self.create_school('MIGRATE-FULL-BOARDING')
+        school.school_types.add(self.full_boarding)
+        counselling_request = CounsellingRequest.objects.create(
+            parent_name='Parent',
+            email='parent@example.com',
+            phone='1234567890',
+        )
+        counselling_request.school_types.add(self.full_boarding)
+        academic_year = AcademicYear.objects.create(
+            year_code='MIGRATION-2026',
+            year_name='Migration test year',
+            start_date=date(2026, 1, 1),
+            end_date=date(2026, 12, 31),
+        )
+        fee_structure = FeeStructure.objects.create(
+            structure_code='MIGRATION-STRUCTURE',
+            structure_name='Migration test fees',
+            school=school,
+            academic_year=academic_year,
+            effective_from=date(2026, 1, 1),
+        )
+        fee_item = FeeItem.objects.create(
+            fee_structure=fee_structure,
+            item_code='HOSTEL',
+            item_name='Hostel fee',
+            school_type=self.full_boarding,
+        )
+
+        migration = import_module(
+            'apps.schools.migrations.0009_canonical_school_types_and_featured'
+        )
+        migration.canonicalize_school_types(
+            apps,
+            SimpleNamespace(connection=connection),
+        )
+
+        self.assertEqual(SchoolType.objects.count(), 3)
+        self.assertSetEqual(set(school.school_types.all()), {self.boarding})
+        self.assertSetEqual(set(counselling_request.school_types.all()), {self.boarding})
+        fee_item.refresh_from_db()
+        self.assertEqual(fee_item.school_type, self.boarding)
+        self.assertFalse(SchoolType.objects.filter(type_name='Full Boarding').exists())
+
+    def create_school(self, code):
+        return School.objects.create(
+            school_code=code,
+            school_name=f'{code} School',
+            slug=f'{code.lower()}-school',
+            country=self.country,
+            state=self.state,
+            city=self.city,
+            address='Bengaluru',
+        )
+
+    def test_school_accepts_multiple_boards_and_types(self):
+        payload = {
+            'school_code': 'MULTI',
+            'school_name': 'Multi Classification School',
+            'country': str(self.country.pk),
+            'state': str(self.state.pk),
+            'city': str(self.city.pk),
+            'address': 'Bengaluru',
+            'boards': [str(self.cbse.pk), str(self.ib.pk)],
+            'school_types': [str(self.day.pk), str(self.boarding.pk)],
+        }
+
+        serializer = SchoolDetailSerializer(data=payload)
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        school = serializer.save()
+
+        self.assertSetEqual(set(school.boards.all()), {self.cbse, self.ib})
+        self.assertSetEqual(set(school.school_types.all()), {self.day, self.boarding})
+
+        detail = SchoolDetailSerializer(school).data
+        self.assertEqual(len(detail['boards_detail']), 2)
+        self.assertEqual(len(detail['school_types_detail']), 2)
+
+        listing = SchoolListSerializer(school).data
+        self.assertEqual(len(listing['boards_detail']), 2)
+        self.assertEqual(len(listing['school_types_detail']), 2)
+        self.assertIsNone(listing['location_slug'])
+
+    def test_school_accepts_legacy_single_classification_input(self):
+        school = self.create_school('LEGACY')
+        serializer = SchoolDetailSerializer(
+            school,
+            data={
+                'board': str(self.cbse.pk),
+                'school_type': str(self.day.pk),
+            },
+            partial=True,
+        )
+
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        updated_school = serializer.save()
+        self.assertEqual(list(updated_school.boards.all()), [self.cbse])
+        self.assertEqual(list(updated_school.school_types.all()), [self.day])
+
+    def test_school_logo_url_is_returned_in_list_and_detail_payloads(self):
+        school = self.create_school('WITH-LOGO')
+        school.school_logo_url = 'https://example.com/school-logo.png'
+        school.school_image_url = 'https://example.com/school-building.jpg'
+        school.save(update_fields=['school_logo_url', 'school_image_url'])
+
+        self.assertEqual(SchoolListSerializer(school).data['school_logo_url'], school.school_logo_url)
+        self.assertEqual(SchoolListSerializer(school).data['school_image_url'], school.school_image_url)
+        self.assertEqual(SchoolDetailSerializer(school).data['school_logo_url'], school.school_logo_url)
+        self.assertEqual(SchoolDetailSerializer(school).data['school_image_url'], school.school_image_url)
+
+    def test_school_detail_includes_only_active_photos_in_display_order(self):
+        school = self.create_school('WITH-PHOTOS')
+        second = SchoolPhoto.objects.create(
+            school=school,
+            photo_url='https://example.com/second.jpg',
+            caption='Library',
+            sort_order=2,
+        )
+        first = SchoolPhoto.objects.create(
+            school=school,
+            photo_url='https://example.com/first.jpg',
+            caption='Campus',
+            sort_order=1,
+        )
+        SchoolPhoto.objects.create(
+            school=school,
+            photo_url='https://example.com/hidden.jpg',
+            status=False,
+        )
+
+        photos = SchoolDetailSerializer(school).data['photos_detail']
+        self.assertEqual(
+            [photo['photo_id'] for photo in photos],
+            [str(first.photo_id), str(second.photo_id)],
+        )
+        self.assertEqual(photos[0]['caption'], 'Campus')
+
+    def test_school_detail_includes_only_active_admission_resources(self):
+        school = self.create_school('WITH-ADMISSION-RESOURCES')
+        brochure = SchoolAdmissionResource.objects.create(
+            school=school,
+            resource_type=SchoolAdmissionResource.RESOURCE_BROCHURE,
+            title='Admissions brochure',
+            document_url='https://example.com/admissions.pdf',
+        )
+        requirement = SchoolAdmissionResource.objects.create(
+            school=school,
+            resource_type=SchoolAdmissionResource.RESOURCE_REQUIRED_DOCUMENT,
+            title='Birth certificate',
+        )
+        SchoolAdmissionResource.objects.create(
+            school=school,
+            resource_type=SchoolAdmissionResource.RESOURCE_REQUIRED_DOCUMENT,
+            title='Hidden requirement',
+            status=False,
+        )
+
+        resources = SchoolDetailSerializer(school).data['admission_resources_detail']
+        self.assertEqual(
+            [resource['resource_id'] for resource in resources],
+            [str(brochure.resource_id), str(requirement.resource_id)],
+        )
+        self.assertEqual(resources[0]['document_url'], brochure.document_url)
+
+    def test_selected_school_image_url_takes_precedence_over_cover_marked_photo(self):
+        school = self.create_school('SELECTED-COVER')
+        selected = SchoolPhoto.objects.create(
+            school=school,
+            photo_url='https://example.com/selected.jpg',
+            caption='Main building',
+        )
+        SchoolPhoto.objects.create(
+            school=school,
+            photo_url='https://example.com/old-cover.jpg',
+            caption='Cover',
+        )
+        school.school_image_url = selected.photo_url
+        school.save(update_fields=['school_image_url'])
+
+        self.assertEqual(cover_image_url_for_school(school), selected.photo_url)
+
+    def test_selected_cover_stays_visible_when_hidden_from_gallery(self):
+        school = self.create_school('HIDDEN-COVER')
+        selected = SchoolPhoto.objects.create(
+            school=school,
+            photo_url='https://example.com/selected.jpg',
+            status=False,
+        )
+        SchoolPhoto.objects.create(
+            school=school,
+            photo_url='https://example.com/old-cover.jpg',
+            caption='Cover',
+        )
+        school.school_image_url = selected.photo_url
+        school.save(update_fields=['school_image_url'])
+
+        self.assertEqual(cover_image_url_for_school(school), selected.photo_url)
+
+    def test_add_gallery_image_uploads_and_saves_category(self):
+        school = self.create_school('GALLERY-UPLOAD')
+        command = ManageSchoolPhotosCommand()
+        with (
+            patch.object(command, "_download_image", return_value=b"source"),
+            patch.object(
+                command,
+                "_optimize_image",
+                return_value=b"optimized",
+            ) as optimize,
+            patch.object(command, "_upload_to_r2") as upload,
+            patch(
+                "apps.schools.management.commands.manage_school_photos.rewrite_school_media_url",
+                return_value="https://media.example.com/gallery.webp",
+            ),
+            patch("builtins.input", return_value="y"),
+        ):
+            command._add_image(
+                school,
+                "gallery",
+                "https://images.example.com/library.jpg",
+                category="LIBRARY",
+                caption="Library",
+                alt_text="School library",
+            )
+
+        photo = SchoolPhoto.objects.get(school=school)
+        self.assertEqual(photo.photo_url, "https://media.example.com/gallery.webp")
+        self.assertEqual(photo.category, "LIBRARY")
+        self.assertEqual(photo.caption, "Library")
+        self.assertEqual(photo.alt_text, "School library")
+        optimize.assert_called_once_with(b"source", add_watermark=True)
+        upload.assert_called_once()
+
+    def test_add_cover_and_logo_images_updates_school_fields_without_watermark(self):
+        school = self.create_school('COVER-LOGO-UPLOAD')
+        command = ManageSchoolPhotosCommand()
+        for role, field in (
+            ("cover", "school_image_url"),
+            ("logo", "school_logo_url"),
+        ):
+            expected_url = f"https://media.example.com/{role}.webp"
+            with self.subTest(role=role):
+                with (
+                    patch.object(command, "_download_image", return_value=b"source"),
+                    patch.object(command, "_optimize_image", return_value=b"optimized") as optimize,
+                    patch.object(command, "_upload_to_r2"),
+                    patch(
+                        "apps.schools.management.commands.manage_school_photos.rewrite_school_media_url",
+                        return_value=expected_url,
+                    ),
+                    patch("builtins.input", return_value="y"),
+                ):
+                    command._add_image(
+                        school,
+                        role,
+                        f"https://images.example.com/{role}.jpg",
+                    )
+
+            school.refresh_from_db()
+            self.assertEqual(getattr(school, field), expected_url)
+            optimize.assert_called_once_with(b"source", add_watermark=False)
+
+    def test_school_detail_and_listing_include_school_media(self):
+        school = self.create_school('WITH-MEDIA')
+        photo = SchoolPhoto.objects.create(
+            school=school,
+            photo_url='https://example.com/campus.jpg',
+            caption='Campus',
+        )
+        SchoolVideo.objects.create(
+            school=school,
+            video_url='https://youtu.be/example',
+            caption='Campus tour',
+        )
+        SchoolVideo.objects.create(
+            school=school,
+            video_url='https://youtu.be/hidden',
+            status=False,
+        )
+
+        detail_response = self.client.get(
+            f'/api/schools/schools/by-slug/{school.slug}/'
+        )
+        list_response = self.client.get('/api/schools/schools/')
+
+        self.assertEqual(detail_response.status_code, 200)
+        self.assertEqual(
+            detail_response.data['photos_detail'][0]['photo_id'],
+            str(photo.photo_id),
+        )
+        self.assertEqual(len(detail_response.data['videos_detail']), 1)
+        self.assertEqual(list_response.status_code, 200)
+        self.assertEqual(list_response.data['results'][0]['videos_count'], 1)
+        self.assertIn('updated_at', list_response.data['results'][0])
+        self.assertEqual(
+            list_response.data['results'][0]['school_photos'][0]['photo_id'],
+            str(photo.photo_id),
+        )
+
+    def test_grade_filter_matches_active_school_grade_offerings(self):
+        grade = Grade.objects.create(
+            grade_code='G6',
+            grade_name='Grade 6',
+            sort_order=6,
+        )
+        offered = self.create_school('GRADE-A')
+        not_offered = self.create_school('GRADE-B')
+        SchoolGrade.objects.create(school=offered, grade=grade, is_active=True)
+        SchoolGrade.objects.create(school=not_offered, grade=grade, is_active=False)
+
+        params = QueryDict("", mutable=True)
+        params.setlist("grade", [str(grade.pk)])
+        school_filter = SchoolFilter(params, queryset=School.objects.all())
+
+        self.assertTrue(school_filter.is_valid(), school_filter.errors)
+        self.assertSetEqual(set(school_filter.qs), {offered})
+
+    def test_school_list_without_grade_filter_returns_school_records(self):
+        self.create_school('LIST-A')
+        self.create_school('LIST-B')
+
+        response = self.client.get('/api/schools/schools/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data['results']), 2)
+
+    def test_repeated_board_and_type_filters_match_any_within_each_group(self):
+        both = self.create_school('BOTH')
+        both.boards.add(self.cbse, self.ib)
+        both.school_types.add(self.day, self.boarding)
+
+        cbse_day = self.create_school('CBDAY')
+        cbse_day.boards.add(self.cbse)
+        cbse_day.school_types.add(self.day)
+
+        ib_boarding = self.create_school('IBBOARD')
+        ib_boarding.boards.add(self.ib)
+        ib_boarding.school_types.add(self.boarding)
+
+        params = QueryDict('', mutable=True)
+        params.setlist('board', [str(self.cbse.pk), str(self.ib.pk)])
+        params.setlist('school_type', [str(self.day.pk), str(self.boarding.pk)])
+        result = SchoolFilter(params, queryset=School.objects.all())
+
+        self.assertTrue(result.is_valid(), result.errors)
+        self.assertSetEqual(
+            set(result.qs.values_list('school_code', flat=True)),
+            {'BOTH', 'CBDAY', 'IBBOARD'},
+        )
+        self.assertEqual(result.qs.count(), 3)
+
+        params.setlist('school_type', [str(self.boarding.pk)])
+        boarding_result = SchoolFilter(params, queryset=School.objects.all())
+        self.assertTrue(boarding_result.is_valid(), boarding_result.errors)
+        self.assertSetEqual(
+            set(boarding_result.qs.values_list('school_code', flat=True)),
+            {'BOTH', 'IBBOARD'},
+        )
+
+    def test_location_groups_match_selected_countries_and_states(self):
+        maharashtra = State.objects.create(
+            country=self.country,
+            state_code='MH',
+            state_name='Maharashtra',
+            slug='maharashtra',
+        )
+        mumbai = City.objects.create(
+            state=maharashtra,
+            city_code='MUM',
+            city_name='Mumbai',
+            slug='mumbai',
+        )
+        maharashtra_school = School.objects.create(
+            school_code='MH-SCHOOL',
+            school_name='Maharashtra School',
+            slug='maharashtra-school',
+            country=self.country,
+            state=maharashtra,
+            city=mumbai,
+            address='Mumbai',
+        )
+        maharashtra_school.school_types.add(self.boarding)
+        karnataka_school = self.create_school('KA-SCHOOL')
+        karnataka_school.school_types.add(self.day)
+
+        other_country = Country.objects.create(
+            country_code='US',
+            country_name='United States',
+            slug='united-states',
+        )
+        california = State.objects.create(
+            country=other_country,
+            state_code='CA',
+            state_name='California',
+            slug='california',
+        )
+        los_angeles = City.objects.create(
+            state=california,
+            city_code='LA',
+            city_name='Los Angeles',
+            slug='los-angeles',
+        )
+        other_country_school = School.objects.create(
+            school_code='US-SCHOOL',
+            school_name='United States School',
+            slug='united-states-school',
+            country=other_country,
+            state=california,
+            city=los_angeles,
+            address='Los Angeles',
+        )
+        other_country_school.school_types.add(self.day)
+
+        params = QueryDict('', mutable=True)
+        params.setlist(
+            'location_group',
+            [
+                f'{self.country.pk}|{self.state.pk},{maharashtra.pk}',
+                str(other_country.pk),
+            ],
+        )
+        result = SchoolFilter(params, queryset=School.objects.all())
+
+        self.assertTrue(result.is_valid(), result.errors)
+        self.assertSetEqual(
+            set(result.qs.values_list('school_code', flat=True)),
+            {'KA-SCHOOL', 'MH-SCHOOL', 'US-SCHOOL'},
+        )
+
+        params.setlist('location_group', [str(self.country.pk)])
+        country_only = SchoolFilter(params, queryset=School.objects.all())
+        self.assertTrue(country_only.is_valid(), country_only.errors)
+        self.assertSetEqual(
+            set(country_only.qs.values_list('school_code', flat=True)),
+            {'KA-SCHOOL', 'MH-SCHOOL'},
+        )
+
+        params.setlist('location_group', [f'{self.country.pk}|{maharashtra.pk}'])
+        params.setlist('school_type', [str(self.boarding.pk)])
+        boarding_in_selected_state = SchoolFilter(
+            params,
+            queryset=School.objects.all(),
+        )
+        self.assertTrue(
+            boarding_in_selected_state.is_valid(),
+            boarding_in_selected_state.errors,
+        )
+        self.assertSetEqual(
+            set(boarding_in_selected_state.qs.values_list('school_code', flat=True)),
+            {'MH-SCHOOL'},
+        )
+
+        params.setlist('location_group', [f'{self.country.pk}|{california.pk}'])
+        invalid_group = SchoolFilter(params, queryset=School.objects.all())
+        self.assertTrue(invalid_group.is_valid(), invalid_group.errors)
+        self.assertFalse(invalid_group.qs.exists())
+
+    def test_location_filters_follow_the_country_state_city_locality_hierarchy(self):
+        whitefield = Location.objects.create(
+            city=self.city,
+            location_code='WHF',
+            location_name='Whitefield',
+            slug='whitefield',
+        )
+        day_school = self.create_school('DAY-WHITEFIELD')
+        day_school.location = whitefield
+        day_school.save()
+        day_school.school_types.add(self.day)
+
+        boarding_school = self.create_school('BOARDING-WHITEFIELD')
+        boarding_school.location = whitefield
+        boarding_school.save()
+        boarding_school.school_types.add(self.boarding)
+
+        mumbai_state = State.objects.create(
+            country=self.country,
+            state_code='MH',
+            state_name='Maharashtra',
+            slug='maharashtra',
+        )
+        mumbai = City.objects.create(
+            state=mumbai_state,
+            city_code='MUM',
+            city_name='Mumbai',
+            slug='mumbai',
+        )
+        other_city_school = School.objects.create(
+            school_code='DAY-MUMBAI',
+            school_name='Mumbai School',
+            slug='mumbai-school',
+            country=self.country,
+            state=mumbai_state,
+            city=mumbai,
+            address='Mumbai',
+        )
+        other_city_school.school_types.add(self.day)
+
+        base = {
+            'country': str(self.country.pk),
+            'school_type': str(self.day.pk),
+        }
+        params = QueryDict('', mutable=True)
+        for key, value in base.items():
+            params[key] = value
+        country_scope = SchoolFilter(params, queryset=School.objects.all())
+        self.assertTrue(country_scope.is_valid(), country_scope.errors)
+        self.assertSetEqual(set(country_scope.qs.values_list('school_code', flat=True)), {'DAY-WHITEFIELD', 'DAY-MUMBAI'})
+
+        params['state'] = str(self.state.pk)
+        state_scope = SchoolFilter(params, queryset=School.objects.all())
+        self.assertTrue(state_scope.is_valid(), state_scope.errors)
+        self.assertSetEqual(set(state_scope.qs.values_list('school_code', flat=True)), {'DAY-WHITEFIELD'})
+
+        params['state'] = str(mumbai_state.pk)
+        other_state_scope = SchoolFilter(params, queryset=School.objects.all())
+        self.assertTrue(other_state_scope.is_valid(), other_state_scope.errors)
+        self.assertSetEqual(
+            set(other_state_scope.qs.values_list('school_code', flat=True)),
+            {'DAY-MUMBAI'},
+        )
+        params['state'] = str(self.state.pk)
+
+        params['city'] = str(self.city.pk)
+        city_scope = SchoolFilter(params, queryset=School.objects.all())
+        self.assertTrue(city_scope.is_valid(), city_scope.errors)
+        self.assertSetEqual(set(city_scope.qs.values_list('school_code', flat=True)), {'DAY-WHITEFIELD'})
+
+        params['city'] = str(mumbai.pk)
+        invalid_city_scope = SchoolFilter(params, queryset=School.objects.all())
+        self.assertTrue(invalid_city_scope.is_valid(), invalid_city_scope.errors)
+        self.assertFalse(invalid_city_scope.qs.exists())
+        params['city'] = str(self.city.pk)
+
+        params['location'] = str(whitefield.pk)
+        locality_scope = SchoolFilter(params, queryset=School.objects.all())
+        self.assertTrue(locality_scope.is_valid(), locality_scope.errors)
+        self.assertSetEqual(set(locality_scope.qs.values_list('school_code', flat=True)), {'DAY-WHITEFIELD'})
+
+        params.setlist('school_type', [str(self.boarding.pk)])
+        params.pop('city')
+        params.pop('location')
+        residential_city_scope = SchoolFilter(params, queryset=School.objects.all())
+        self.assertTrue(residential_city_scope.is_valid(), residential_city_scope.errors)
+        self.assertSetEqual(
+            set(residential_city_scope.qs.values_list('school_code', flat=True)),
+            {'BOARDING-WHITEFIELD'},
+        )
+
+    def test_home_residential_category_respects_selected_locations_and_combines_boarding_types(self):
+        whitefield = Location.objects.create(
+            city=self.city,
+            location_code='WHF',
+            location_name='Whitefield',
+            slug='whitefield',
+        )
+        residential = self.create_school('LOCAL-DAY-BOARDING')
+        residential.location = whitefield
+        residential.save()
+        residential.school_types.add(self.day_boarding)
+        full_boarding = self.create_school('LOCAL-FULL-BOARDING')
+        full_boarding.location = whitefield
+        full_boarding.save()
+        full_boarding.school_types.add(self.full_boarding)
+        day_school = self.create_school('LOCAL-DAY')
+        day_school.location = whitefield
+        day_school.save()
+        day_school.school_types.add(self.day)
+        legacy_school = self.create_school('CITY-BOARDING')
+        legacy_school.location = whitefield
+        legacy_school.save()
+        legacy_school.school_types.add(self.boarding)
+
+        other_state = State.objects.create(
+            country=self.country,
+            state_code='MH',
+            state_name='Maharashtra',
+            slug='maharashtra',
+        )
+        stale_city = City.objects.create(
+            state=other_state,
+            city_code='MUM',
+            city_name='Mumbai',
+            slug='mumbai',
+        )
+        other_state_residential = School.objects.create(
+            school_code='OTHER-BOARDING',
+            school_name='Other State Boarding School',
+            slug='other-state-boarding-school',
+            country=self.country,
+            state=other_state,
+            city=stale_city,
+            address='Mumbai',
+        )
+        other_state_residential.school_types.add(self.day_boarding)
+
+        params = QueryDict('', mutable=True)
+        params.update({
+            'country': str(self.country.pk),
+            'state': str(self.state.pk),
+            'city': str(self.city.pk),
+            'location': str(whitefield.pk),
+            'home_category': 'boarding-schools',
+        })
+        result = SchoolFilter(params, queryset=School.objects.all())
+
+        self.assertTrue(result.is_valid(), result.errors)
+        self.assertSetEqual(
+            set(result.qs.values_list('school_code', flat=True)),
+            {'LOCAL-DAY-BOARDING', 'LOCAL-FULL-BOARDING', 'CITY-BOARDING'},
+        )
+        response = self.client.get('/api/schools/schools/', params)
+        self.assertEqual(response.status_code, 200)
+        self.assertSetEqual(
+            {item['school_code'] for item in response.data['results']},
+            {'LOCAL-DAY-BOARDING', 'LOCAL-FULL-BOARDING', 'CITY-BOARDING'},
+        )
+        params['home_category'] = 'residential-school'
+        legacy_category = SchoolFilter(params, queryset=School.objects.all())
+        self.assertTrue(legacy_category.is_valid(), legacy_category.errors)
+        self.assertSetEqual(
+            set(legacy_category.qs.values_list('school_code', flat=True)),
+            {'LOCAL-DAY-BOARDING', 'LOCAL-FULL-BOARDING', 'CITY-BOARDING'},
+        )
+
+        params['city'] = str(stale_city.pk)
+        mismatched_state_scope = SchoolFilter(params, queryset=School.objects.all())
+        self.assertTrue(mismatched_state_scope.is_valid(), mismatched_state_scope.errors)
+        self.assertFalse(mismatched_state_scope.qs.exists())
+
+        params.pop('state')
+        params.pop('location')
+        country_scope = SchoolFilter(params, queryset=School.objects.all())
+        self.assertTrue(country_scope.is_valid(), country_scope.errors)
+        self.assertSetEqual(
+            set(country_scope.qs.values_list('school_code', flat=True)),
+            {'OTHER-BOARDING'},
+        )
+
+        params['state'] = str(self.state.pk)
+        params['home_category'] = 'day-school'
+        params['city'] = str(self.city.pk)
+        params['location'] = str(whitefield.pk)
+        day_school_result = SchoolFilter(params, queryset=School.objects.all())
+        self.assertTrue(day_school_result.is_valid(), day_school_result.errors)
+        self.assertSetEqual(
+            set(day_school_result.qs.values_list('school_code', flat=True)),
+            {'LOCAL-DAY', 'LOCAL-DAY-BOARDING'},
+        )
+
+        params.pop('home_category')
+        params['city'] = str(stale_city.pk)
+        params['school_type'] = str(self.full_boarding.pk)
+        legacy_residential_result = SchoolFilter(params, queryset=School.objects.all())
+        self.assertTrue(legacy_residential_result.is_valid(), legacy_residential_result.errors)
+        self.assertSetEqual(
+            set(legacy_residential_result.qs.values_list('school_code', flat=True)),
+            set(),
+        )
+
+        # Existing school-type queries continue to respect location filters.
+        params['city'] = str(self.city.pk)
+        params['school_type'] = str(self.boarding.pk)
+        legacy_filter_result = SchoolFilter(params, queryset=School.objects.all())
+        self.assertTrue(legacy_filter_result.is_valid(), legacy_filter_result.errors)
+        self.assertSetEqual(
+            set(legacy_filter_result.qs.values_list('school_code', flat=True)),
+            {'CITY-BOARDING'},
+        )
+
+    def test_school_type_filters_distinguish_day_boarding_and_full_boarding(self):
+        day_school = self.create_school('TYPE-DAY')
+        day_school.school_types.add(self.day)
+        boarding_school = self.create_school('TYPE-BOARDING')
+        boarding_school.school_types.add(self.boarding)
+        full_boarding_school = self.create_school('TYPE-FULL-BOARDING')
+        full_boarding_school.school_types.add(self.full_boarding)
+
+        for school_type, expected in (
+            (self.day, 'TYPE-DAY'),
+            (self.boarding, 'TYPE-BOARDING'),
+            (self.full_boarding, 'TYPE-FULL-BOARDING'),
+        ):
+            params = QueryDict('', mutable=True)
+            params['school_type'] = str(school_type.pk)
+            result = SchoolFilter(params, queryset=School.objects.all())
+            self.assertTrue(result.is_valid(), result.errors)
+            self.assertSetEqual(
+                set(result.qs.values_list('school_code', flat=True)),
+                {expected},
+            )
+
+    def test_fee_range_filters_only_published_current_year_totals(self):
+        current_year = AcademicYear.objects.create(
+            year_code='2026-27',
+            year_name='Academic Year 2026-27',
+            start_date=date(2026, 4, 1),
+            end_date=date(2027, 3, 31),
+            is_current=True,
+        )
+        affordable = self.create_school('AFFORDABLE')
+        published_structure = FeeStructure.objects.create(
+            structure_code='AFFORDABLE-2026',
+            structure_name='Published fees',
+            school=affordable,
+            academic_year=current_year,
+            effective_from=date(2026, 4, 1),
+            status=True,
+            published=True,
+        )
+        FeeItem.objects.create(
+            fee_structure=published_structure,
+            item_code='TUITION',
+            item_name='Tuition',
+            amount=Decimal('750000'),
+        )
+
+        expensive = self.create_school('EXPENSIVE')
+        expensive_structure = FeeStructure.objects.create(
+            structure_code='EXPENSIVE-2026',
+            structure_name='Published fees',
+            school=expensive,
+            academic_year=current_year,
+            effective_from=date(2026, 4, 1),
+            status=True,
+            published=True,
+        )
+        FeeItem.objects.create(
+            fee_structure=expensive_structure,
+            item_code='TUITION',
+            item_name='Tuition',
+            amount=Decimal('2500000'),
+        )
+
+        params = QueryDict('min_fee=500000&max_fee=1000000')
+        result = SchoolFilter(params, queryset=School.objects.all())
+        self.assertTrue(result.is_valid(), result.errors)
+        self.assertSetEqual(
+            set(result.qs.values_list('school_code', flat=True)),
+            {'AFFORDABLE'},
+        )
+
+    def test_school_list_api_returns_current_published_annual_fee(self):
+        current_year = AcademicYear.objects.create(
+            year_code='2026-27',
+            year_name='Academic Year 2026-27',
+            start_date=date(2026, 4, 1),
+            end_date=date(2027, 3, 31),
+            is_current=True,
+        )
+        school = self.create_school('FEEAPI')
+        structure = FeeStructure.objects.create(
+            structure_code='FEEAPI-2026',
+            structure_name='Published fees',
+            school=school,
+            academic_year=current_year,
+            effective_from=date(2026, 4, 1),
+            status=True,
+            published=True,
+        )
+        FeeItem.objects.create(
+            fee_structure=structure,
+            item_code='TUITION',
+            item_name='Tuition',
+            amount=Decimal('850000'),
+        )
+
+        school = SchoolViewSet().get_queryset().get(pk=school.pk)
+
+        self.assertEqual(
+            SchoolListSerializer(school).data['annual_fee'],
+            Decimal('850000.00'),
+        )
+
+    def verification_client(self, role):
+        user = User.objects.create_user(
+            username=f'verifier-{role.lower()}',
+            password='test-password',
+            role=role,
+        )
+        client = APIClient()
+        client.force_authenticate(user=user)
+        return client, user
+
+    def test_staff_admin_can_change_verification_status_with_audit_note(self):
+        school = self.create_school('VERIFY-SCHOOL')
+        school.verification_status = 'PENDING'
+        school.save(update_fields=['verification_status'])
+        client, actor = self.verification_client(User.ROLE_STAFF_ADMIN)
+
+        response = client.post(
+            f'/api/schools/schools/{school.pk}/verification/',
+            {'status': 'VERIFIED', 'note': 'Ownership documents reviewed.'},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        school.refresh_from_db()
+        self.assertEqual(school.verification_status, 'VERIFIED')
+        event = SchoolVerificationEvent.objects.get(school=school)
+        self.assertEqual(event.previous_status, 'PENDING')
+        self.assertEqual(event.new_status, 'VERIFIED')
+        self.assertEqual(event.note, 'Ownership documents reviewed.')
+        self.assertEqual(event.actor, actor)
+
+    def test_parent_cannot_access_verification_queue_or_change_status(self):
+        school = self.create_school('PRIVATE-VERIFY')
+        client, _ = self.verification_client(User.ROLE_PARENT)
+
+        queue_response = client.get(
+            '/api/schools/schools/verification-queue/',
+        )
+        change_response = client.post(
+            f'/api/schools/schools/{school.pk}/verification/',
+            {'status': 'VERIFIED', 'note': 'Not authorized.'},
+            format='json',
+        )
+
+        self.assertEqual(queue_response.status_code, 403)
+        self.assertEqual(change_response.status_code, 403)
+        self.assertFalse(SchoolVerificationEvent.objects.exists())
+
+    def test_verification_change_requires_a_note(self):
+        school = self.create_school('VERIFY-NOTE')
+        client, _ = self.verification_client(User.ROLE_SUPER_ADMIN)
+
+        response = client.post(
+            f'/api/schools/schools/{school.pk}/verification/',
+            {'status': 'VERIFIED', 'note': '  '},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        school.refresh_from_db()
+        self.assertEqual(school.verification_status, 'UNVERIFIED')
+        self.assertFalse(SchoolVerificationEvent.objects.exists())
+
+    def test_generic_school_api_cannot_change_verification_status(self):
+        school = self.create_school('VERIFY-API-READONLY')
+        user = User.objects.create_user(
+            username='school-editor',
+            password='test-password',
+            role=User.ROLE_STAFF_ADMIN,
+        )
+        change_school_permission = apps.get_model(
+            'auth', 'Permission'
+        ).objects.get(codename='change_school')
+        user.user_permissions.add(change_school_permission)
+        client = APIClient()
+        client.force_authenticate(user=user)
+
+        response = client.patch(
+            f'/api/schools/schools/{school.pk}/',
+            {'verification_status': 'VERIFIED'},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        school.refresh_from_db()
+        self.assertEqual(school.verification_status, 'UNVERIFIED')
+        self.assertFalse(SchoolVerificationEvent.objects.exists())
+
+    def test_admin_verification_queue_allows_staff_admin_decisions(self):
+        school = self.create_school('VERIFY-ADMIN')
+        school.verification_status = 'PENDING'
+        school.save(update_fields=['verification_status'])
+        admin_user = User.objects.create_user(
+            username='verification-admin',
+            password='test-password',
+            role=User.ROLE_STAFF_ADMIN,
+            is_staff=True,
+        )
+        self.client.force_login(admin_user)
+        url = reverse('admin:schools_school_verification_queue')
+
+        queue_response = self.client.get(url)
+        decision_response = self.client.post(
+            url,
+            {
+                'school_id': str(school.pk),
+                'status': 'VERIFIED',
+                'note': 'Admin panel documents approved.',
+            },
+        )
+
+        self.assertEqual(queue_response.status_code, 200)
+        self.assertContains(queue_response, school.school_name)
+        self.assertEqual(decision_response.status_code, 302)
+        school.refresh_from_db()
+        self.assertEqual(school.verification_status, 'VERIFIED')
+        self.assertEqual(
+            SchoolVerificationEvent.objects.get(school=school).actor,
+            admin_user,
+        )
+
+    def test_admin_verification_queue_allows_django_superuser(self):
+        school = self.create_school('VERIFY-SUPERUSER')
+        school.verification_status = 'PENDING'
+        school.save(update_fields=['verification_status'])
+        admin_user = User.objects.create_superuser(
+            username='legacy-superuser',
+            email='legacy-superuser@example.com',
+            password='test-password',
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.get(reverse('admin:schools_school_verification_queue'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, school.school_name)
+
+    def test_admin_verification_queue_rejects_other_staff_roles(self):
+        admin_user = User.objects.create_user(
+            username='non-verification-admin',
+            password='test-password',
+            role=User.ROLE_PARENT,
+            is_staff=True,
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.get(
+            reverse('admin:schools_school_verification_queue')
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+
+class SchoolProfileReviewWorkflowTests(TestCase):
+    def setUp(self):
+        country = Country.objects.create(
+            country_code="IN",
+            country_name="India",
+            slug="india-profile-review",
+        )
+        state = State.objects.create(
+            country=country,
+            state_code="KA",
+            state_name="Karnataka",
+            slug="karnataka-profile-review",
+        )
+        city = City.objects.create(
+            state=state,
+            city_code="BLR",
+            city_name="Bengaluru",
+            slug="bengaluru-profile-review",
+        )
+        self.school = School.objects.create(
+            school_code="PROFILE-REVIEW",
+            school_name="Profile Review School",
+            slug="profile-review-school",
+            country=country,
+            state=state,
+            city=city,
+            address="Old address",
+            phone="919000000000",
+            about="Approved profile",
+            verification_status="VERIFIED",
+        )
+        self.school_admin = User.objects.create_user(
+            username="profile-review-school-admin",
+            email="profile-review-school-admin@example.test",
+            password="secret-pass",
+            role=User.ROLE_SCHOOL_ADMIN,
+        )
+        SchoolAdminProfile.objects.create(user=self.school_admin, school=self.school)
+        self.reviewer = User.objects.create_user(
+            username="profile-review-superadmin",
+            email="profile-review-superadmin@example.test",
+            password="secret-pass",
+            role=User.ROLE_SUPER_ADMIN,
+            is_staff=True,
+        )
+
+    def test_api_submissions_stay_draft_until_approved_and_merge(self):
+        client = APIClient()
+        client.force_authenticate(user=self.school_admin)
+
+        first = client.patch(
+            "/api/schools/schools/mine/",
+            {"about": "Proposed profile"},
+            format="json",
+        )
+        self.assertEqual(first.status_code, 202, first.data)
+        self.assertEqual(first.data["about"], "Approved profile")
+        self.assertEqual(
+            first.data["pending_profile_change"]["changed_fields"],
+            ["about"],
+        )
+
+        second = client.patch(
+            "/api/schools/schools/mine/",
+            {"phone": "919111111111"},
+            format="json",
+        )
+        self.assertEqual(second.status_code, 202, second.data)
+        self.school.refresh_from_db()
+        self.assertEqual(self.school.about, "Approved profile")
+        self.assertEqual(self.school.phone, "919000000000")
+
+        pending = self.school.profile_changes.get(status="PENDING")
+        self.assertEqual(pending.changes["about"], "Proposed profile")
+        self.assertEqual(pending.changes["phone"], "919111111111")
+
+        review_school_profile_change(
+            pending.change_id,
+            self.reviewer,
+            approve=True,
+            note="Reviewed",
+        )
+        self.school.refresh_from_db()
+        self.assertEqual(self.school.about, "Proposed profile")
+        self.assertEqual(self.school.phone, "919111111111")
+        self.assertEqual(self.school.verification_status, "VERIFIED")
+
+    def test_rejected_submission_does_not_change_live_profile(self):
+        client = APIClient()
+        client.force_authenticate(user=self.school_admin)
+        response = client.patch(
+            "/api/schools/schools/mine/",
+            {"about": "Rejected profile"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 202, response.data)
+
+        pending = self.school.profile_changes.get(status="PENDING")
+        review_school_profile_change(
+            pending.change_id,
+            self.reviewer,
+            approve=False,
+            note="Please correct the description.",
+        )
+        self.school.refresh_from_db()
+        self.assertEqual(self.school.about, "Approved profile")
+        pending.refresh_from_db()
+        self.assertEqual(pending.status, "REJECTED")
+        self.assertEqual(pending.review_note, "Please correct the description.")
+
+    def test_student_teacher_ratio_is_exposed_and_requires_approval(self):
+        self.school.student_teacher_ratio = 18
+        self.school.save(update_fields=["student_teacher_ratio"])
+        self.assertEqual(
+            SchoolDetailSerializer(self.school).data["student_teacher_ratio"],
+            18,
+        )
+
+        client = APIClient()
+        client.force_authenticate(user=self.school_admin)
+        response = client.patch(
+            "/api/schools/schools/mine/",
+            {"student_teacher_ratio": 24},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 202, response.data)
+        self.assertEqual(response.data["student_teacher_ratio"], 18)
+        pending = self.school.profile_changes.get(status="PENDING")
+        self.assertEqual(pending.changes["student_teacher_ratio"], 24)
+
+        review_school_profile_change(
+            pending.change_id,
+            self.reviewer,
+            approve=True,
+            note="Ratio verified",
+        )
+        self.school.refresh_from_db()
+        self.assertEqual(self.school.student_teacher_ratio, 24)
+
+        invalid_response = client.patch(
+            "/api/schools/schools/mine/",
+            {"student_teacher_ratio": 0},
+            format="json",
+        )
+        self.assertEqual(invalid_response.status_code, 400)
+
+    def test_only_super_admin_can_approve_school_content_changes(self):
+        facility = Facility.objects.create(
+            facility_code="REVIEW-LAB",
+            category="ACADEMIC",
+            facility_name="Review laboratory",
+            slug="review-laboratory",
+        )
+        pending = submit_school_content_change(
+            self.school,
+            self.school_admin,
+            SchoolContentChange.TYPE_FACILITY,
+            f"FACILITY:{facility.pk}",
+            {
+                "facility_id": str(facility.pk),
+                "available": True,
+                "quantity_or_capacity": 2,
+                "description": "Two laboratories",
+            },
+            target_id=facility.pk,
+        )
+        queue_url = reverse("admin:schools_school_profile_review_queue")
+        staff_reviewer = User.objects.create_user(
+            username="content-review-staff",
+            password="secret-pass",
+            role=User.ROLE_STAFF_ADMIN,
+            is_staff=True,
+        )
+        staff_client = APIClient()
+        staff_client.force_login(staff_reviewer)
+        self.assertEqual(staff_client.get(queue_url).status_code, 403)
+
+        reviewer_client = APIClient()
+        reviewer_client.force_login(self.reviewer)
+        self.assertContains(reviewer_client.get(queue_url), "Review laboratory")
+        response = reviewer_client.post(
+            queue_url,
+            {
+                "content_change_id": str(pending.pk),
+                "action": "approve",
+                "review_note": "Approved.",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            SchoolFacility.objects.get(school=self.school, facility=facility).description,
+            "Two laboratories",
+        )
+
+    def test_django_video_inline_waits_for_super_admin_approval(self):
+        video = SchoolVideo(
+            school=self.school,
+            video_url="https://youtu.be/school-tour",
+            caption="Campus tour",
+            status=False,
+        )
+        formset = SimpleNamespace(
+            model=SchoolVideo,
+            save=Mock(return_value=[video]),
+            deleted_objects=[],
+        )
+        form = SimpleNamespace(instance=self.school)
+        request = SimpleNamespace(user=self.school_admin)
+
+        SchoolAdmin(School, admin.site).save_related(
+            request, form, [formset], change=True
+        )
+
+        self.assertFalse(SchoolVideo.objects.filter(pk=video.pk).exists())
+        pending = SchoolContentChange.objects.get(
+            school=self.school,
+            content_type=SchoolContentChange.TYPE_VIDEO,
+            status=SchoolContentChange.STATUS_PENDING,
+        )
+        review_school_content_change(
+            pending.pk,
+            self.reviewer,
+            approve=True,
+            note="Approved.",
+        )
+        self.assertTrue(SchoolVideo.objects.filter(pk=video.pk, status=False).exists())
+
+
+class SchoolFAQApiTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.country = Country.objects.create(
+            country_code='IN',
+            country_name='India',
+            slug='india',
+        )
+        cls.state = State.objects.create(
+            country=cls.country,
+            state_code='MH',
+            state_name='Maharashtra',
+            slug='maharashtra',
+        )
+        cls.city = City.objects.create(
+            state=cls.state,
+            city_code='MUM',
+            city_name='Mumbai',
+            slug='mumbai',
+        )
+        cls.location = Location.objects.create(
+            city=cls.city,
+            location_code='SOU',
+            location_name='South Mumbai',
+            slug='south-mumbai',
+        )
+        cls.board = Board.objects.create(
+            board_code='FAQ-CBSE',
+            board_name='CBSE',
+            slug='faq-cbse',
+        )
+        cls.school_type = SchoolType.objects.get(type_code='DAY')
+        cls.global_faq = SchoolFAQ.objects.create(
+            question='How do I compare schools?',
+            answer='Review their profiles.',
+            status=True,
+        )
+        cls.state_faq = SchoolFAQ.objects.create(
+            question='Which schools are in Maharashtra?',
+            answer='Explore the directory.',
+            country=cls.country,
+            state=cls.state,
+            status=True,
+        )
+        SchoolFAQ.objects.create(
+            question='What is available in South Mumbai?',
+            answer='Browse local schools.',
+            country=cls.country,
+            state=cls.state,
+            city=cls.city,
+            location=cls.location,
+            status=True,
+        )
+        SchoolFAQ.objects.create(
+            question='Unpublished question',
+            answer='This should not be public.',
+        )
+
+    def test_faq_list_is_public_and_matches_the_requested_scope(self):
+        response = self.client.get(
+            '/api/schools/faqs/',
+            {
+                'country': str(self.country.pk),
+                'state': str(self.state.pk),
+                'board': str(self.board.pk),
+                'school_type': str(self.school_type.pk),
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            {item['faq_id'] for item in response.data},
+            {str(self.global_faq.pk), str(self.state_faq.pk)},
+        )
+
+    def test_city_and_locality_faqs_require_matching_scope(self):
+        response = self.client.get(
+            '/api/schools/faqs/',
+            {
+                'country': str(self.country.pk),
+                'state': str(self.state.pk),
+                'city': str(self.city.pk),
+                'location': str(self.location.pk),
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 3)

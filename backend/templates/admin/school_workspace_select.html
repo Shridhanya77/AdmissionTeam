@@ -1,0 +1,29 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div id="content-main">
+  <nav class="be-breadcrumbs" aria-label="{% translate 'Breadcrumb' %}">
+    <a href="{% url 'admin:index' %}">{% translate "Admin" %}</a>
+    <span aria-hidden="true">/</span>
+    <span>{% if section == "grades" %}{% translate "Grades" %}{% else %}{% translate "Facilities" %}{% endif %}</span>
+  </nav>
+  <div class="module">
+    <h2>{% if section == "grades" %}{% translate "Choose a school for grade offerings" %}{% else %}{% translate "Choose a school for facilities" %}{% endif %}</h2>
+    <p>{% translate "Select a school to open its school-admin-style management workspace." %}</p>
+    <form method="post" action="{% url 'admin:school_workspace_select' section_slug=section %}">
+      {% csrf_token %}
+      <label for="school_id">{% translate "School" %}</label>
+      <select id="school_id" name="school_id" required>
+        <option value="">{% translate "Choose a school" %}</option>
+        {% for choice in school_choices %}
+        <option value="{{ choice.school.pk }}">{{ choice.school.school_name }} — {{ choice.school.city.city_name }}, {{ choice.school.state.state_name }}</option>
+        {% endfor %}
+      </select>
+      <div class="submit-row">
+        <button type="submit" class="default">{% if section == "grades" %}{% translate "Open grades" %}{% else %}{% translate "Open facilities" %}{% endif %}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
