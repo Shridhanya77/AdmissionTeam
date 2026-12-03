@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const RENDER_ORIGIN = "https://boardingedu-backend.onrender.com";
+const RENDER_API_BASE = "https://admissionteam-backend.onrender.com/api";
 
 const DROPPED_REQUEST_HEADERS = new Set([
   "host",
@@ -14,10 +14,13 @@ const DROPPED_REQUEST_HEADERS = new Set([
 ]);
 
 export function renderOrigin(): string {
-  const configured = process.env.NEXT_PUBLIC_API_BASE ?? "";
-  const base = !configured || configured.includes("railway.app")
-    ? `${RENDER_ORIGIN}/api`
-    : configured;
+  const configured = process.env.NEXT_PUBLIC_API_BASE?.trim();
+  if (!configured && process.env.NODE_ENV === "production") {
+    throw new Error(
+      "NEXT_PUBLIC_API_BASE is required in production. Set it to the deployed Django API base URL, including /api.",
+    );
+  }
+  const base = configured || RENDER_API_BASE;
   return base.replace(/\/+$/, "").replace(/\/api$/i, "");
 }
 
