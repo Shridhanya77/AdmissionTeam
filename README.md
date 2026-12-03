@@ -16,7 +16,7 @@ Comprehensive education discovery platform covering:
 - **Search Engine**: Meilisearch (Full-Text Autocomplete) with Database Fallback
 - **Cloud & Media**: Cloudflare R2 proxy, Cloudflare Turnstile, Resend / Brevo Transactional Email
 - **Payments**: Razorpay Subscriptions (School/College CRM Contact Unlocking)
-- **Hosting**: Vercel (Frontend), Render (Backend & Managed Postgres/Redis)
+- **Hosting**: Vercel (Frontend), Railway (Backend & managed services)
 
 ---
 
@@ -41,8 +41,8 @@ AdmissionTeam/
 │   │   └── users/        # Custom User (4 roles) & profiles
 │   ├── config/           # Root Django configuration (settings, urls, celery)
 │   ├── requirements.txt  # Python package dependencies
-│   ├── build.sh          # Render build script
-│   └── start.sh          # Render web service start script
+│   ├── build.sh          # Backend deployment build script
+│   └── start.sh          # Backend web service start script
 ├── frontend/             # Next.js 14 App Router
 │   ├── app/              # Routes & layouts
 │   ├── components/       # Reusable UI & domain components
@@ -94,5 +94,5 @@ Frontend web application will be running at `http://localhost:3000`.
 
 ## Deployment Configuration
 
-- **Frontend on Vercel**: Connect repository, set root directory to `frontend`, add `NEXT_PUBLIC_API_BASE`.
-- **Backend on Render**: Connect repository via `render.yaml` Blueprint or create Web Service pointing to `backend/`.
+- **Frontend on Vercel**: Set the root directory to `frontend` and configure `NEXT_PUBLIC_API_BASE` and `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
+- **Backend on Railway**: Set the service root directory to `backend`, use the configuration in `backend/railway.toml`, and configure `TURNSTILE_SECRET_KEY` in the Railway service variables. Keep the secret key server-side; never add it to Vercel.

@@ -27,13 +27,48 @@ if (-not $python) {
     $python = $pythonCommand.Source
 }
 
-$databasePath = Join-Path $PSScriptRoot "db.sqlite3"
-$databaseUrlPath = $databasePath.Replace([char]92, [char]47)
-$env:DATABASE_URL = "sqlite:///$databaseUrlPath"
+$configuredDatabaseUrl = $null
+$envPath = Join-Path $PSScriptRoot ".env"
+if (Test-Path $envPath) {
+    foreach ($line in Get-Content $envPath) {
+        if ($line -match '^\s*DATABASE_URL\s*=\s*(.*?)\s*$') {
+            $configuredDatabaseUrl = $matches[1].Trim().Trim('"').Trim("'")
+            break
+        }
+    }
+}
+
+$useConfiguredDatabase = $false
+if ($configuredDatabaseUrl -and $configuredDatabaseUrl.StartsWith("sqlite:")) {
+    $env:DATABASE_URL = $configuredDatabaseUrl
+    $useConfiguredDatabase = $true
+} elseif ($configuredDatabaseUrl) {
+    try {
+        $databaseUri = [System.Uri]$configuredDatabaseUrl
+        if ($databaseUri.Host -in @("localhost", "127.0.0.1", "::1")) {
+            $env:DATABASE_URL = $configuredDatabaseUrl
+            $useConfiguredDatabase = $true
+        }
+    } catch {
+        throw "DATABASE_URL in backend/.env is not a valid database URL."
+    }
+}
+
+if ($useConfiguredDatabase) {
+    Write-Host "Using the local database configured in backend/.env."
+} else {
+    $databasePath = Join-Path $PSScriptRoot "db.sqlite3"
+    $databaseUrlPath = $databasePath.Replace([char]92, [char]47)
+    $env:DATABASE_URL = "sqlite:///$databaseUrlPath"
+    Write-Host "Using local SQLite database: $databasePath"
+    if ($configuredDatabaseUrl) {
+        Write-Warning "Ignoring non-local DATABASE_URL for local development."
+    }
+}
+
 $env:DEBUG = "True"
 $env:ALLOWED_HOSTS = "localhost,127.0.0.1"
 
-Write-Host "Using local SQLite database: $databasePath"
 & $python manage.py check
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE

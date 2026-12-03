@@ -8,13 +8,13 @@ Start the backend from PowerShell in the `backend` directory:
 .\start-local.ps1
 ```
 
-The script uses the backend virtual environment when available, overrides
-`DATABASE_URL` for that process with the ignored local `db.sqlite3`, applies
-migrations, and starts Django at `http://127.0.0.1:8000/`. It does not change
-the `.env` file or connect to its configured database. Keep the server running
-while using the frontend; its local API base should be
-`http://127.0.0.1:8000/api`. The local database starts empty, so schools and
-other records must be seeded or restored locally when needed.
+The script uses the backend virtual environment when available. It uses a
+localhost database configured by `DATABASE_URL` in `.env`; otherwise it falls
+back to the ignored local `db.sqlite3`. It ignores non-local database URLs so
+local development cannot accidentally connect to Railway. The script applies
+migrations and starts Django at `http://127.0.0.1:8000/`. Keep the server
+running while using the frontend; its local API base should be
+`http://127.0.0.1:8000/api`.
 
 ## School verification
 

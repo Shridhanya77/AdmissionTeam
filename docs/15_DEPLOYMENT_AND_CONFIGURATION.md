@@ -5,33 +5,37 @@
 | Component | Repository location | Deployment |
 | --- | --- | --- |
 | Next.js frontend | `frontend/` | Vercel |
-| Django API | `backend/` | Render |
-| PostgreSQL | Render blueprint | Render managed database |
-| Redis | Render blueprint | Optional cache/broker |
-| Celery worker/beat | `config/celery.py` | Not declared by current Render blueprint |
+| Django API | `backend/` | Railway |
+| PostgreSQL | Railway service | Railway managed database |
+| Redis | Railway service | Optional cache/broker |
+| Celery worker/beat | `config/celery.py` | Not declared by current Railway configuration |
 | Cloudflare R2 | Environment variables | Optional media/public delivery |
 | Meilisearch | Environment variables | Optional search accelerator |
 | Sentry | Environment variables | Optional error reporting |
 
 ## Backend build
 
-Render root directory is `backend/`. The build command is `build.sh`; the start command is `start.sh`. The health path is `/healthz`.
+Railway root directory is `backend/`. The build and start commands are configured in `backend/railway.toml`; the health path is `/healthz`.
 
 The deploy scripts migrate the database and collect static files. `release.sh`, `build.sh`, and `start.sh` should be reviewed before changing deploy behaviour.
 
 ## Database
 
-`DATABASE_URL` is preferred. The settings also support legacy `DB_*` variables. PostgreSQL 16 is specified in `render.yaml`.
+`DATABASE_URL` is preferred. The settings also support legacy `DB_*` variables. Configure it using the Railway PostgreSQL service connection URL.
 
 The local SQLite files and database dumps are development/backups. PostgreSQL is the intended deployed database.
 
 ## Frontend
 
-`NEXT_PUBLIC_API_BASE` selects the Django API origin. In production, the code requires this value unless it has no configured host. A retired Railway URL is ignored and falls back to the Render API URL.
+`NEXT_PUBLIC_API_BASE` selects the Django API origin. In production, configure it to the public Railway backend URL.
 
 Browser API calls to the backend go through `/backend-api/[[...path]]/route.ts`, which proxies the configured API to keep CORS and base-path handling centralized.
 
 Vercel routes and deployment settings are in `frontend/vercel.json` and the root `vercel.json`.
+
+## Cloudflare Turnstile
+
+For local development, set `DEBUG=True`; the backend skips Turnstile verification. For production, set `TURNSTILE_SECRET_KEY` in Railway's backend service variables and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in Vercel's frontend environment variables. Keep the secret key only on the backend.
 
 ## Redis
 
@@ -44,7 +48,7 @@ Redis, when `REDIS_URL` is usable, supplies:
 
 Without Redis, Django uses local/process memory caches and Celery eager mode.
 
-The settings reject clearly unusable Railway `.internal` Redis hosts unless `RAILWAY_ENVIRONMENT` is set, preventing copied Railway configuration from producing a Render startup hang.
+The settings reject clearly unusable Railway `.internal` Redis hosts unless `RAILWAY_ENVIRONMENT` is set.
 
 ## Celery
 
@@ -77,7 +81,7 @@ School URL fields remain URL strings. Public media routes proxy or stream config
 
 ## Email
 
-`EMAIL_PROVIDER` supports Brevo, Resend, or Cloudflare email. `OTP_EMAIL_PROVIDER=auto` is also supported. The blueprint configures Brevo and leaves credentials as Render secrets.
+`EMAIL_PROVIDER` supports Brevo, Resend, or Cloudflare email. `OTP_EMAIL_PROVIDER=auto` is also supported. Configure provider credentials as Railway service variables.
 
 Provider-related settings include:
 

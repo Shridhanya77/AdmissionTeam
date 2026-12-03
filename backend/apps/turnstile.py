@@ -1,4 +1,3 @@
-import os
 import sys
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode
@@ -12,7 +11,7 @@ TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverif
 
 
 def verify_turnstile(request) -> None:
-    if "test" in sys.argv:
+    if settings.DEBUG or "test" in sys.argv:
         return
 
     secret_key = getattr(settings, "TURNSTILE_SECRET_KEY", "")
