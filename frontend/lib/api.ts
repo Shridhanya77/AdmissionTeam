@@ -1,14 +1,13 @@
 // Central AdmissionTeam DRF API client — single source of truth
 const RENDER_API_BASE = "https://admissionteam-backend.onrender.com/api";
-const configuredApiBase = process.env.NEXT_PUBLIC_API_BASE;
-const usesRetiredRailwayHost = (configuredApiBase ?? "").includes("railway.app");
-if (!configuredApiBase && !usesRetiredRailwayHost && process.env.NODE_ENV === "production") {
-  throw new Error("NEXT_PUBLIC_API_BASE must be set to the deployed API URL.");
+const configuredApiBase = process.env.NEXT_PUBLIC_API_BASE?.trim();
+if (!configuredApiBase && process.env.NODE_ENV === "production") {
+  throw new Error(
+    "NEXT_PUBLIC_API_BASE is required in production. Set it to the deployed Django API base URL, including /api.",
+  );
 }
 
-export const API_BASE = (
-  !configuredApiBase || usesRetiredRailwayHost ? RENDER_API_BASE : configuredApiBase
-).replace(/\/+$/, "");
+export const API_BASE = (configuredApiBase || RENDER_API_BASE).replace(/\/+$/, "");
 const API_PATH = new URL(API_BASE).pathname.replace(/\/+$/, "");
 
 /** Map DRF absolute or alternate-host pagination links onto the configured API base. */
