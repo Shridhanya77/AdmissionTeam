@@ -13,6 +13,9 @@ class ReviewQuerySet(models.QuerySet):
     def for_school(self, school):
         return self.filter(school=school)
 
+    def for_college(self, college):
+        return self.filter(college=college)
+
     def with_stats(self):
         return self.aggregate(
             average_rating=Avg("rating"),
@@ -21,8 +24,16 @@ class ReviewQuerySet(models.QuerySet):
 
 
 class Review(models.Model):
-    """A parent's rating + written review for a specific school."""
+    """A user's rating and written review for one institution."""
 
+    REVIEWER_PARENT = "PARENT"
+    REVIEWER_STUDENT = "STUDENT"
+    REVIEWER_ALUMNI = "ALUMNI"
+    REVIEWER_ROLE_CHOICES = [
+        (REVIEWER_PARENT, "Parent"),
+        (REVIEWER_STUDENT, "Student"),
+        (REVIEWER_ALUMNI, "Alumnus / alumna"),
+    ]
     STATUS_PENDING = "PENDING"
     STATUS_APPROVED = "APPROVED"
     STATUS_PUBLISHED = STATUS_APPROVED
@@ -43,7 +54,16 @@ class Review(models.Model):
         on_delete=models.CASCADE,
         related_name="reviews",
         db_column="school_id",
-        null=False,
+        null=True,
+        blank=True,
+    )
+    college = models.ForeignKey(
+        "colleges.College",
+        on_delete=models.CASCADE,
+        related_name="reviews",
+        db_column="college_id",
+        null=True,
+        blank=True,
     )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -57,6 +77,11 @@ class Review(models.Model):
         max_length=120,
         blank=True,
         help_text="Display name shown publicly (defaults to the reviewer's name).",
+    )
+    reviewer_role = models.CharField(
+        max_length=10,
+        choices=REVIEWER_ROLE_CHOICES,
+        default=REVIEWER_PARENT,
     )
     rating = models.PositiveSmallIntegerField(
         validators=[MinValueValidator(1), MaxValueValidator(5)],
@@ -130,8 +155,20 @@ class Review(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["school", "user"],
-                condition=Q(user__isnull=False),
+                condition=Q(user__isnull=False, school__isnull=False),
                 name="uq_review_school_user",
+            ),
+            models.UniqueConstraint(
+                fields=["college", "user"],
+                condition=Q(user__isnull=False, college__isnull=False),
+                name="uq_review_college_user",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(school__isnull=False, college__isnull=True)
+                    | Q(school__isnull=True, college__isnull=False)
+                ),
+                name="ck_review_one_institution",
             ),
             models.CheckConstraint(
                 check=Q(rating__gte=1) & Q(rating__lte=5),
@@ -140,10 +177,14 @@ class Review(models.Model):
         ]
         indexes = [
             models.Index(fields=["school", "status", "-created_at"]),
+            models.Index(fields=["college", "status", "-created_at"]),
         ]
 
     def __str__(self):
-        return f"{self.rating}★ — {self.school.school_name}"
+        institution_name = (
+            self.school.school_name if self.school_id else self.college.college_name
+        )
+        return f"{self.rating}★ — {institution_name}"
 
     @property
     def display_name(self):

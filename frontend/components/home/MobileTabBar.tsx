@@ -12,7 +12,7 @@ export default function MobileTabBar() {
   const pathname = usePathname() ?? "/";
   const { user, status } = useAuth();
   const [counsellingOpen, setCounsellingOpen] = useState(false);
-  const hidden = pathname.startsWith("/dashboard");
+  const hidden = pathname.startsWith("/dashboard") || pathname === "/";
 
   useEffect(() => {
     if (hidden || !pathname.startsWith("/") || window.location.hash !== "#hero-search") return;
@@ -28,7 +28,7 @@ export default function MobileTabBar() {
   const accountHref = status === "authenticated" && user
     ? dashboardPathForRole(user.role)
     : "/login/?next=%2Fdashboard%2Fparent%2F";
-  const schoolsActive = pathname === "/india" || pathname.startsWith("/india/") || pathname.startsWith("/schools");
+  const schoolsActive = pathname.startsWith("/boarding-schools") || pathname.startsWith("/engineering-colleges") || pathname.startsWith("/management-colleges") || pathname.startsWith("/schools");
   const homeActive = pathname === "/";
 
   function openSearch() {
@@ -42,9 +42,9 @@ export default function MobileTabBar() {
           <Home size={18} aria-hidden />
           Home
         </Link>
-        <Link className={schoolsActive ? "is-active" : ""} href="/india/" aria-current={schoolsActive ? "page" : undefined}>
+        <Link className={schoolsActive ? "is-active" : ""} href="/boarding-schools/" aria-current={schoolsActive ? "page" : undefined}>
           <LayoutGrid size={18} aria-hidden />
-          Schools
+          Discover
         </Link>
         <button type="button" onClick={openSearch} aria-haspopup="dialog">
           <Search size={18} aria-hidden />

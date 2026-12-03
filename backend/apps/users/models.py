@@ -93,7 +93,16 @@ class SchoolAdminProfile(models.Model):
         on_delete=models.RESTRICT,
         related_name='school_admin_profiles',
         db_column='school_id',
-        null=False,
+        null=True,
+        blank=True,
+    )
+    college = models.ForeignKey(
+        'colleges.College',
+        on_delete=models.RESTRICT,
+        related_name='college_admin_profiles',
+        db_column='college_id',
+        null=True,
+        blank=True,
     )
     designation = models.CharField(max_length=100, blank=True, help_text="e.g., Principal, Admissions Officer")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -101,9 +110,21 @@ class SchoolAdminProfile(models.Model):
 
     class Meta:
         db_table = 'school_admin_profiles'
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(school__isnull=False, college__isnull=True)
+                    | models.Q(school__isnull=True, college__isnull=False)
+                ),
+                name='ck_school_admin_one_institution',
+            ),
+        ]
 
     def __str__(self):
-        return f"{self.user.username} — {self.school.school_name}"
+        institution_name = (
+            self.school.school_name if self.school_id else self.college.college_name
+        )
+        return f"{self.user.username} — {institution_name}"
 
 class ParentShortlist(models.Model):
     """Schools a parent has saved while comparing options."""
@@ -118,6 +139,15 @@ class ParentShortlist(models.Model):
         "schools.School",
         on_delete=models.CASCADE,
         related_name="parent_shortlists",
+        null=True,
+        blank=True,
+    )
+    college = models.ForeignKey(
+        "colleges.College",
+        on_delete=models.CASCADE,
+        related_name="parent_shortlists",
+        null=True,
+        blank=True,
     )
     note = models.CharField(max_length=240, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -129,7 +159,13 @@ class ParentShortlist(models.Model):
             models.UniqueConstraint(
                 fields=["parent_profile", "school"],
                 name="uq_parent_shortlist_school",
-            )
+                condition=models.Q(school__isnull=False),
+            ),
+            models.UniqueConstraint(
+                fields=["parent_profile", "college"],
+                name="uq_parent_shortlist_college",
+                condition=models.Q(college__isnull=False),
+            ),
         ]
 
     def __str__(self):
@@ -225,6 +261,15 @@ class SavedSearchMatch(models.Model):
         "schools.School",
         on_delete=models.CASCADE,
         related_name="saved_search_matches",
+        null=True,
+        blank=True,
+    )
+    college = models.ForeignKey(
+        "colleges.College",
+        on_delete=models.CASCADE,
+        related_name="saved_search_matches",
+        null=True,
+        blank=True,
     )
     notified_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -236,7 +281,13 @@ class SavedSearchMatch(models.Model):
             models.UniqueConstraint(
                 fields=["saved_search", "school"],
                 name="uq_saved_search_match_school",
-            )
+                condition=models.Q(school__isnull=False),
+            ),
+            models.UniqueConstraint(
+                fields=["saved_search", "college"],
+                name="uq_saved_search_match_college",
+                condition=models.Q(college__isnull=False),
+            ),
         ]
 
     def __str__(self):
@@ -256,6 +307,15 @@ class ShortlistAdmissionNotice(models.Model):
         "schools.School",
         on_delete=models.CASCADE,
         related_name="shortlist_admission_notices",
+        null=True,
+        blank=True,
+    )
+    college = models.ForeignKey(
+        "colleges.College",
+        on_delete=models.CASCADE,
+        related_name="shortlist_admission_notices",
+        null=True,
+        blank=True,
     )
     notified_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -266,7 +326,13 @@ class ShortlistAdmissionNotice(models.Model):
             models.UniqueConstraint(
                 fields=["parent_profile", "school"],
                 name="uq_shortlist_admission_notice",
-            )
+                condition=models.Q(school__isnull=False),
+            ),
+            models.UniqueConstraint(
+                fields=["parent_profile", "college"],
+                name="uq_shortlist_admission_college_notice",
+                condition=models.Q(college__isnull=False),
+            ),
         ]
 
     def __str__(self):

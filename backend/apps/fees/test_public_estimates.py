@@ -7,6 +7,7 @@ from django.utils import timezone
 from apps.fees.models import AcademicYear, FeeItem, FeeStructure, FeeTerm
 from apps.geography.models import City, Country, State
 from apps.schools.models import Grade, School, SchoolGrade, SchoolType
+from apps.schools.test_support import publish_school
 
 
 class PublicFeeEstimateTests(TestCase):
@@ -41,7 +42,7 @@ class PublicFeeEstimateTests(TestCase):
             grade_name="Estimate Grade",
             sort_order=(Grade.objects.order_by("-sort_order").values_list("sort_order", flat=True).first() or 0) + 1,
         )
-        cls.school = School.objects.create(
+        cls.school = publish_school(School.objects.create(
             school_code="FEE-ESTIMATE",
             school_name="Estimate School",
             slug="estimate-school",
@@ -52,7 +53,7 @@ class PublicFeeEstimateTests(TestCase):
             status=True,
             verification_status="VERIFIED",
             published_at=timezone.now(),
-        )
+        ))
         cls.school.school_types.add(cls.school_type)
         SchoolGrade.objects.create(school=cls.school, grade=cls.grade)
         today = timezone.localdate()

@@ -211,17 +211,17 @@ def _send(recipient, purpose, code):
     from .models import EmailDelivery
 
     subjects = {
-        "register": "Verify your BoardingEdu email",
-        "login": "Your BoardingEdu sign-in code",
-        "password_reset": "Your BoardingEdu password reset code",
-        "email_change": "Confirm your new BoardingEdu email",
+        "register": "Verify your AdmissionTeam email",
+        "login": "Your AdmissionTeam sign-in code",
+        "password_reset": "Your AdmissionTeam password reset code",
+        "email_change": "Confirm your new AdmissionTeam email",
     }
     subject = subjects[purpose]
     text = (
-        f"Your BoardingEdu verification code is {code}. "
+        f"Your AdmissionTeam verification code is {code}. "
         "It expires in 5 minutes. If you did not request it, ignore this email."
     )
-    html = f"<p>Your BoardingEdu verification code is <strong>{code}</strong>.</p><p>It expires in 5 minutes.</p>"
+    html = f"<p>Your AdmissionTeam verification code is <strong>{code}</strong>.</p><p>It expires in 5 minutes.</p>"
     delivery = EmailDelivery.objects.create(
         recipient=recipient,
         subject=subject,
@@ -238,6 +238,25 @@ def _send(recipient, purpose, code):
             idempotency_key=str(delivery.delivery_id),
         )
     except EmailDeliveryError as exc:
+        if getattr(settings, "OTP_DEV_DELIVERY", False):
+            delivery.status = EmailDelivery.Status.ACCEPTED
+            delivery.provider_message_id = "development-console"
+            delivery.error_code = ""
+            delivery.save(
+                update_fields=[
+                    "status",
+                    "provider_message_id",
+                    "error_code",
+                    "updated_at",
+                ]
+            )
+            logger.warning(
+                "Development OTP delivery for recipient=%s purpose=%s code=%s",
+                recipient,
+                purpose,
+                code,
+            )
+            return delivery
         delivery.status = EmailDelivery.Status.FAILED
         delivery.error_code = exc.error_code
         delivery.save(update_fields=["status", "error_code", "updated_at"])

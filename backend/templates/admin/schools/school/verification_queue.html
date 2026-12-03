@@ -5,16 +5,24 @@
   <div class="breadcrumbs">
     <a href="{% url 'admin:index' %}">{% translate "Home" %}</a>
     &rsaquo; <a href="{% url 'admin:schools_school_changelist' %}">Schools</a>
-    &rsaquo; Pending verification
+    &rsaquo; Verification review
   </div>
 {% endblock %}
 
 {% block content %}
   <section class="be-verify-intro">
     <span class="be-verify-kicker">SCHOOL DIRECTORY</span>
-    <h1>Pending school verification</h1>
-    <p>Review each registration, confirm its details, and record the reason for your decision.</p>
+    <h1>Schools awaiting verification</h1>
+    <p>Review imported records and pending registrations, then record the reason for your decision.</p>
   </section>
+
+  {% if can_bulk_verify_unverified_schools and unverified_school_count %}
+    <p>
+      <a class="button" href="{% url 'admin:schools_school_bulk_publish_unverified' %}">
+        Select all unverified schools ({{ unverified_school_count }})
+      </a>
+    </p>
+  {% endif %}
 
   {% if error_form %}
     <div class="errornote be-verify-error">
@@ -43,7 +51,7 @@
               <br><small>{{ school.school_code }}</small>
             </td>
             <td>{{ school.city.city_name }}, {{ school.state.state_name }}</td>
-            <td><span class="be-verify-status">Pending review</span></td>
+            <td><span class="be-verify-status">{{ school.get_verification_status_display }}</span></td>
             <td>
               <form method="post" class="be-verify-form">
                 {% csrf_token %}
@@ -84,6 +92,6 @@
       </p>
     {% endif %}
   {% else %}
-    <p>No schools are waiting for verification.</p>
+    <p>No schools are waiting for review.</p>
   {% endif %}
 {% endblock %}

@@ -36,8 +36,21 @@ class BoardingEduCursorPagination(CursorPagination):
         return api_relative_pagination_link(super().get_previous_link())
 
 
+class CountryDirectoryPagination(BoardingEduCursorPagination):
+    ordering = ("country_name", "country_id")
+
+
+class StateDirectoryPagination(BoardingEduCursorPagination):
+    ordering = ("state_name", "state_id")
+
+
 class CityDirectoryPagination(BoardingEduCursorPagination):
     page_size = 100
+    ordering = ("city_name", "city_id")
+
+
+class LocationDirectoryPagination(BoardingEduCursorPagination):
+    ordering = ("location_name", "location_id")
 
 
 class SchoolDirectoryPagination(PageNumberPagination):

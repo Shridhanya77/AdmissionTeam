@@ -4,8 +4,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}{{ title }} | BoardingEdu{% endblock %}</title>
-  <link rel="icon" href="{% static 'admin/img/boardingedu-logo.jpeg' %}" type="image/jpeg">
+  <title>{% block title %}{{ title }} | AdmissionTeam{% endblock %}</title>
+  <link rel="icon" href="{% static 'admin/img/admissionteam-icon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'admin/css/boardingedu_admin.css' %}">
   <script
     src="{% static 'admin/js/panel-notifications.js' %}"
@@ -18,8 +18,8 @@
   <div class="be-shell">
     <aside class="be-side">
       <a class="be-side__brand" href="{% url 'admin:index' %}">
-        <img src="{% static 'admin/img/boardingedu-logo.jpeg' %}" alt="" width="36" height="36">
-        <span><strong>BoardingEdu</strong><small>Control panel</small></span>
+        <img src="{% static 'admin/img/admissionteam-icon.svg' %}" alt="AdmissionTeam" width="36" height="36">
+        <span><strong>AdmissionTeam</strong><small>Control panel</small></span>
       </a>
       <nav>
         {% if user.is_superuser or user.role == "SUPER_ADMIN" or user.role == "STAFF_ADMIN" %}
@@ -32,8 +32,16 @@
             <a href="{% url 'admin:index' %}?section=popularity">Top &amp; popularity rankings</a>
             <a href="{% url 'admin:index' %}?section=pending">Pending applications</a>
           </details>
+          <details class="be-side__group" open>
+            <summary>Colleges</summary>
+            <a href="{% url 'admin:colleges_college_changelist' %}">All colleges</a>
+            <a href="{% url 'admin:colleges_collegeprogram_changelist' %}">Academic programs</a>
+            <a href="{% url 'admin:colleges_collegesourcerecord_changelist' %}">Imported records</a>
+          </details>
           <p>Moderation</p>
           <a href="{% url 'admin:index' %}?section=reviews">Reviews</a>
+          <p>Reports</p>
+          <a href="{% url 'admin:reports_index' %}">Reports and exports</a>
           <p>Admissions</p>
           <a class="{% if request.resolver_match.url_name == 'admissions_admissionenquiry_changelist' %}is-active{% endif %}" href="{% url 'admin:admissions_admissionenquiry_changelist' %}">Admission leads</a>
           <a class="{% if request.resolver_match.url_name == 'admissions_counsellingrequest_changelist' %}is-active{% endif %}" href="{% url 'admin:admissions_counsellingrequest_changelist' %}">Counselling requests</a>

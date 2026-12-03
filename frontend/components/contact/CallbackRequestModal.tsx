@@ -24,7 +24,7 @@ export default function CallbackRequestModal({
     <dialog
       ref={dialogRef}
       className="callback-request-modal"
-      aria-label="Request a callback from BoardingEdu"
+      aria-label="Request a callback from AdmissionTeam"
       onClose={onClose}
     >
       <button

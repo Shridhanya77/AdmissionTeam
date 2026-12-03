@@ -1,379 +1,539 @@
 "use client";
-import Link from "next/link";
+
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { MouseEvent as ReactMouseEvent } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   ArrowRight,
+  BookOpen,
   ChevronDown,
-  LogOut,
+  GraduationCap,
+  Headset,
+  LayoutDashboard,
+  ListPlus,
+  Mail,
+  Megaphone,
   Menu,
+  School,
   Search,
+  UserPlus,
   X,
 } from "lucide-react";
 import { useAuth, dashboardPathForRole } from "@/lib/auth";
-import type { UserRole } from "@/lib/api";
-import { usePreservedSidebarScroll } from "@/lib/use-preserved-sidebar-scroll";
-import { schoolDirectoryPath } from "@/lib/school-urls";
 import { requestSearchPalette } from "@/lib/search-palette";
-import { INDIA_REGION_PICKER_REQUEST_EVENT } from "@/lib/india-regions";
-import CounsellingModal from "@/components/home/CounsellingModal";
-import { Button } from "@/components/ui/Button";
+import { geography, type CityListItem } from "@/lib/api";
+import { placeListingPath, schoolDirectoryPath } from "@/lib/school-urls";
+import { toSeoSlug } from "@/lib/seo-slugs";
 
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "U";
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return (parts[0]![0]! + parts[parts.length - 1]![0]!).toUpperCase();
+type MenuKey = "explore" | "institutions" | "counselling";
+
+/** Popular destinations shown in the Explore mega menu (order defines display order). */
+const POPULAR_CITY_NAMES = [
+  "Bengaluru",
+  "Mumbai",
+  "Delhi",
+  "Hyderabad",
+  "Chennai",
+  "Kolkata",
+  "Pune",
+  "Ahmedabad",
+];
+
+const COLLEGE_DIRECTORY_LINKS = [
+  { label: "Engineering colleges", href: "/engineering-colleges/" },
+  { label: "Management colleges", href: "/management-colleges/" },
+];
+
+/** Module-level cache so popular cities are only resolved once per session. */
+let popularCityCache: CityListItem[] | null = null;
+
+function countrySlugFor(city: CityListItem): string {
+  if (city.country_slug) return city.country_slug;
+  if ((city.country_code ?? "").toUpperCase() === "IN" || city.country_name.toLowerCase() === "india") {
+    return "india";
+  }
+  return toSeoSlug(city.country_name || "india");
 }
 
-type HeaderLink = { href: string; label: string; active: boolean };
+function usePopularCities(active: boolean): CityListItem[] {
+  const [cities, setCities] = useState<CityListItem[]>(popularCityCache ?? []);
 
-function headerLinks(role: UserRole | null, pathname: string): HeaderLink[] {
-  const home = pathname === "/" || pathname === "";
-  const guides = pathname.startsWith("/guides");
-  const compare = pathname.startsWith("/compare");
-  const explore = pathname === "/india" || pathname.startsWith("/india/") || pathname.startsWith("/schools");
-  const shared: HeaderLink[] = [
-    { href: "/", label: "Home", active: home },
-    { href: "/india/", label: "Explore Schools", active: explore || pathname === "/india" || pathname.startsWith("/india/") },
-  ];
-  if (!role || role === "PARENT") {
-    return [
-      ...shared,
-      { href: "/guides/", label: "Guides", active: guides },
-      { href: "/compare/", label: "Compare Schools", active: compare },
-    ];
-  }
-  if (role === "SCHOOL_ADMIN") {
-    return [
-      ...shared,
-      { href: "/dashboard/school/", label: "School dashboard", active: pathname.startsWith("/dashboard/school") },
-    ];
-  }
-  return [
-    ...shared,
-    { href: "/dashboard/staff-admin/", label: "Staff dashboard", active: pathname.startsWith("/dashboard/staff-admin") },
-    { href: "/dashboard/admin/", label: "Platform admin", active: pathname.startsWith("/dashboard/admin") },
-  ];
-}
-
-export default function NavBar() {
-  const pathname = usePathname();
-  const router = useRouter();
-  const { user, status, logout } = useAuth();
-
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [mobileExploreOpen, setMobileExploreOpen] = useState(false);
-  const [counsellingOpen, setCounsellingOpen] = useState(false);
-  const [hasScrolled, setHasScrolled] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const mobileNavigationRef = useRef<HTMLElement | null>(null);
-  const mobileMenuToggleRef = useRef<HTMLButtonElement>(null);
-  const counsellingTriggerRef = useRef<HTMLButtonElement>(null);
-  const closeCounselling = useCallback(() => {
-    setCounsellingOpen(false);
-    if (window.matchMedia("(max-width: 900px)").matches) {
-      mobileMenuToggleRef.current?.focus();
-    } else {
-      counsellingTriggerRef.current?.focus();
-    }
-  }, []);
-
-  // Close dropdown when user clicks outside or navigates
   useEffect(() => {
-    function onDocClick(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
+    if (!active || popularCityCache) return;
+    let cancelled = false;
+    const load = async () => {
+      const results = await Promise.all(
+        POPULAR_CITY_NAMES.map((name) =>
+          geography
+            .searchCities(name)
+            .then((page) =>
+              page.results.find(
+                (city) => city.status && city.city_name.toLowerCase() === name.toLowerCase(),
+              ) ?? null,
+            )
+            .catch(() => null),
+        ),
+      );
+      if (cancelled) return;
+      const found = results.filter((city): city is CityListItem => Boolean(city));
+      if (found.length) {
+        popularCityCache = found;
+        setCities(found);
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [active]);
+
+  return cities;
+}
+
+function citySchoolHref(city: CityListItem): string {
+  return placeListingPath({
+    countrySlug: countrySlugFor(city),
+    stateSlug: city.state_slug || toSeoSlug(city.state_name),
+    citySlug: city.slug,
+  });
+}
+
+function cityCollegeHref(city: CityListItem): string {
+  return `/engineering-colleges/?state=${encodeURIComponent(city.state_id)}&city=${encodeURIComponent(city.city_id)}`;
+}
+
+export default function NavBar(): JSX.Element {
+  const pathname = usePathname() ?? "/";
+  const { user, logout } = useAuth();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<MenuKey | null>(null);
+  const [mobileSection, setMobileSection] = useState<MenuKey | null>(null);
+  const headerRef = useRef<HTMLElement>(null);
+
+  const exploreActive = openMenu === "explore";
+  const popularCities = usePopularCities(exploreActive);
+
+  const isInstitutionAdmin =
+    user?.role === "SCHOOL_ADMIN" || user?.role === "STAFF_ADMIN" || user?.role === "SUPER_ADMIN";
+
+  const exploreActiveLink = pathname.startsWith("/states") || pathname.startsWith("/cities") ||
+    pathname.startsWith("/schools") || pathname.startsWith("/boarding-schools") ||
+    pathname.startsWith("/colleges") || pathname.startsWith("/engineering-colleges") ||
+    pathname.startsWith("/management-colleges");
+  const institutionsActive = pathname.startsWith("/signup/school") || pathname.startsWith("/dashboard/school");
+  const counsellingActive = pathname.startsWith("/counselling");
+
+  function openSearch() {
+    setMobileOpen(false);
+    setOpenMenu(null);
+    requestSearchPalette();
+  }
+
+  useEffect(() => {
+    function dismissMenu(event: PointerEvent) {
+      if (event.target instanceof Node && !headerRef.current?.contains(event.target)) {
+        setOpenMenu(null);
       }
     }
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, []);
-  useEffect(() => {
-    setMenuOpen(false);
-    setMobileNavOpen(false);
-    setMobileExploreOpen(false);
-  }, [pathname]);
-  useEffect(() => {
-    if (!mobileNavOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setMobileNavOpen(false);
+
+    function closeOnEscape(event: globalThis.KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpenMenu(null);
+        setMobileOpen(false);
+      }
     }
-    document.addEventListener("keydown", onKeyDown);
+
+    document.addEventListener("pointerdown", dismissMenu);
+    document.addEventListener("keydown", closeOnEscape);
     return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", dismissMenu);
+      document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [mobileNavOpen]);
+  }, []);
 
-  const displayName = user
-    ? `${user.first_name || ""} ${user.last_name || ""}`.trim() || user.username
-    : "";
-  const role = user?.role ?? null;
-  const links = headerLinks(role, pathname);
-  usePreservedSidebarScroll(
-    mobileNavigationRef,
-    "boardingedu:mobile-primary-navigation",
-    `${pathname}:${mobileNavOpen}`,
-  );
-  const mobileExploreOptions = [
-    { label: "Day Schools", href: schoolDirectoryPath("day-school") },
-    { label: "Boarding Schools", href: schoolDirectoryPath("residential-school") },
-  ];
-  const showCounselling = !role || role === "PARENT";
-  const dashboardHref = user ? dashboardPathForRole(user.role) : "/";
-  const onHomePage = pathname === "/" || pathname === "";
-  function requestExploreRegion(event: ReactMouseEvent<HTMLAnchorElement>) {
-    if (!onHomePage) return;
-    event.preventDefault();
-    window.dispatchEvent(new Event(INDIA_REGION_PICKER_REQUEST_EVENT));
-  }
   useEffect(() => {
-    if (!onHomePage) {
-      setHasScrolled(false);
-      return;
-    }
+    setOpenMenu(null);
+    setMobileOpen(false);
+  }, [pathname]);
 
-    const updateScrollState = () => setHasScrolled(window.scrollY > 24);
-    updateScrollState();
-    window.addEventListener("scroll", updateScrollState, { passive: true });
-    return () => window.removeEventListener("scroll", updateScrollState);
-  }, [onHomePage]);
+  const menuHandlers = (key: MenuKey) => ({
+    onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        const menu = event.currentTarget;
+        setOpenMenu(key);
+        window.requestAnimationFrame(() => {
+          menu.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+        });
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        const menu = event.currentTarget;
+        setOpenMenu(key);
+        window.requestAnimationFrame(() => {
+          const items = menu.querySelectorAll<HTMLElement>('[role="menuitem"]');
+          items.item(items.length - 1)?.focus();
+        });
+      }
+    },
+  });
 
-  if (pathname.startsWith("/dashboard")) {
-    return null;
-  }
+  const cityList = useMemo(() => popularCities, [popularCities]);
 
   return (
-    <header
-      className={`site-header site-header--sticky${onHomePage ? " site-header--hero" : ""}${hasScrolled ? " site-header--scrolled" : ""}`}
-    >
-      <Link className="brand" href="/" aria-label="BoardingEdu home">
+    <header ref={headerRef} className="site-header site-header--sticky site-header--admission">
+      <Link href="/" className="brand at-brand" aria-label="AdmissionTeam.com home">
         <Image
-          className="brand__image"
-          src="/BoardingEdu_LOGO.jpeg"
-          alt="BoardingEdu"
-          width={128}
-          height={128}
+          className="at-brand__image"
+          src="/branding/admissionteam-logo.png"
+          alt="AdmissionTeam — Discover, Compare, Get Admitted"
+          width={2146}
+          height={733}
+          priority
         />
       </Link>
 
       <nav className="site-header__nav" aria-label="Primary">
-        {links.map((item) => (
-          <Link
-            className={`site-header__link${item.active ? " is-active" : ""}`}
-            href={item.href}
-            key={item.href}
-            onClick={item.label === "Explore Schools" ? requestExploreRegion : undefined}
-          >
-            {item.label}
-          </Link>
-        ))}
-        {showCounselling && (
+        {/* ---------------- Explore ---------------- */}
+        <div className="at-nav__menu" {...menuHandlers("explore")}>
           <button
-            ref={counsellingTriggerRef}
+            className={`at-nav__button${exploreActiveLink ? " is-active" : ""}`}
             type="button"
-            className="site-header__link site-header__counselling"
-            onClick={() => setCounsellingOpen(true)}
+            aria-expanded={openMenu === "explore"}
+            aria-haspopup="true"
+            onClick={() => setOpenMenu((current) => current === "explore" ? null : "explore")}
           >
-            Get counselling
+            Explore
+            <ChevronDown size={14} aria-hidden />
           </button>
-        )}
+          {openMenu === "explore" && (
+            <div className="at-nav__panel at-mega at-mega--explore" role="menu">
+              <div className="at-explore__grid">
+                <section className="at-explore__col">
+                  <h3 className="at-explore__title">
+                    <School size={16} aria-hidden /> Schools
+                  </h3>
+                  <p className="at-explore__label">Popular cities</p>
+                  <ul className="at-explore__list">
+                    {cityList.length === 0 && (
+                      <li className="at-explore__muted">Resolving cities…</li>
+                    )}
+                    {cityList.map((city) => (
+                      <li key={`school-${city.city_id}`}>
+                        <Link href={citySchoolHref(city)} role="menuitem" onClick={() => setOpenMenu(null)}>
+                          Boarding schools in {city.city_name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  <Link
+                    className="at-explore__cta"
+                    href={schoolDirectoryPath()}
+                    role="menuitem"
+                    onClick={() => setOpenMenu(null)}
+                  >
+                    Search All Schools <ArrowRight size={14} aria-hidden />
+                  </Link>
+                </section>
+
+                <section className="at-explore__col">
+                  <h3 className="at-explore__title">
+                    <GraduationCap size={16} aria-hidden /> Colleges
+                  </h3>
+                  <p className="at-explore__label">Popular cities</p>
+                  <ul className="at-explore__list">
+                    {cityList.length === 0 && (
+                      <li className="at-explore__muted">Resolving cities…</li>
+                    )}
+                    {cityList.map((city) => (
+                      <li key={`college-${city.city_id}`}>
+                        <Link href={cityCollegeHref(city)} role="menuitem" onClick={() => setOpenMenu(null)}>
+                          Engineering colleges in {city.city_name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="at-explore__ctas">
+                    <Link href="/engineering-colleges/" role="menuitem" onClick={() => setOpenMenu(null)}>
+                      Search Engineering Colleges
+                    </Link>
+                    <Link href="/management-colleges/" role="menuitem" onClick={() => setOpenMenu(null)}>
+                      Search Management Colleges
+                    </Link>
+                    <Link href="/colleges/" role="menuitem" onClick={() => setOpenMenu(null)}>
+                      Explore All Colleges
+                    </Link>
+                  </div>
+                </section>
+
+                <section className="at-explore__col">
+                  <h3 className="at-explore__title">
+                    <BookOpen size={16} aria-hidden /> College directories
+                  </h3>
+                  <ul className="at-explore__list">
+                    {COLLEGE_DIRECTORY_LINKS.map((course) => (
+                      <li key={course.label}>
+                        <Link href={course.href} role="menuitem" onClick={() => setOpenMenu(null)}>
+                          {course.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  <Link
+                    className="at-explore__cta"
+                    href="/colleges/"
+                    role="menuitem"
+                    onClick={() => setOpenMenu(null)}
+                  >
+                    Browse all colleges <ArrowRight size={14} aria-hidden />
+                  </Link>
+                </section>
+              </div>
+              <div className="at-explore__foot">
+                <Link href="/cities/" role="menuitem" onClick={() => setOpenMenu(null)}>
+                  View All Cities <ArrowRight size={14} aria-hidden />
+                </Link>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ---------------- For Institutions ---------------- */}
+        <div className="at-nav__menu" {...menuHandlers("institutions")}>
+          <button
+            className={`at-nav__button${institutionsActive ? " is-active" : ""}`}
+            type="button"
+            aria-expanded={openMenu === "institutions"}
+            aria-haspopup="true"
+            onClick={() => setOpenMenu((current) => current === "institutions" ? null : "institutions")}
+          >
+            For Institutions
+            <ChevronDown size={14} aria-hidden />
+          </button>
+          {openMenu === "institutions" && (
+            <div className="at-nav__panel at-mega at-mega--inst" role="menu">
+              <div className="at-inst__grid">
+                <section className="at-inst__col">
+                  <h3 className="at-explore__title">
+                    <School size={16} aria-hidden /> For Schools
+                  </h3>
+                  <ul className="at-explore__list">
+                    <li><Link href="/signup/school/" role="menuitem" onClick={() => setOpenMenu(null)}>List Your Boarding School</Link></li>
+                    <li><Link href="/signup/school/" role="menuitem" onClick={() => setOpenMenu(null)}>School Registration</Link></li>
+                    {isInstitutionAdmin && (
+                      <>
+                        <li><Link href="/dashboard/school/" role="menuitem" onClick={() => setOpenMenu(null)}>School Dashboard</Link></li>
+                        <li><Link href="/dashboard/school/profile/" role="menuitem" onClick={() => setOpenMenu(null)}>Manage School Profile</Link></li>
+                        <li><Link href="/dashboard/school/enquiries/" role="menuitem" onClick={() => setOpenMenu(null)}>Manage Enquiries</Link></li>
+                      </>
+                    )}
+                  </ul>
+                </section>
+
+                <section className="at-inst__col">
+                  <h3 className="at-explore__title">
+                    <GraduationCap size={16} aria-hidden /> For Colleges
+                  </h3>
+                  <ul className="at-explore__list">
+                    <li><Link href="/signup/school/?type=ENGINEERING_COLLEGE" role="menuitem" onClick={() => setOpenMenu(null)}>List Your Engineering College</Link></li>
+                    <li><Link href="/signup/school/?type=MANAGEMENT_COLLEGE" role="menuitem" onClick={() => setOpenMenu(null)}>List Your Management College</Link></li>
+                    <li><Link href="/signup/school/" role="menuitem" onClick={() => setOpenMenu(null)}>College Registration</Link></li>
+                    {isInstitutionAdmin && (
+                      <>
+                        <li><Link href="/dashboard/school/" role="menuitem" onClick={() => setOpenMenu(null)}>College Dashboard</Link></li>
+                        <li><Link href="/dashboard/school/profile/" role="menuitem" onClick={() => setOpenMenu(null)}>Manage College Profile</Link></li>
+                        <li><Link href="/dashboard/school/enquiries/" role="menuitem" onClick={() => setOpenMenu(null)}>Manage Admissions and Enquiries</Link></li>
+                      </>
+                    )}
+                  </ul>
+                </section>
+
+                <section className="at-inst__col">
+                  <h3 className="at-explore__title">
+                    <Headset size={16} aria-hidden /> Institution Support
+                  </h3>
+                  <ul className="at-explore__list">
+                    <li><Link href="/contact/" role="menuitem" onClick={() => setOpenMenu(null)}><Megaphone size={14} aria-hidden /> Advertise With Us</Link></li>
+                    <li><Link href="/contact/" role="menuitem" onClick={() => setOpenMenu(null)}>Featured Institution Promotion</Link></li>
+                    <li><Link href="/contact/" role="menuitem" onClick={() => setOpenMenu(null)}><Mail size={14} aria-hidden /> Contact AdmissionTeam</Link></li>
+                  </ul>
+                  {!user && (
+                    <Link className="at-explore__cta" href="/signup/school/" role="menuitem" onClick={() => setOpenMenu(null)}>
+                      <ListPlus size={14} aria-hidden /> Get listed <ArrowRight size={14} aria-hidden />
+                    </Link>
+                  )}
+                </section>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ---------------- Counselling ---------------- */}
+        <div className="at-nav__menu" {...menuHandlers("counselling")}>
+          <button
+            className={`at-nav__button${counsellingActive ? " is-active" : ""}`}
+            type="button"
+            aria-expanded={openMenu === "counselling"}
+            aria-haspopup="true"
+            onClick={() => setOpenMenu((current) => current === "counselling" ? null : "counselling")}
+          >
+            Counselling
+            <ChevronDown size={14} aria-hidden />
+          </button>
+          {openMenu === "counselling" && (
+            <div className="at-nav__panel at-counsel-menu" role="menu">
+              <Link href="/counselling/?topic=engineering" role="menuitem" onClick={() => setOpenMenu(null)}>Engineering Admission Counselling</Link>
+              <Link href="/counselling/?topic=management" role="menuitem" onClick={() => setOpenMenu(null)}>Management Admission Counselling</Link>
+              <Link href="/counselling/?topic=course-selection" role="menuitem" onClick={() => setOpenMenu(null)}>Course Selection Guidance</Link>
+              <Link href="/counselling/?topic=college-selection" role="menuitem" onClick={() => setOpenMenu(null)}>College Selection Assistance</Link>
+              <Link href="/counselling/?topic=enquiry" role="menuitem" onClick={() => setOpenMenu(null)}>Admission Enquiry</Link>
+              <Link className="at-counsel-menu__cta" href="/counselling/" role="menuitem" onClick={() => setOpenMenu(null)}>
+                Request Counselling <ArrowRight size={14} aria-hidden />
+              </Link>
+            </div>
+          )}
+        </div>
       </nav>
 
       <div className="site-header__actions">
-        <button
-          className="site-header__search"
-          type="button"
-          onClick={requestSearchPalette}
-          aria-label="Search schools"
-        >
-          <Search size={16} aria-hidden /> Search schools
+        <button className="site-header__search" type="button" aria-label="Search" onClick={openSearch}>
+          <Search size={16} aria-hidden />
         </button>
-        {status === "loading" ? (
-          <span className="header-action header-action--muted" aria-busy>Loading…</span>
-        ) : user ? (
-          <div className="user-menu" ref={menuRef}>
-            <button
-              className="user-menu__trigger"
-              type="button"
-              onClick={() => setMenuOpen((o) => !o)}
-              aria-expanded={menuOpen}
-              aria-haspopup="menu"
-            >
-              <span className="avatar" aria-hidden>
-                {initials(displayName || user.username)}
-              </span>
-              <span className="user-menu__name">{displayName}</span>
-              <span className="user-menu__role">{user.role_display}</span>
-              <ChevronDown size={14} aria-hidden />
+        {user ? (
+          <>
+            <Link className="header-login" href={dashboardPathForRole(user.role)}>
+              Dashboard
+            </Link>
+            <button className="header-login" type="button" onClick={logout}>
+              Log out
             </button>
-            {menuOpen && (
-              <div className="user-menu__dropdown" role="menu">
-                <div className="user-menu__who">
-                  <div className="avatar avatar--large" aria-hidden>
-                    {initials(displayName || user.username)}
-                  </div>
-                  <div>
-                    <strong>{displayName}</strong>
-                    <span>{user.email}</span>
-                  </div>
-                </div>
-                <div className="user-menu__links">
-                  <Link href={dashboardHref} role="menuitem">
-                    <Search size={14} /> {user.role_display} dashboard
-                  </Link>
-                  <div role="separator" className="sep" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="danger"
-                    onClick={async () => {
-                      await logout();
-                      router.push("/");
-                    }}
-                  >
-                    <LogOut size={14} /> Log out
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+          </>
         ) : (
           <>
-            <Button href="/login" variant="ghost" size="md" className="site-header__login">
-              Log in
-            </Button>
-            <Button href="/signup" variant="primary" size="md">
-              Register <ArrowRight size={14} />
-            </Button>
+            <Link className="header-login" href="/login/">
+              Login
+            </Link>
+            <Link className="header-action header-action--primary" href="/signup/">
+              Sign Up
+            </Link>
           </>
         )}
       </div>
+
       <button
-        ref={mobileMenuToggleRef}
         className="mobile-menu-toggle"
         type="button"
-        aria-label={mobileNavOpen ? "Close navigation menu" : "Open navigation menu"}
-        aria-controls="mobile-primary-navigation"
-        aria-expanded={mobileNavOpen}
-        onClick={() => {
-          setMobileNavOpen((open) => !open);
-          setMobileExploreOpen(false);
-        }}
+        aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+        aria-expanded={mobileOpen}
+        onClick={() => setMobileOpen((open) => !open)}
       >
-        {mobileNavOpen ? <X size={22} aria-hidden /> : <Menu size={22} aria-hidden />}
+        {mobileOpen ? <X size={22} aria-hidden /> : <Menu size={22} aria-hidden />}
       </button>
-      {mobileNavOpen && (
+
+      {mobileOpen && (
         <>
           <button
             className="mobile-navigation__backdrop"
             type="button"
             aria-label="Close navigation menu"
-            onClick={() => {
-              setMobileNavOpen(false);
-              setMobileExploreOpen(false);
-            }}
+            onClick={() => setMobileOpen(false)}
           />
-          <nav
-            className="mobile-navigation"
-            id="mobile-primary-navigation"
-            aria-label="Mobile primary"
-            ref={mobileNavigationRef}
-          >
-            {links.map((item) => item.label === "Explore Schools" ? (
-              <div className="mobile-navigation__explore" key={item.href}>
-                <button
-                  className={`mobile-navigation__link mobile-navigation__explore-toggle${item.active ? " is-active" : ""}`}
-                  type="button"
-                  aria-expanded={onHomePage ? undefined : mobileExploreOpen}
-                  aria-controls={onHomePage ? undefined : "mobile-explore-links"}
-                  aria-haspopup={onHomePage ? "dialog" : undefined}
-                  onClick={() => {
-                    if (onHomePage) {
-                      setMobileNavOpen(false);
-                      window.dispatchEvent(new Event(INDIA_REGION_PICKER_REQUEST_EVENT));
-                      return;
-                    }
-                    setMobileExploreOpen((open) => !open);
-                  }}
-                >
-                  {item.label}
-                  <ChevronDown size={16} aria-hidden />
-                </button>
-                {mobileExploreOpen && (
-                  <div className="mobile-navigation__explore-links" id="mobile-explore-links">
-                    {mobileExploreOptions.map((option) => (
-                      <Link
-                        className="mobile-navigation__type-link"
-                        href={option.href}
-                        key={option.href}
-                        onClick={() => setMobileNavOpen(false)}
-                        aria-current={
-                          pathname === option.href || pathname === option.href.replace(/\/$/, "")
-                            ? "page"
-                            : undefined
-                        }
-                      >
-                        {option.label}
-                      </Link>
-                    ))}
-                  </div>
+          <nav className="mobile-navigation" aria-label="Mobile primary">
+            <button
+              className="mobile-navigation__group"
+              type="button"
+              aria-expanded={mobileSection === "explore"}
+              onClick={() => setMobileSection((current) => (current === "explore" ? null : "explore"))}
+            >
+              Explore <ChevronDown size={16} aria-hidden />
+            </button>
+            {mobileSection === "explore" && (
+              <div className="mobile-navigation__sub">
+                {cityList.map((city) => (
+                  <Link key={`m-school-${city.city_id}`} href={citySchoolHref(city)} className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>
+                    Boarding schools in {city.city_name}
+                  </Link>
+                ))}
+                {COLLEGE_DIRECTORY_LINKS.map((course) => (
+                  <Link key={`m-${course.label}`} href={course.href} className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>
+                    {course.label}
+                  </Link>
+                ))}
+                <Link href={schoolDirectoryPath()} className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>
+                  Search All Schools
+                </Link>
+                <Link href="/colleges/" className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>
+                  Explore All Colleges
+                </Link>
+                <Link href="/cities/" className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>
+                  View All Cities
+                </Link>
+              </div>
+            )}
+
+            <button
+              className="mobile-navigation__group"
+              type="button"
+              aria-expanded={mobileSection === "institutions"}
+              onClick={() => setMobileSection((current) => (current === "institutions" ? null : "institutions"))}
+            >
+              For Institutions <ChevronDown size={16} aria-hidden />
+            </button>
+            {mobileSection === "institutions" && (
+              <div className="mobile-navigation__sub">
+                <Link href="/signup/school/" className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>List Your Institution</Link>
+                <Link href="/signup/school/" className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>School Registration</Link>
+                <Link href="/signup/school/" className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>College Registration</Link>
+                <Link href="/contact/" className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>Advertise With Us</Link>
+                {isInstitutionAdmin && (
+                  <Link href="/dashboard/school/" className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>
+                    <LayoutDashboard size={14} aria-hidden /> Institution Dashboard
+                  </Link>
                 )}
               </div>
-            ) : (
-              <Link
-                className={`mobile-navigation__link${item.active ? " is-active" : ""}`}
-                href={item.href}
-                key={item.href}
-                onClick={() => setMobileNavOpen(false)}
-                aria-current={item.active ? "page" : undefined}
-              >
-                {item.label}
-              </Link>
-            ))}
-            {showCounselling && (
-              <button
-                className="mobile-navigation__counselling"
-                type="button"
-                onClick={() => {
-                  setMobileNavOpen(false);
-                  setCounsellingOpen(true);
-                }}
-              >
-                <Search size={16} aria-hidden /> Get counselling
-              </button>
             )}
+
+            <Link className="mobile-navigation__link" href="/counselling/" onClick={() => setMobileOpen(false)}>
+              Counselling
+            </Link>
+
+            <button className="mobile-navigation__link" type="button" onClick={openSearch}>
+              <Search size={16} aria-hidden /> Search
+            </button>
             {user ? (
               <>
-              <Link href={dashboardHref} onClick={() => setMobileNavOpen(false)}>
-                {user.role_display} dashboard
-              </Link>
-              <button
-                className="mobile-navigation__logout"
-                type="button"
-                onClick={async () => {
-                  await logout();
-                  setMobileNavOpen(false);
-                  router.push("/");
-                }}
-              >
-                <LogOut size={16} aria-hidden /> Log out
-              </button>
+                <Link
+                  className="mobile-navigation__link"
+                  href={dashboardPathForRole(user.role)}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Dashboard
+                </Link>
+                <button
+                  className="mobile-navigation__logout"
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    void logout();
+                  }}
+                >
+                  Log out
+                </button>
               </>
-            ) : <>
-              <Button href="/login" variant="secondary" size="sm" onClick={() => setMobileNavOpen(false)}>Log in</Button>
-              <Button href="/signup" variant="primary" size="sm" onClick={() => setMobileNavOpen(false)}>Register</Button>
-            </>}
+            ) : (
+              <>
+                <Link className="mobile-navigation__link" href="/login/" onClick={() => setMobileOpen(false)}>
+                  <UserPlus size={16} aria-hidden /> Login
+                </Link>
+                <Link className="mobile-navigation__link" href="/signup/" onClick={() => setMobileOpen(false)}>
+                  Sign Up
+                </Link>
+              </>
+            )}
           </nav>
         </>
       )}
-      {counsellingOpen && <CounsellingModal onClose={closeCounselling} />}
     </header>
   );
 }

@@ -1,0 +1,93 @@
+.overlay {
+  position: fixed;
+  z-index: 9999;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(224 228 234 / 72%);
+  backdrop-filter: blur(7px);
+}
+
+.card {
+  width: 148px;
+  min-height: 160px;
+  padding: 22px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  background: #fff;
+  border: 1px solid rgb(255 255 255 / 84%);
+  border-radius: 22px;
+  box-shadow: 0 16px 38px rgb(23 39 58 / 16%), 0 2px 6px rgb(23 39 58 / 6%);
+}
+
+.brandFrame {
+  position: relative;
+  isolation: isolate;
+  width: 80px;
+  height: 80px;
+  display: grid;
+  place-items: center;
+  border-radius: 25px;
+  background: #dfe4e9;
+}
+
+.brandFrame::before {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(
+    from -35deg,
+    #dfe4e9 0deg 74deg,
+    #10c6a4 74deg 145deg,
+    #dfe4e9 145deg 248deg,
+    #356fe4 248deg 322deg,
+    #dfe4e9 322deg 360deg
+  );
+  content: "";
+  animation: ring-turn 3.2s linear infinite;
+}
+
+.brandFrame::after {
+  position: absolute;
+  z-index: 0;
+  inset: 5px;
+  border: 1px solid #e7ebef;
+  border-radius: 21px;
+  background: #fff;
+  content: "";
+}
+
+.brandFrame img {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
+.label {
+  color: #173f35;
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: 0.2em;
+  line-height: 1;
+}
+
+@keyframes ring-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brandFrame::before {
+    animation: none;
+  }
+}

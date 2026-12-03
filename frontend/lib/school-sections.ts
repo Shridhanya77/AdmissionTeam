@@ -73,14 +73,14 @@ export function schoolSectionSeo({
 }) {
   if (section === "overview") {
     return {
-      title: `${schoolName} | ${city} School | BoardingEdu`,
+      title: `${schoolName} | ${city} | AdmissionTeam`,
       description: overviewDescription,
       keywords: SECTION_KEYWORDS.overview(schoolName, city),
     };
   }
   const label = schoolSections.find((item) => item.id === section)?.label ?? "Overview";
   return {
-    title: `${schoolName} ${label} | ${city} School | BoardingEdu`,
+    title: `${schoolName} ${label} | ${city} | AdmissionTeam`,
     description: SECTION_DESCRIPTION[section](schoolName, city),
     keywords: SECTION_KEYWORDS[section](schoolName, city),
   };

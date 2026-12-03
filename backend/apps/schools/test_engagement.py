@@ -9,6 +9,7 @@ from apps.geography.models import City, Country, State
 from apps.reviews.models import Review
 from apps.users.models import ParentProfile, User
 from .engagement import recalculate_school_popularity
+from .test_support import publish_school
 from .models import (
     School,
     SchoolEngagement,
@@ -37,7 +38,7 @@ class SchoolEngagementTests(TestCase):
             city_name="Bengaluru",
             slug="engagement-bengaluru",
         )
-        cls.school_a = School.objects.create(
+        cls.school_a = publish_school(School.objects.create(
             school_code="ENGAGEMENT-A",
             school_name="Engagement School A",
             slug="engagement-school-a",
@@ -47,8 +48,8 @@ class SchoolEngagementTests(TestCase):
             address="Bengaluru",
             status=True,
             verification_status="VERIFIED",
-        )
-        cls.school_b = School.objects.create(
+        ))
+        cls.school_b = publish_school(School.objects.create(
             school_code="ENGAGEMENT-B",
             school_name="Engagement School B",
             slug="engagement-school-b",
@@ -58,7 +59,7 @@ class SchoolEngagementTests(TestCase):
             address="Bengaluru",
             status=True,
             verification_status="VERIFIED",
-        )
+        ))
 
     def test_public_events_dedupe_per_visitor_school_event_and_day(self):
         client = APIClient()

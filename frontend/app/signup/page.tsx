@@ -1,8 +1,8 @@
 import SignupForm from "@/components/SignupForm";
 
 export const metadata = {
-  title: "Create Parent Account | BoardingEdu",
-  description: "Sign up for a free BoardingEdu parent account to shortlist schools and track admission enquiries.",
+  title: "Create Account | AdmissionTeam",
+  description: "Register on AdmissionTeam to discover schools, compare options, and track admission enquiries.",
   robots: { index: false, follow: true },
 };
 

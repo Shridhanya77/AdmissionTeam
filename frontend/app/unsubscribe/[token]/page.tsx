@@ -47,7 +47,7 @@ export default function UnsubscribePage({ params }: { params: { token: string } 
         {status === "invalid" && (
           <>
             <p>This unsubscribe link is no longer valid.</p>
-            <p><Link href="/">Back to BoardingEdu</Link></p>
+            <p><Link href="/">Back to AdmissionTeam</Link></p>
           </>
         )}
         {status === "ready" && (
@@ -64,9 +64,9 @@ export default function UnsubscribePage({ params }: { params: { token: string } 
         )}
         {status === "done" && (
           <>
-            <p>You have been unsubscribed from BoardingEdu school alert emails.</p>
+            <p>You have been unsubscribed from AdmissionTeam school alert emails.</p>
             <p>You can re-enable them from your parent dashboard at any time.</p>
-            <p><Link href="/">Back to BoardingEdu</Link></p>
+            <p><Link href="/">Back to AdmissionTeam</Link></p>
           </>
         )}
         {status === "error" && (

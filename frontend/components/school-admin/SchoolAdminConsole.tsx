@@ -236,7 +236,7 @@ export default function SchoolAdminConsole() {
     <main className="sa-app">
       <aside className="sa-sidebar">
         <div className="sa-brand">
-          <strong>BoardingEdu</strong>
+          <strong>AdmissionTeam</strong>
           <span>School admin</span>
         </div>
         <nav aria-label="School administration" ref={sidebarNavRef}>
@@ -542,7 +542,7 @@ function Overview({
         <article className="sa-card">
           <header><h2>Enquiries</h2><button type="button" onClick={() => onOpen("enquiries")}>Open</button></header>
           {data.panel_access === "pending" ? (
-            <p>Enquiry details open after BoardingEdu verifies the school. You can still complete the profile now.</p>
+            <p>Enquiry details open after AdmissionTeam verifies the school. You can still complete the profile now.</p>
           ) : (
             <div className="sa-bars" aria-label="Enquiries by status">
               {Object.entries(data.enquiry_status).map(([code, count]) => (
@@ -676,8 +676,8 @@ function CompletionCentre({
           {data.school.verification_status === "VERIFIED"
             ? "Filled sections are on the public profile. Empty sections are missing, not marked unavailable."
             : data.school.verification_status === "PENDING"
-              ? "Your changes are saved. They become public after BoardingEdu approves the school."
-              : "Finish the missing sections. The school stays off the public site until BoardingEdu approves it."}
+              ? "Your changes are saved. They become public after AdmissionTeam approves the school."
+              : "Finish the missing sections. The school stays off the public site until AdmissionTeam approves it."}
         </p>
       </article>
       {data.completion.sections.map((section) => (
@@ -804,7 +804,7 @@ function ProfileEditor({
   return (
     <form className="sa-card sa-form" onSubmit={save}>
       <header><h2>School profile</h2></header>
-      <p>School name and code stay with BoardingEdu. Save this section before leaving it. Empty fields stay missing — they are not marked unavailable.</p>
+      <p>School name and code stay with AdmissionTeam. Save this section before leaving it. Empty fields stay missing — they are not marked unavailable.</p>
       {localError && <p className="sa-banner sa-banner--error" role="alert">{localError}</p>}
       <div className="sa-form-grid">
         <label>Short name<input value={draft.short_name} onChange={(event) => setDraft({ ...draft, short_name: event.target.value })} /></label>
@@ -1424,7 +1424,7 @@ function ReviewsEditor({ data }: { data: SchoolDashboardData }) {
     <div className="sa-stack">
       <article className="sa-card">
         <header><h2>Review activity</h2><span className="sa-pill">Read only</span></header>
-        <p>Use this section to view feedback and track moderation. Only BoardingEdu staff can approve or reject reviews.</p>
+        <p>Use this section to view feedback and track moderation. Only AdmissionTeam staff can approve or reject reviews.</p>
         <div className="sa-review-summary">
           <div><span>Approved</span><strong>{data.stats.reviews_published}</strong></div>
           <div><span>Awaiting moderation</span><strong>{data.stats.reviews_pending}</strong></div>
@@ -1650,7 +1650,7 @@ function PlanList({ onPurchased }: { onPurchased: () => void }) {
     <article className="sa-card">
       <header><h2>Subscription plans</h2></header>
       {error && <p role="alert">{error}</p>}
-      {plans.length === 0 && !error && <p>No plans are on sale yet. BoardingEdu adds prices from the platform admin.</p>}
+      {plans.length === 0 && !error && <p>No plans are on sale yet. AdmissionTeam adds prices from the platform admin.</p>}
       <div className="sa-kpis">
         {plans.map((plan) => (
           <article key={plan.plan_id} className="sa-kpi">
@@ -1743,7 +1743,7 @@ function openCheckout(order: {
         order_id: order.provider_order_id,
         amount: order.amount_paise,
         currency: order.currency,
-        name: "BoardingEdu",
+        name: "AdmissionTeam",
         description: order.plan.name,
         handler: (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
           subscriptions.verify(response).then(() => resolve()).catch(reject);

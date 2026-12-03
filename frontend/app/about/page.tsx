@@ -4,9 +4,9 @@ import { ArrowRight, Compass, GraduationCap, SearchCheck } from "lucide-react";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
-  title: "About BoardingEdu | Find the Right School",
+  title: "About AdmissionTeam",
   description:
-    "Learn how BoardingEdu helps families discover and compare day schools and boarding schools across India.",
+    "AdmissionTeam helps families discover boarding schools, engineering colleges, and management colleges from the published directory.",
   path: "/about",
 });
 
@@ -40,15 +40,15 @@ export default function AboutPage() {
         <span aria-current="page">About Us</span>
       </nav>
       <section className="info-page__hero">
-        <span className="info-page__eyebrow">ABOUT BOARDINGEDU</span>
-        <h1>Make your school search clearer.</h1>
+        <span className="info-page__eyebrow">About AdmissionTeam</span>
+        <h1>A clearer way to choose an institution.</h1>
         <p>
-          Finding a school is a big decision. BoardingEdu brings school
-          discovery into one place, so families can explore day schools and
-          boarding schools by the details that matter to them.
+          AdmissionTeam brings boarding schools, engineering colleges, and
+          management colleges into one directory, so families can explore
+          published profiles before they enquire.
         </p>
-        <Link className="info-page__primary-link" href="/india/">
-          Explore schools <ArrowRight size={17} aria-hidden="true" />
+        <Link className="info-page__primary-link" href="/boarding-schools/">
+          Explore institutions <ArrowRight size={17} aria-hidden="true" />
         </Link>
       </section>
 
@@ -84,7 +84,7 @@ export default function AboutPage() {
           <p>Get in touch with us for school search help and admission guidance.</p>
         </div>
         <Link className="info-page__secondary-link" href="/contact/">
-          Contact BoardingEdu <ArrowRight size={17} aria-hidden="true" />
+          Contact AdmissionTeam <ArrowRight size={17} aria-hidden="true" />
         </Link>
       </section>
     </main>

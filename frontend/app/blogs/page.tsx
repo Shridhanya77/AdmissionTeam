@@ -13,7 +13,7 @@ import { pageMetadata } from "@/lib/seo";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
 
 const description =
-  "Read BoardingEdu articles on boarding schools, day schools, admissions, education boards, and student life. The guides are written to help parents compare options with clearer questions.";
+  "Read AdmissionTeam articles on boarding schools, day schools, admissions, education boards, and student life. The guides are written to help parents compare options with clearer questions.";
 
 export async function generateMetadata({
   searchParams,
@@ -23,14 +23,14 @@ export async function generateMetadata({
   const query = parseBlogQuery(searchParams.q);
   if (query) {
     return pageMetadata({
-      title: "Search education articles | BoardingEdu",
+      title: "Search education articles | AdmissionTeam",
       description,
       path: `/blogs?q=${encodeURIComponent(query)}`,
       index: false,
     });
   }
   return pageMetadata({
-    title: "Education Blogs | BoardingEdu",
+    title: "Education Blogs | AdmissionTeam",
     description,
     path: "/blogs",
     keywords: ["school blog", "boarding school advice", "school admissions India", "education guides for parents"],

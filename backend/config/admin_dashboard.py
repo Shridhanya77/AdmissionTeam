@@ -9,12 +9,13 @@ import re
 import uuid
 
 from django.contrib import admin, messages
+from django.contrib.admin.models import LogEntry
 from django.contrib.auth import logout as auth_logout
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Avg, Count, Max, Q
-from django.db.models.functions import TruncMonth
+from django.db.models.functions import TruncMonth, TruncWeek
 from django.core.validators import URLValidator
 from django.http import HttpResponseNotAllowed, JsonResponse
 from django.shortcuts import redirect, render
@@ -33,8 +34,8 @@ from apps.users.school_admin_scope import (
 from apps.schools.content_changes import submit_school_content_change
 from apps.schools.public_urls import public_school_url
 
-SITE_HEADER = "BoardingEdu Administration"
-SITE_TITLE = "BoardingEdu Admin"
+SITE_HEADER = "AdmissionTeam Administration"
+SITE_TITLE = "AdmissionTeam Admin"
 INDEX_TITLE = "Platform Overview"
 
 TREND_MONTHS = 6
@@ -324,6 +325,12 @@ def lead_action(request):
 def build_stats():
     """Aggregate every admin-facing metric with a small, fixed number of queries."""
     from apps.admissions.models import AdmissionEnquiry, CounsellingRequest
+    from apps.colleges.models import (
+        College,
+        CollegeCategoryAssignment,
+        CollegeProgram,
+        CollegeSourceRecord,
+    )
     from apps.geography.models import City, Country, Location, State
     from apps.reviews.models import Review
     from apps.schools.models import (
@@ -331,7 +338,9 @@ def build_stats():
         SchoolContentChange,
         SchoolPopularity,
         SchoolProfileChange,
+        InstitutionFactSource,
     )
+    from apps.schools.querysets import school_verification_review_queryset
     from apps.users.models import User
 
     now = timezone.now()
@@ -344,6 +353,33 @@ def build_stats():
         unverified=Count("pk", filter=Q(verification_status="UNVERIFIED")),
         admission_open=Count("pk", filter=Q(admission_open=True, status=True)),
     )
+    colleges = College.objects.aggregate(
+        total=Count("pk"),
+        active=Count("pk", filter=Q(status=True)),
+        verified=Count("pk", filter=Q(verification_status="VERIFIED")),
+        pending=Count("pk", filter=Q(verification_status="PENDING")),
+        unverified=Count("pk", filter=Q(verification_status="UNVERIFIED")),
+    )
+    institution_category_counts = {
+        "BOARDING_SCHOOLS": schools["total"],
+        "MANAGEMENT_COLLEGES": CollegeCategoryAssignment.objects.filter(
+            category__category="MANAGEMENT"
+        ).values("college_id").distinct().count(),
+        "ENGINEERING_COLLEGES": CollegeCategoryAssignment.objects.filter(
+            category__category="ENGINEERING"
+        ).values("college_id").distinct().count(),
+    }
+    management_colleges = institution_category_counts["MANAGEMENT_COLLEGES"]
+    engineering_colleges = institution_category_counts["ENGINEERING_COLLEGES"]
+    total_institutions = (
+        schools["total"] + colleges["total"]
+    )
+    academic_programs = CollegeProgram.objects.count()
+    imported_records = (
+        CollegeSourceRecord.objects.count()
+        + InstitutionFactSource.objects.count()
+    )
+    verification_queue_count = school_verification_review_queryset().count()
 
     reviews = Review.objects.aggregate(
         total=Count("pk"),
@@ -390,12 +426,21 @@ def build_stats():
     }
 
     cards = [
+        _card("Total institutions", total_institutions, "schools_school_changelist", "brand", f"{schools['total']} schools and {colleges['total']} colleges"),
+        _card("Boarding schools", institution_category_counts["BOARDING_SCHOOLS"], "schools_school_changelist", "brand"),
+        _card("Management colleges", management_colleges, "colleges_college_changelist", "info"),
+        _card("Engineering colleges", engineering_colleges, "colleges_college_changelist", "info"),
+        _card("Verified institutions", schools["verified"] + colleges["verified"], "schools_school_changelist", "info"),
+        _card("Unverified institutions", schools["unverified"] + colleges["unverified"], "colleges_college_changelist", "warn"),
+        _card("Pending verification", schools["pending_verification"] + colleges["pending"], "schools_school_changelist", "warn"),
+        _card("Academic programs", academic_programs, "colleges_collegeprogram_changelist", "brand"),
+        _card("Imported source records", imported_records, "colleges_collegesourcerecord_changelist", "info"),
         _card("Total Schools", schools["total"], "schools_school_changelist", "info", f"{schools['active']} active"),
         _card("Day schools", day_boarding.get("DAY", 0), "schools_school_changelist", "info", "Type filter is in the school list"),
         _card("Boarding schools", day_boarding.get("FULL-BOARDING", day_boarding.get("BOARDING", 0)), "schools_school_changelist", "brand"),
         _card("Day boarding", day_boarding.get("DAY-BOARDING", 0), "schools_school_changelist", "brand"),
         _card("Verified schools", schools["verified"], "schools_school_changelist", "info", "Approved for public search"),
-        _card("Pending school applications", schools["pending_verification"], "schools_school_verification_queue", "warn", "Needs review"),
+        _card("Schools awaiting verification", verification_queue_count, "schools_school_verification_queue", "warn", "Includes unreviewed imports"),
         _card("Unverified schools", schools["unverified"], "schools_school_changelist", "warn", "Not yet submitted or rejected"),
         _card("Missing logos", gaps["missing_logo"], "schools_school_changelist", "warn", "Open the missing-logo filter", "profile_gap=logo"),
         _card("Missing cover photos", gaps["missing_cover"], "schools_school_changelist", "warn", "Open the missing-cover filter", "profile_gap=cover"),
@@ -408,6 +453,142 @@ def build_stats():
         _card("Active Users", users["active"], "users_user_changelist", "info", f"{role_counts.get('PARENT', 0)} parents"),
         _card("School administrators", role_counts.get("SCHOOL_ADMIN", 0), "users_user_changelist", "info"),
         _card("Pending Reviews", reviews["pending"], "reviews_review_changelist", "warn", "Awaiting moderation"),
+    ]
+
+    institution_category_distribution = [
+        {
+            "label": "Boarding Schools",
+            "value": institution_category_counts["BOARDING_SCHOOLS"],
+        },
+        {
+            "label": "Management Colleges",
+            "value": management_colleges,
+        },
+        {
+            "label": "Engineering Colleges",
+            "value": engineering_colleges,
+        },
+    ]
+
+    state_counts = {}
+    for row in School.objects.exclude(state__isnull=True).values(
+        "state__state_name"
+    ).annotate(value=Count("pk")).order_by("-value"):
+        label = row["state__state_name"]
+        if label:
+            state_counts[label] = state_counts.get(label, 0) + row["value"]
+    for row in College.objects.exclude(state__isnull=True).values(
+        "state__state_name"
+    ).annotate(value=Count("pk")).order_by("-value"):
+        label = row["state__state_name"]
+        if label:
+            state_counts[label] = state_counts.get(label, 0) + row["value"]
+    institution_state_distribution = [
+        {"label": label, "value": value}
+        for label, value in sorted(
+            state_counts.items(), key=lambda item: (-item[1], item[0])
+        )[:10]
+    ]
+
+    city_counts = {}
+    for row in School.objects.exclude(city__isnull=True).values(
+        "city__city_name"
+    ).annotate(value=Count("pk")).order_by("-value"):
+        label = row["city__city_name"]
+        if label:
+            city_counts[label] = city_counts.get(label, 0) + row["value"]
+    for row in College.objects.exclude(city__isnull=True).values(
+        "city__city_name"
+    ).annotate(value=Count("pk")).order_by("-value"):
+        label = row["city__city_name"]
+        if label:
+            city_counts[label] = city_counts.get(label, 0) + row["value"]
+    institution_city_distribution = [
+        {"label": label, "value": value}
+        for label, value in sorted(
+            city_counts.items(), key=lambda item: (-item[1], item[0])
+        )[:10]
+    ]
+
+    weekly_counts = {}
+    start_week = (now - timedelta(days=7 * 7)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    for model in (School, College):
+        rows = (
+            model.objects.filter(created_at__gte=start_week)
+            .annotate(bucket=TruncWeek("created_at"))
+            .values("bucket")
+            .annotate(value=Count("pk"))
+        )
+        for row in rows:
+            if row["bucket"]:
+                key = row["bucket"].strftime("%Y-%m-%d")
+                weekly_counts[key] = weekly_counts.get(key, 0) + row["value"]
+    weekly_institution_additions = []
+    cursor = (start_week - timedelta(days=start_week.weekday()))
+    for index in range(8):
+        key = cursor.strftime("%Y-%m-%d")
+        weekly_institution_additions.append({
+            "label": cursor.strftime("%d %b"),
+            "value": weekly_counts.get(key, 0),
+        })
+        cursor += timedelta(days=7)
+    weekly_peak = max(
+        [item["value"] for item in weekly_institution_additions] + [1]
+    )
+    for item in weekly_institution_additions:
+        item["pct"] = max(4, round(item["value"] / weekly_peak * 100))
+
+    import_counts = {}
+    for model in (CollegeSourceRecord, InstitutionFactSource):
+        rows = (
+            model.objects.filter(created_at__gte=now.replace(
+                day=1, hour=0, minute=0, second=0, microsecond=0
+            ) - timedelta(days=185))
+            .annotate(bucket=TruncMonth("created_at"))
+            .values("bucket")
+            .annotate(value=Count("pk"))
+        )
+        for row in rows:
+            if row["bucket"]:
+                key = row["bucket"].strftime("%Y-%m")
+                import_counts[key] = import_counts.get(key, 0) + row["value"]
+    monthly_import_activity = []
+    month_cursor = now.replace(
+        day=1, hour=0, minute=0, second=0, microsecond=0
+    )
+    for _ in range(TREND_MONTHS - 1):
+        month_cursor = (month_cursor - timedelta(days=1)).replace(day=1)
+    for _ in range(TREND_MONTHS):
+        key = month_cursor.strftime("%Y-%m")
+        monthly_import_activity.append({
+            "label": month_cursor.strftime("%b"),
+            "value": import_counts.get(key, 0),
+        })
+        month_cursor = (month_cursor + timedelta(days=32)).replace(day=1)
+    import_peak = max(
+        [item["value"] for item in monthly_import_activity] + [1]
+    )
+    for item in monthly_import_activity:
+        item["pct"] = max(4, round(item["value"] / import_peak * 100))
+
+    program_distribution = [
+        {
+            "label": dict(CollegeProgram.LEVEL_CHOICES).get(row["degree_level"], row["degree_level"] or "Unclassified"),
+            "value": row["value"],
+        }
+        for row in (
+            CollegeProgram.objects.exclude(degree_level="")
+            .values("degree_level")
+            .annotate(value=Count("pk"))
+            .order_by("-value")
+        )
+    ]
+    institution_verification = [
+        {"label": "Verified", "value": schools["verified"] + colleges["verified"]},
+        {"label": "Pending", "value": schools["pending_verification"] + colleges["pending"]},
+        {"label": "Unverified", "value": schools["unverified"] + colleges["unverified"]},
     ]
 
     coverage = [
@@ -500,7 +681,7 @@ def build_stats():
             "pk": str(request.pk),
         })
 
-    pending = schools["pending_verification"]
+    pending = verification_queue_count
     school_total = schools["total"] or 1
     review_total = reviews["total"] or 1
     pending_school_changes = (
@@ -549,11 +730,24 @@ def build_stats():
         "cards": cards,
         "quick_links": quick_links,
         "coverage": coverage,
+        "total_institutions": total_institutions,
+        "management_colleges": management_colleges,
+        "engineering_colleges": engineering_colleges,
+        "academic_programs": academic_programs,
+        "imported_records": imported_records,
+        "institution_category_distribution": institution_category_distribution,
+        "institution_state_distribution": institution_state_distribution,
+        "institution_city_distribution": institution_city_distribution,
+        "weekly_institution_additions": weekly_institution_additions,
+        "monthly_import_activity": monthly_import_activity,
+        "institution_verification": institution_verification,
+        "program_distribution": program_distribution,
         "roles": roles,
         "staff_users": staff_users,
         "verification": {
             "verified": schools["verified"],
             "pending": schools["pending_verification"],
+            "awaiting": verification_queue_count,
             "unverified": schools["unverified"],
             "total": school_total,
             "verified_pct": round(schools["verified"] / school_total * 100),
@@ -597,6 +791,23 @@ def build_stats():
             .prefetch_related("school_types")
             .order_by("-created_at")[:6]
         ),
+        "recent_colleges": list(
+            College.objects.select_related("state", "city")
+            .order_by("-created_at")[:6]
+        ),
+        "recent_import_records": list(
+            CollegeSourceRecord.objects.select_related("college")
+            .order_by("-created_at")[:8]
+        ),
+        "recent_admin_activity": list(
+            LogEntry.objects.select_related("user", "content_type")
+            .order_by("-action_time")[:8]
+        ),
+        "pending_colleges": list(
+            College.objects.filter(
+                verification_status__in=("UNVERIFIED", "PENDING")
+            ).select_related("state", "city").order_by("-created_at")[:50]
+        ),
         "section_schools": [
             {
                 "object": school,
@@ -632,8 +843,9 @@ def build_stats():
                 "school_code": school.school_code,
                 "city_name": school.city.city_name,
                 "state_name": school.state.state_name,
+                "verification_status": school.verification_status,
             }
-            for school in School.objects.filter(verification_status="PENDING")
+            for school in school_verification_review_queryset()
             .select_related("country", "state", "city")
             .order_by("-created_at")[:50]
         ],
@@ -660,10 +872,27 @@ def build_stats():
             )
             .order_by("-popularity_score", "-unique_school_views", "school__school_name")[:50]
         ),
-        "section_reviews": list(
-            Review.objects.select_related("school", "user")
+        "section_reviews": [
+            {
+                **row,
+                "school": {"school_name": row["school__school_name"]},
+                "display_name": row["author_name"] or "Anonymous",
+            }
+            for row in (
+            Review.objects.select_related("school")
+            .values(
+                "review_id",
+                "school__school_name",
+                "rating",
+                "status",
+                "title",
+                "body",
+                "author_name",
+                "created_at",
+            )
             .order_by("-created_at")[:50]
-        ),
+            )
+        ],
         "section_users": list(
             User.objects.order_by("-date_joined")[:50]
         ),
@@ -2064,6 +2293,73 @@ def install_admin_dashboard():
             context.update(extra_context)
         return render(request, "admin/records_index.html", context)
 
+    def reports_index(request):
+        role = getattr(request.user, "role", None)
+        if not (
+            getattr(request.user, "is_superuser", False)
+            or role in {"STAFF_ADMIN", "SUPER_ADMIN"}
+        ):
+            from django.http import HttpResponseForbidden
+            return HttpResponseForbidden("Reports require platform administrator access.")
+
+        export = request.GET.get("export")
+        if export:
+            import csv
+            from django.http import HttpResponse
+            from apps.schools.models import School
+            from apps.colleges.models import College, CollegeSourceRecord
+            from apps.colleges.models import CollegeProgram
+
+            response = HttpResponse(content_type="text/csv")
+            if export == "institutions":
+                response["Content-Disposition"] = 'attachment; filename="institution-report.csv"'
+                writer = csv.writer(response)
+                writer.writerow(["type", "name", "code", "category", "state", "city", "verification_status", "status"])
+                for school in School.objects.select_related("state", "city").iterator():
+                    writer.writerow(["school", school.school_name, school.school_code, school.institution_category, school.state.state_name, school.city.city_name, school.verification_status, "active" if school.status else "inactive"])
+                for college in College.objects.select_related("state", "city").iterator():
+                    writer.writerow(["college", college.college_name, college.college_code, "College", college.state.state_name, college.city.city_name, college.verification_status, "active" if college.status else "inactive"])
+            elif export == "verification":
+                response["Content-Disposition"] = 'attachment; filename="verification-report.csv"'
+                writer = csv.writer(response)
+                writer.writerow(["type", "name", "verification_status", "public_status"])
+                for school in School.objects.iterator():
+                    writer.writerow(["school", school.school_name, school.verification_status, "published" if school.status else "not published"])
+                for college in College.objects.iterator():
+                    writer.writerow(["college", college.college_name, college.verification_status, "published" if college.status else "not published"])
+            elif export == "programs":
+                response["Content-Disposition"] = 'attachment; filename="program-report.csv"'
+                writer = csv.writer(response)
+                writer.writerow(["institution", "program", "specialization", "degree_type", "degree_level", "duration", "seats", "annual_fee", "active"])
+                for program in CollegeProgram.objects.select_related("institution").iterator():
+                    writer.writerow([program.institution.college_name, program.program_name, program.specialization, program.degree_type, program.degree_level, program.duration_years, program.seats_available, program.annual_tuition_fee, program.is_active])
+            elif export == "imports":
+                response["Content-Disposition"] = 'attachment; filename="import-source-report.csv"'
+                writer = csv.writer(response)
+                writer.writerow(["institution", "dataset", "source_name", "source_url", "verification_status", "import_key", "collected_on"])
+                for record in CollegeSourceRecord.objects.select_related("college").iterator():
+                    writer.writerow([record.college.college_name, record.dataset, record.source_name, record.source_url, record.verification_status, record.import_key, record.collected_on])
+            else:
+                return HttpResponse("Unsupported report.", status=400)
+            return response
+
+        from apps.schools.models import School
+        from apps.colleges.models import College, CollegeProgram, CollegeSourceRecord
+        stats = {
+            "schools": School.objects.count(),
+            "colleges": College.objects.count(),
+            "programs": CollegeProgram.objects.count(),
+            "source_records": CollegeSourceRecord.objects.count(),
+            "verified": School.objects.filter(verification_status="VERIFIED").count() + College.objects.filter(verification_status="VERIFIED").count(),
+            "pending": School.objects.filter(verification_status="PENDING").count() + College.objects.filter(verification_status="PENDING").count(),
+            "unverified": School.objects.filter(verification_status="UNVERIFIED").count() + College.objects.filter(verification_status="UNVERIFIED").count(),
+        }
+        return render(
+            request,
+            "admin/reports_index.html",
+            {**admin.site.each_context(request), "title": "Reports and exports", "report_stats": stats},
+        )
+
     @csrf_protect
     def logout_view(request):
         if request.method != "POST":
@@ -2140,6 +2436,11 @@ def install_admin_dashboard():
                 "records/",
                 admin.site.admin_view(records_index),
                 name="records_index",
+            ),
+            path(
+                "reports/",
+                admin.site.admin_view(reports_index),
+                name="reports_index",
             ),
         ] + original_get_urls()
 

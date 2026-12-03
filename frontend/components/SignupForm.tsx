@@ -80,6 +80,10 @@ export default function SignupForm() {
       setFormError("Enter a valid email address.");
       return;
     }
+    if (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() && !turnstileToken) {
+      setFormError("Complete the Cloudflare security verification before continuing.");
+      return;
+    }
     const normalizedPhone = normalizePhoneNumber(form.phone);
     if (!normalizedPhone) {
       setFormError("Enter your country code followed by exactly 10 phone number digits.");
@@ -105,64 +109,131 @@ export default function SignupForm() {
 
   if (!accountType) {
     return (
-      <main className="account-page">
-        <Link className="account-page__back" href="/">
-          <ArrowLeft size={16} /> Back to BoardingEdu
-        </Link>
-        <section className="account-card account-card--role-picker">
-          <aside className="account-card__intro">
-            <span className="section-eyebrow">JOIN BOARDINGEDU</span>
-            <h1>Start your school journey.</h1>
-            <p>Create an account to discover schools, compare options, and connect with the right school community.</p>
-          </aside>
-          <div className="account-card__content">
-            <h2 className="account-card__section-title">Who are you joining as?</h2>
-            <div className="account-role-choice account-role-choice--signup">
-              <button type="button" onClick={() => setAccountType("parent")}>
-                <UserRoundPlus size={22} aria-hidden />
-                <strong>Parent or guardian</strong>
-                <span>Discover schools, compare options, and request counselling.</span>
+      <main className="st-register">
+        <div className="st-register__wrap">
+          <Link className="st-register__brand" href="/">
+            <span className="st-register__logo" aria-hidden="true">A</span>
+            <span className="st-register__brand-name">AdmissionTeam</span>
+          </Link>
+
+          <section className="st-register__card">
+            <header className="st-register__head">
+              <div>
+                <h1 className="st-register__title">Create Account</h1>
+                <p className="st-register__step">Step 1: Choose your role</p>
+              </div>
+              <ol className="st-register__dots" aria-label="Registration steps">
+                <li className="is-active" aria-current="step">1</li>
+                <li>2</li>
+                <li>3</li>
+              </ol>
+            </header>
+
+            <div className="st-role-picker" role="group" aria-label="Choose account type">
+              <button
+                type="button"
+                className="st-role-card"
+                onClick={() => setAccountType("parent")}
+              >
+                <span className="st-role-card__icon" aria-hidden="true">
+                  <UserRoundPlus size={26} />
+                </span>
+                <strong>Student / Parent</strong>
+                <span>Discover schools and colleges, compare options, and request counselling.</span>
               </button>
-              <Link href="/signup/school">
-                <Building2 size={22} aria-hidden />
-                <strong>School administrator</strong>
-                <span>Register your school for review and manage its public profile.</span>
+
+              <Link href="/signup/school" className="st-role-card st-role-card--link">
+                <span className="st-role-card__icon" aria-hidden="true">
+                  <Building2 size={26} />
+                </span>
+                <strong>School / College administrator</strong>
+                <span>Register your institution for review and manage its public profile.</span>
               </Link>
             </div>
-            <p className="account-card__hint">Already registered? <Link href="/login">Log in</Link>.</p>
-          </div>
-        </section>
+
+            <p className="st-register__hint">
+              Already registered? <Link href="/login">Sign In Instead</Link>.
+            </p>
+          </section>
+        </div>
       </main>
     );
   }
 
   return (
-    <main className="account-page">
-      <Link className="account-page__back" href="/">
-        <ArrowLeft size={16} /> Back to BoardingEdu
-      </Link>
+    <main className="st-register">
+      <div className="st-register__wrap">
+        <Link className="st-register__brand" href="/">
+          <span className="st-register__logo" aria-hidden="true">A</span>
+          <span className="st-register__brand-name">AdmissionTeam</span>
+        </Link>
 
-      <section className="account-card account-card--wide">
-        <aside className="account-card__intro">
-          <span className="section-eyebrow">CREATE A PARENT ACCOUNT</span>
-          <h1>Join BoardingEdu.</h1>
-          <p>Build your parent profile to shortlist schools, compare options, and get admission guidance.</p>
-        </aside>
-        <div className="account-card__content">
-          <button className="account-role-back" type="button" onClick={() => setAccountType(null)}>
+        <section className="st-register__card">
+          <header className="st-register__head">
+            <div>
+              <h1 className="st-register__title">Create Account</h1>
+              <p className="st-register__step">Step 2: Contact Details</p>
+            </div>
+            <ol className="st-register__dots" aria-label="Registration steps">
+              <li className="is-done">1</li>
+              <li className="is-active" aria-current="step">2</li>
+              <li>3</li>
+            </ol>
+          </header>
+
+          <button className="st-register__back" type="button" onClick={() => setAccountType(null)}>
             <ArrowLeft size={15} aria-hidden /> Choose a different account type
           </button>
 
-          <form className="account-form account-form--grid" onSubmit={onSubmit} noValidate>
-          {finalTopError && (
-            <div className="form-error" role="alert">{finalTopError}</div>
-          )}
+          <form className="st-form" onSubmit={onSubmit} noValidate>
+            {finalTopError && (
+              <div className="form-error" role="alert">{finalTopError}</div>
+            )}
 
-          <div className="row-2">
-            <label className="field">
-              <span className="field__label">Username <em>*</em></span>
-              <span className="field__wrap">
-                <UserRound size={18} className="field__icon" aria-hidden />
+            <div className="st-form__row">
+              <label className="st-field">
+                <span className="st-field__label">First name <em>*</em></span>
+                <span className="st-field__wrap">
+                  <UserRoundPlus size={18} className="st-field__icon" aria-hidden />
+                  <input
+                    type="text"
+                    autoComplete="given-name"
+                    placeholder="Anjali"
+                    value={form.first_name}
+                    onChange={(e) => setField("first_name", e.target.value)}
+                    disabled={busy}
+                    required
+                  />
+                </span>
+                {fieldErrors(apiErr, "first_name")?.map((m, i) => (
+                  <span className="st-field__error" key={i}>{m}</span>
+                ))}
+              </label>
+
+              <label className="st-field">
+                <span className="st-field__label">Last name <em>*</em></span>
+                <span className="st-field__wrap">
+                  <UserRoundPlus size={18} className="st-field__icon" aria-hidden />
+                  <input
+                    type="text"
+                    autoComplete="family-name"
+                    placeholder="Sharma"
+                    value={form.last_name}
+                    onChange={(e) => setField("last_name", e.target.value)}
+                    disabled={busy}
+                    required
+                  />
+                </span>
+                {fieldErrors(apiErr, "last_name")?.map((m, i) => (
+                  <span className="st-field__error" key={i}>{m}</span>
+                ))}
+              </label>
+            </div>
+
+            <label className="st-field">
+              <span className="st-field__label">Username <em>*</em></span>
+              <span className="st-field__wrap">
+                <UserRound size={18} className="st-field__icon" aria-hidden />
                 <input
                   type="text"
                   autoComplete="username"
@@ -174,14 +245,33 @@ export default function SignupForm() {
                 />
               </span>
               {fieldErrors(apiErr, "username")?.map((m, i) => (
-                <span className="field__error" key={i}>{m}</span>
+                <span className="st-field__error" key={i}>{m}</span>
               ))}
             </label>
 
-            <label className="field">
-              <span className="field__label">Phone number <em>*</em></span>
-              <span className="field__wrap">
-                <Phone size={18} className="field__icon" aria-hidden />
+            <label className="st-field">
+              <span className="st-field__label">Email address <em>*</em></span>
+              <span className="st-field__wrap">
+                <Mail size={18} className="st-field__icon" aria-hidden />
+                <input
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  value={form.email}
+                  onChange={(e) => setField("email", e.target.value)}
+                  disabled={busy}
+                  required
+                />
+              </span>
+              {fieldErrors(apiErr, "email")?.map((m, i) => (
+                <span className="st-field__error" key={i}>{m}</span>
+              ))}
+            </label>
+
+            <label className="st-field">
+              <span className="st-field__label">Phone number <em>*</em></span>
+              <span className="st-field__wrap">
+                <Phone size={18} className="st-field__icon" aria-hidden />
                 <input
                   type="tel"
                   autoComplete="tel"
@@ -200,173 +290,114 @@ export default function SignupForm() {
                 />
               </span>
               {fieldErrors(apiErr, "phone")?.map((m, i) => (
-                <span className="field__error" key={i}>{m}</span>
+                <span className="st-field__error" key={i}>{m}</span>
               ))}
             </label>
-          </div>
 
-          <div className="row-2">
-            <label className="field">
-              <span className="field__label">First name <em>*</em></span>
-              <span className="field__wrap">
-                <UserRoundPlus size={18} className="field__icon" aria-hidden />
+            <div className="st-form__row">
+              <label className="st-field">
+                <span className="st-field__label">Password <em>*</em></span>
+                <span className="st-field__wrap">
+                  <ShieldCheck size={18} className="st-field__icon" aria-hidden />
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="At least 8 characters"
+                    value={form.password}
+                    onChange={(e) => setField("password", e.target.value)}
+                    disabled={busy}
+                    required
+                  />
+                </span>
+                {fieldErrors(apiErr, "password")?.map((m, i) => (
+                  <span className="st-field__error" key={i}>{m}</span>
+                ))}
+              </label>
+
+              <label className="st-field">
+                <span className="st-field__label">Confirm password <em>*</em></span>
+                <span className="st-field__wrap">
+                  <ShieldCheck size={18} className="st-field__icon" aria-hidden />
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="Repeat the password"
+                    value={form.password_confirm}
+                    onChange={(e) => setField("password_confirm", e.target.value)}
+                    disabled={busy}
+                    required
+                  />
+                </span>
+                {fieldErrors(apiErr, "password_confirm")?.map((m, i) => (
+                  <span className="st-field__error" key={i}>{m}</span>
+                ))}
+              </label>
+            </div>
+
+            <label className="st-field">
+              <span className="st-field__label">Home address</span>
+              <span className="st-field__wrap">
+                <Building2 size={18} className="st-field__icon" aria-hidden />
                 <input
                   type="text"
-                  autoComplete="given-name"
-                  placeholder="Anjali"
-                  value={form.first_name}
-                  onChange={(e) => setField("first_name", e.target.value)}
-                  disabled={busy}
-                  required
-                />
-              </span>
-              {fieldErrors(apiErr, "first_name")?.map((m, i) => (
-                <span className="field__error" key={i}>{m}</span>
-              ))}
-            </label>
-
-            <label className="field">
-              <span className="field__label">Last name <em>*</em></span>
-              <span className="field__wrap">
-                <UserRoundPlus size={18} className="field__icon" aria-hidden />
-                <input
-                  type="text"
-                  autoComplete="family-name"
-                  placeholder="Sharma"
-                  value={form.last_name}
-                  onChange={(e) => setField("last_name", e.target.value)}
-                  disabled={busy}
-                  required
-                />
-              </span>
-              {fieldErrors(apiErr, "last_name")?.map((m, i) => (
-                <span className="field__error" key={i}>{m}</span>
-              ))}
-            </label>
-          </div>
-
-          <label className="field">
-            <span className="field__label">Email address <em>*</em></span>
-            <span className="field__wrap">
-              <Mail size={18} className="field__icon" aria-hidden />
-              <input
-                type="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-                value={form.email}
-                onChange={(e) => setField("email", e.target.value)}
-                disabled={busy}
-                required
-              />
-            </span>
-            {fieldErrors(apiErr, "email")?.map((m, i) => (
-              <span className="field__error" key={i}>{m}</span>
-            ))}
-          </label>
-
-          <div className="row-2">
-            <label className="field">
-              <span className="field__label">Password <em>*</em></span>
-              <span className="field__wrap">
-                <ShieldCheck size={18} className="field__icon" aria-hidden />
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  placeholder="At least 8 characters"
-                  value={form.password}
-                  onChange={(e) => setField("password", e.target.value)}
-                  disabled={busy}
-                  required
-                />
-              </span>
-              {fieldErrors(apiErr, "password")?.map((m, i) => (
-                <span className="field__error" key={i}>{m}</span>
-              ))}
-            </label>
-
-            <label className="field">
-              <span className="field__label">Confirm password <em>*</em></span>
-              <span className="field__wrap">
-                <ShieldCheck size={18} className="field__icon" aria-hidden />
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  placeholder="Repeat the password"
-                  value={form.password_confirm}
-                  onChange={(e) => setField("password_confirm", e.target.value)}
-                  disabled={busy}
-                  required
-                />
-              </span>
-              {fieldErrors(apiErr, "password_confirm")?.map((m, i) => (
-                <span className="field__error" key={i}>{m}</span>
-              ))}
-            </label>
-          </div>
-
-          <label className="field">
-            <span className="field__label">Home address</span>
-            <span className="field__wrap">
-              <Building2 size={18} className="field__icon" aria-hidden />
-              <input
-                type="text"
-                autoComplete="street-address"
-                placeholder="123 Green Park, Dehradun (optional)"
-                value={form.address}
-                onChange={(e) => setField("address", e.target.value)}
-                disabled={busy}
-              />
-            </span>
-          </label>
-
-          <div className="row-2">
-            <label className="field">
-              <span className="field__label">Occupation</span>
-              <span className="field__wrap">
-                <AtSign size={18} className="field__icon" aria-hidden />
-                <input
-                  type="text"
-                  placeholder="Software Engineer, Doctor, Business Owner (optional)"
-                  value={form.occupation}
-                  onChange={(e) => setField("occupation", e.target.value)}
+                  autoComplete="street-address"
+                  placeholder="123 Green Park, Dehradun (optional)"
+                  value={form.address}
+                  onChange={(e) => setField("address", e.target.value)}
                   disabled={busy}
                 />
               </span>
             </label>
 
-            <label className="field">
-              <span className="field__label">How should schools reach you?</span>
-              <select
-                value={form.preferred_contact_method}
-                onChange={(e) =>
-                  setField("preferred_contact_method", e.target.value as typeof form.preferred_contact_method)
-                }
-                disabled={busy}
-              >
-                <option value="EMAIL">Email</option>
-                <option value="PHONE">Phone call</option>
-                <option value="WHATSAPP">WhatsApp message</option>
-              </select>
-            </label>
-          </div>
+            <div className="st-form__row">
+              <label className="st-field">
+                <span className="st-field__label">Occupation</span>
+                <span className="st-field__wrap">
+                  <AtSign size={18} className="st-field__icon" aria-hidden />
+                  <input
+                    type="text"
+                    placeholder="Software Engineer, Doctor, Business Owner (optional)"
+                    value={form.occupation}
+                    onChange={(e) => setField("occupation", e.target.value)}
+                    disabled={busy}
+                  />
+                </span>
+              </label>
 
-          <TurnstileWidget onToken={setTurnstileToken} />
+              <label className="st-field">
+                <span className="st-field__label">How should schools reach you?</span>
+                <span className="st-field__wrap st-field__wrap--select">
+                  <select
+                    value={form.preferred_contact_method}
+                    onChange={(e) =>
+                      setField("preferred_contact_method", e.target.value as typeof form.preferred_contact_method)
+                    }
+                    disabled={busy}
+                  >
+                    <option value="EMAIL">Email</option>
+                    <option value="PHONE">Phone call</option>
+                    <option value="WHATSAPP">WhatsApp message</option>
+                  </select>
+                </span>
+              </label>
+            </div>
 
-          <button
-            type="submit"
-            className="primary-button"
-            disabled={busy}
-          >
-            <ShieldCheck size={16} />
-            {busy ? "Creating your account…" : "Create my parent account"}
-          </button>
+            <TurnstileWidget onToken={setTurnstileToken} />
 
-          <p className="account-card__hint">
-            Already have an account? <Link href="/login">Log in here</Link>.
-          </p>
+            <button
+              type="submit"
+              className="st-submit"
+              disabled={busy}
+            >
+              {busy ? "Creating your account…" : "Continue to Security"}
+            </button>
+
+            <p className="st-register__hint">
+              Already have an account? <Link href="/login">Sign In Instead</Link>.
+            </p>
           </form>
-        </div>
-      </section>
+        </section>
+      </div>
     </main>
   );
 }

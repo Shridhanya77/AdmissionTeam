@@ -18,7 +18,7 @@ MAX_IMAGE_BYTES = 15 * 1024 * 1024
 MAX_IMAGE_PIXELS = 40_000_000
 MAX_IMAGE_SIZE = 1600
 WEBP_QUALITY = 80
-WATERMARK_PATH = settings.BASE_DIR / "static" / "admin" / "img" / "boardingedu-watermark-transparent.png"
+WATERMARK_PATH = settings.BASE_DIR / "assets" / "branding" / "admissionteam-logo.png"
 
 
 class Command(BaseCommand):
@@ -296,8 +296,8 @@ class Command(BaseCommand):
                 with Image.open(WATERMARK_PATH) as opened_watermark:
                     watermark = opened_watermark.convert("RGBA")
                 scale = min(
-                    image.width * 0.20 / watermark.width,
-                    image.height * 0.20 / watermark.height,
+                    image.width * 0.30 / watermark.width,
+                    image.height * 0.30 / watermark.height,
                 )
                 watermark_size = (
                     max(1, round(watermark.width * scale)),
@@ -305,11 +305,10 @@ class Command(BaseCommand):
                 )
                 watermark = watermark.resize(watermark_size, Image.Resampling.LANCZOS)
                 alpha = watermark.getchannel("A")
-                watermark.putalpha(alpha.point(lambda value: round(value * 0.55)))
-                margin = min(12, round(min(image.size) * 0.02))
+                watermark.putalpha(alpha.point(lambda value: round(value * 0.30)))
                 position = (
-                    image.width - watermark.width - margin,
-                    image.height - watermark.height - margin,
+                    (image.width - watermark.width) // 2,
+                    (image.height - watermark.height) // 2,
                 )
                 base = image.convert("RGBA")
                 base.alpha_composite(watermark, position)

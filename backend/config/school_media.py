@@ -37,8 +37,10 @@ def school_media_filename(value: str | None) -> str:
 
 
 def _media_route_prefix(path: str) -> str:
-    """Return URL prefix for school media: /media/schools or /media/day-schools."""
+    """Return URL prefix for school or college media."""
     lower = f"{path}/".lower()
+    if "/media/colleges/" in lower or "/colleges/" in lower:
+        return "/media/colleges"
     if "/media/day-schools/" in lower or "/schools/day-schools/" in lower:
         return "/media/day-schools"
     return "/media/schools"
@@ -46,9 +48,13 @@ def _media_route_prefix(path: str) -> str:
 
 def _r2_object_keys(filename: str, path: str) -> list[str]:
     keys: list[str] = []
-    if "/media/day-schools/" in f"{path}/".lower():
+    lower_path = f"{path}/".lower()
+    if "/media/colleges/" in lower_path:
+        keys.append(f"colleges/{filename}")
+    elif "/media/day-schools/" in lower_path:
         keys.append(f"schools/day-schools/{filename}")
-    keys.append(f"schools/{filename}")
+    else:
+        keys.append(f"schools/{filename}")
     if filename not in keys:
         keys.append(filename)
     return keys
@@ -100,6 +106,12 @@ def rewrite_school_media_url(value: str | None, request=None) -> str:
     )
     if not is_proxy:
         return raw
+    if route == "/media/colleges":
+        public_url = _public_college_media_url(filename)
+        if public_url:
+            return public_url
+        relative = f"{route}/{filename}"
+        return request.build_absolute_uri(relative) if request is not None else relative
     if route == "/media/day-schools":
         day_base = (os.getenv("BOARDINGEDU_DAY_MEDIA_BASE") or "").strip().rstrip("/")
         if day_base and "://" in day_base and urlparse(day_base).hostname not in _UNUSABLE_PUBLIC_HOSTS:
@@ -112,6 +124,24 @@ def rewrite_school_media_url(value: str | None, request=None) -> str:
     if request is not None:
         return request.build_absolute_uri(relative)
     return relative
+
+
+def _public_college_media_url(filename: str) -> str:
+    base = (
+        os.getenv("R2_COLLEGE_MEDIA_BASE")
+        or os.getenv("CLOUDFLARE_R2_PUBLIC_BASE")
+        or os.getenv("R2_PUBLIC_DOMAIN")
+        or ""
+    ).strip().rstrip("/")
+    if not base:
+        return ""
+    if "://" not in base:
+        base = f"https://{base}"
+    host = (urlparse(base).hostname or "").lower()
+    if host in _UNUSABLE_PUBLIC_HOSTS:
+        return ""
+    base = re.sub(r"/(?:schools|colleges)$", "", base, flags=re.IGNORECASE)
+    return f"{base}/colleges/{filename}"
 
 
 def _public_media_base() -> str:
@@ -251,8 +281,15 @@ def serve_school_media(request, filename: str, *, media_kind: str = "schools"):
     if not SAFE_FILENAME.match(filename):
         raise Http404("Invalid media name")
 
-    path_hint = "/media/day-schools/" if media_kind == "day-schools" else "/media/schools/"
-    public_url = _public_media_url(filename)
+    if media_kind == "colleges":
+        path_hint = "/media/colleges/"
+        public_url = _public_college_media_url(filename)
+    elif media_kind == "day-schools":
+        path_hint = "/media/day-schools/"
+        public_url = _public_media_url(filename)
+    else:
+        path_hint = "/media/schools/"
+        public_url = _public_media_url(filename)
     client = _r2_client()
     if client is None:
         local = _local_media_file(filename, path_hint)
@@ -308,3 +345,7 @@ def serve_school_media(request, filename: str, *, media_kind: str = "schools"):
 
 def serve_day_school_media(request, filename: str):
     return serve_school_media(request, filename, media_kind="day-schools")
+
+
+def serve_college_media(request, filename: str):
+    return serve_school_media(request, filename, media_kind="colleges")

@@ -167,7 +167,7 @@ class FeeTerm(models.Model):
 
 class FeeStructure(models.Model):
     """
-    Published fee master for a School + AcademicYear combination.
+    Published fee master for a School or College + AcademicYear combination.
     A structure has many FeeItems (line items).
     """
 
@@ -194,7 +194,16 @@ class FeeStructure(models.Model):
         on_delete=models.RESTRICT,
         related_name="fee_structures",
         db_column="school_id",
-        null=False,
+        null=True,
+        blank=True,
+    )
+    college = models.ForeignKey(
+        "colleges.College",
+        on_delete=models.RESTRICT,
+        related_name="fee_structures",
+        db_column="college_id",
+        null=True,
+        blank=True,
     )
 
     academic_year = models.ForeignKey(
@@ -261,6 +270,19 @@ class FeeStructure(models.Model):
             models.UniqueConstraint(
                 fields=["school", "academic_year"],
                 name="uq_fee_structure_school_academic_year",
+                condition=models.Q(school__isnull=False),
+            ),
+            models.UniqueConstraint(
+                fields=["college", "academic_year"],
+                name="uq_fee_structure_college_academic_year",
+                condition=models.Q(college__isnull=False),
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(school__isnull=False, college__isnull=True)
+                    | models.Q(school__isnull=True, college__isnull=False)
+                ),
+                name="ck_fee_structure_one_institution",
             ),
         ]
         indexes = [

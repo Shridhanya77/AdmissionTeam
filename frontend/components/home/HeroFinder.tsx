@@ -1,6 +1,6 @@
 "use client";
 
-import { BedDouble, GraduationCap, House, Search } from "lucide-react";
+import { GraduationCap, House, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import IndiaRegionPickerModal from "@/components/home/IndiaRegionPickerModal";
@@ -82,8 +82,7 @@ const homeCategories: { id: HomeSchoolCategory; label: string }[] = [
   { id: "day-school", label: "Day Schools" },
   { id: "residential-school", label: "Boarding Schools" },
 ];
-// Explore Schools hero only offers the two parent families. Day boarding
-// schools are still discoverable because they belong to both families.
+// Explore Schools groups day boarding with the Boarding Schools family.
 const schoolTypeCategories: { id: SchoolTypeCategory; label: string }[] = [
   { id: "day-school", label: "Day School" },
   { id: "boarding-school", label: "Boarding School" },
@@ -113,10 +112,14 @@ export default function HeroFinder({ value, schoolTypes, locationMessage, locati
   const selectedType = schoolTypes.find((type) => value.schoolType.includes(type.school_type_id));
   const activeCategory: FinderCategory | null = homeSearch
     ? homeSchoolCategoryForIds(value.schoolType, options)
-    : selectedType ? schoolTypeCategory(selectedType.type_code, selectedType.slug, selectedType.type_name) : null;
+    : selectedType
+      ? schoolTypeCategory(selectedType.type_code, selectedType.slug, selectedType.type_name) === "day-boarding-school"
+        ? "boarding-school"
+        : schoolTypeCategory(selectedType.type_code, selectedType.slug, selectedType.type_name)
+      : null;
   const residential = homeSearch
     ? activeCategory === "residential-school"
-    : activeCategory === "day-boarding-school" || activeCategory === "boarding-school";
+    : activeCategory === "boarding-school";
   const regionalSelection = residential || (homeSearch && activeCategory === "day-school");
   const country = countries.find((item) => item.country_id === value.country);
   const state = states.find((item) => item.state_id === value.state);
@@ -215,7 +218,7 @@ export default function HeroFinder({ value, schoolTypes, locationMessage, locati
     const selectedCategory = categoryForIds(partial.schoolType ?? next.schoolType);
     if (partial.schoolType && (homeSearch
       ? selectedCategory === "residential-school" || selectedCategory === "day-school"
-      : selectedCategory === "day-boarding-school" || selectedCategory === "boarding-school")) {
+      : selectedCategory === "boarding-school" || selectedCategory === "day-school")) {
       next.city = "";
       next.location = "";
     }
@@ -224,7 +227,10 @@ export default function HeroFinder({ value, schoolTypes, locationMessage, locati
   function categoryForIds(ids: string[]): FinderCategory | null {
     if (homeSearch) return homeSchoolCategoryForIds(ids, options);
     const selected = schoolTypes.find((type) => ids.includes(type.school_type_id));
-    return selected ? schoolTypeCategory(selected.type_code, selected.slug, selected.type_name) : null;
+    const category = selected
+      ? schoolTypeCategory(selected.type_code, selected.slug, selected.type_name)
+      : null;
+    return category === "day-boarding-school" ? "boarding-school" : category;
   }
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -246,13 +252,9 @@ export default function HeroFinder({ value, schoolTypes, locationMessage, locati
             ? homeSchoolTypeIds(options, id as HomeSchoolCategory)
             : options.filter((type) => schoolTypeCategory(type.type_code, type.slug, type.type_name) === id).map((type) => type.school_type_id);
           const selected = activeCategory === id;
-          const Icon = id === "day-school" ? GraduationCap : id === "day-boarding-school" ? BedDouble : House;
-          const description = id === "day-school" || id === "residential-school"
-            ? ""
-            : id === "day-boarding-school"
-              ? "Your child returns home each evening."
-              : "Your child stays at school.";
-          return <label key={id} className={`school-type-choice${id === "day-boarding-school" ? " school-type-choice--day-boarding" : ""}${selected ? " is-selected" : ""}`}>
+          const Icon = id === "day-school" ? GraduationCap : House;
+          const description = id === "boarding-school" ? "Includes day boarding and full boarding." : "";
+          return <label key={id} className={`school-type-choice${selected ? " is-selected" : ""}`}>
             <input
               type="radio"
               name={homeSearch ? "homepage-school-category" : "school-category"}

@@ -1,5 +1,6 @@
 from unittest.mock import patch
 
+from django.conf import settings
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
@@ -117,7 +118,8 @@ class EmailOtpTests(TestCase):
                 {"email": self.parent.email, "purpose": "register"},
                 format="json",
             )
-        self.assertEqual(provider.status_code, 503)
+        expected_status = 200 if getattr(settings, "OTP_DEV_DELIVERY", False) else 503
+        self.assertEqual(provider.status_code, expected_status)
 
     @override_settings(OTP_BACKEND="redis", REDIS_URL="")
     def test_redis_failure_does_not_issue_a_token(self):

@@ -14,6 +14,7 @@ import {
 import ParentSchoolFinder from "@/components/parent-dashboard/ParentSchoolFinder";
 import { SavedSearches } from "@/components/parent-dashboard/SavedSearches";
 import ParentJourney from "@/components/parent-dashboard/ParentJourney";
+import FeaturedByCity from "@/components/home/FeaturedByCity";
 import { PanelRowsSkeleton, ParentOverviewSkeleton, ProfileFormSkeleton } from "@/components/ui/ContentSkeleton";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
@@ -29,6 +30,7 @@ import {
   type ParentProfileData,
 } from "@/lib/api";
 import { schoolProfilePathFromSlugs } from "@/lib/seo-slugs";
+import { useAuth } from "@/lib/auth";
 
 const SECTIONS = [
   ["dashboard", "Dashboard"],
@@ -243,7 +245,29 @@ export default function ParentDashboard() {
       {localError && <p className="dash-state dash-state--error" role="alert">{localError}</p>}
       {data && section === "dashboard" && (
         <>
+          <ParentWelcome />
+          <div className="dash-stats">
+            <StatCard label="Shortlisted institutions" value={data.stats.shortlisted} />
+            <StatCard label="Enquiries" value={data.stats.enquiries_total} hint={`${data.recent_enquiries.length} recent`} />
+            <StatCard label="Applications" value={data.stats.applications_total} />
+            <StatCard label="Unread updates" value={data.stats.notifications_unread} />
+          </div>
+          <div className="pd-actions" aria-label="Quick actions">
+            <Link href="/boarding-schools/">Explore Boarding Schools</Link>
+            <Link href="/engineering-colleges/">Explore Engineering Colleges</Link>
+            <Link href="/management-colleges/">Explore Management Colleges</Link>
+            <Link href="/compare/">Compare Institutions</Link>
+            <Link href="/dashboard/parent/shortlist/">View Shortlist</Link>
+            <Link href="/dashboard/parent/profile/">Manage Profile</Link>
+          </div>
           <ParentJourney data={data} />
+          <DashboardPanel
+            title="Featured institutions"
+            subtitle="Published directory records grouped by city. The numbers are list order, not a rating."
+            action={<Link className="dash-link" href="/boarding-schools/">View all</Link>}
+          >
+            <FeaturedByCity embedded />
+          </DashboardPanel>
           <div className="dash-stats">
             <StatCard label="Total applications" value={data.stats.applications_total} accent="blue" />
             <StatCard label="Under review" value={data.stats.applications_under_review} />
@@ -335,6 +359,21 @@ export default function ParentDashboard() {
       {section === "profile" && <ProfileForm profile={profile} onSaved={setProfile} />}
       {section === "settings" && <PasswordSettings />}
     </DashboardShell>
+  );
+}
+
+function ParentWelcome() {
+  const { user } = useAuth();
+  const name = [user?.first_name, user?.last_name].filter(Boolean).join(" ") || user?.username || "there";
+  return (
+    <section className="pd-welcome">
+      <div>
+        <p className="dash-kicker">Parent</p>
+        <h2>Welcome back, {name}.</h2>
+        <p>Your shortlist, enquiries, and recently viewed institutions stay with this parent account.</p>
+      </div>
+      <Link className="pd-primary-link" href="/boarding-schools/">Explore institutions <ArrowRight size={16} aria-hidden /></Link>
+    </section>
   );
 }
 

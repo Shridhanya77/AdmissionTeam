@@ -85,7 +85,7 @@ export function homeSchoolCategoryPath(category: HomeSchoolCategory): "day-schoo
 
 /**
  * Final path segment of a typed listing URL, e.g. /india/karnataka/boarding_schools/.
- * Day Boarding belongs to both families, so only the two parent types get a segment.
+ * Day Boarding shares the Boarding Schools category.
  */
 export function schoolCategorySegment(category: HomeSchoolCategory): "day_schools" | "boarding_schools" {
   return category === "day-school" ? "day_schools" : "boarding_schools";
@@ -93,7 +93,7 @@ export function schoolCategorySegment(category: HomeSchoolCategory): "day_school
 
 export function homeSchoolCategories(typeCode: string, slug = "", name = ""): HomeSchoolCategory[] {
   const type = schoolTypeCategory(typeCode, slug, name);
-  if (type === "day-boarding-school") return ["day-school", "residential-school"];
+  if (type === "day-boarding-school") return ["residential-school"];
   if (type === "day-school") return ["day-school"];
   if (type === "boarding-school") return ["residential-school"];
   return [];
@@ -148,8 +148,9 @@ export function schoolTypeCategory(typeCode: string, slug = "", name = ""): Scho
 export function schoolTypeLabel(typeCode: string, slug = "", name = "") {
   const category = schoolTypeCategory(typeCode, slug, name);
   return category === "day-school" ? "Day School"
-    : category === "boarding-school" ? "Boarding School"
-      : category === "day-boarding-school" ? "Day Boarding School" : name;
+    : category === "boarding-school" || category === "day-boarding-school"
+      ? "Boarding School"
+      : name;
 }
 
 export const schoolTypePath = (typeCode: string, slug = "", name = "") =>

@@ -46,10 +46,10 @@ export default function LoginForm() {
         await logout();
         setFormError(
           accountType === "parent"
-            ? "This account is not a parent account. Choose School admin or Staff / platform admin."
+            ? "This account is not a student / parent account. Choose School / College admin or Staff / platform admin."
             : accountType === "school"
-              ? "This account is not a school-admin account. Choose Parent or Staff / platform admin."
-              : "This account is not a staff or platform-admin account. Choose Parent or School admin.",
+              ? "This account is not an institution-admin account. Choose Student / Parent or Staff / platform admin."
+              : "This account is not a staff or platform-admin account. Choose Student / Parent or School / College admin.",
         );
         return;
       }
@@ -80,28 +80,28 @@ export default function LoginForm() {
   return (
     <main className="account-page">
       <Link className="account-page__back" href="/">
-        <ArrowLeft size={16} /> Back to BoardingEdu
+        <ArrowLeft size={16} /> Back to AdmissionTeam
       </Link>
 
       <section className="account-card">
         <aside className="account-card__intro">
-          <span className="section-eyebrow">BOARDINGEDU LOGIN</span>
+          <span className="section-eyebrow">ADMISSIONTEAM LOGIN</span>
           <h1>Welcome back.</h1>
-          <p>Sign in to continue your school journey. Choose the account type you registered with.</p>
+          <p>Sign in to continue your education journey. Choose the account type you registered with.</p>
         </aside>
         <div className="account-card__content">
           {params.get("registered") && (
             <div className="account-status__success" role="status">
               {params.get("registered") === "school"
-                ? "School registration complete. Sign in now; school features will be available after the school is reviewed."
+                ? "Institution registration complete. Sign in after AdmissionTeam reviews your profile."
                 : "Registration complete. You can now sign in."}
             </div>
           )}
           <div className="account-role-choice" role="group" aria-label="Choose account type">
             {([
-              ["parent", "Parent", "Find and compare schools"],
-              ["school", "School admin", "Manage your school profile"],
-              ["admin", "Staff / platform admin", "Manage BoardingEdu"],
+              ["parent", "Student / Parent", "Find and compare schools and colleges"],
+              ["school", "School / College admin", "Manage your institution profile"],
+              ["admin", "Staff / platform admin", "Manage AdmissionTeam"],
             ] as const).map(([value, label, description]) => (
               <button
                 key={value}
@@ -174,10 +174,10 @@ export default function LoginForm() {
             )}
             <p className="account-card__hint">
               {accountType === "parent"
-                ? <>New to BoardingEdu? <Link href="/signup">Create a parent account</Link>.</>
+                ? <>New to AdmissionTeam? <Link href="/signup">Create a student / parent account</Link>.</>
                 : accountType === "school"
-                  ? <>New school admin? <Link href="/signup/school">Register your school</Link>.</>
-                  : "Staff and platform-admin accounts are created by the BoardingEdu team."}
+                    ? <>New institution admin? <Link href="/signup/school">Register your school or college</Link>.</>
+                  : "Staff and platform-admin accounts are created by the AdmissionTeam team."}
             </p>
           </form>
         </div>

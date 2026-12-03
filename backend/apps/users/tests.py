@@ -781,8 +781,8 @@ class PlatformAdminPanelTests(TestCase):
         self.assertContains(home, "Admission leads")
         self.assertContains(home, "Counselling requests")
         self.assertContains(home, "Approved")
-        self.assertContains(home, "Pending school applications")
-        self.assertContains(home, "New school applications need review")
+        self.assertContains(home, "Schools awaiting verification")
+        self.assertContains(home, "Schools need a verification decision")
         self.assertContains(home, reverse("admin:schools_school_verification_queue"))
 
         schools = client.get(reverse("admin:schools_school_changelist"))

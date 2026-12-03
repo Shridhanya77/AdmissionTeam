@@ -9,6 +9,25 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError as RestValidationError
 from apps.geography.models import Country, State, City, Location
 from apps.contact_validation import normalize_phone_number
+from apps.provenance import SourceEvidence
+
+
+def normalized_institution_name(value):
+    import re
+
+    text = re.sub(r"[^a-z0-9]+", " ", (value or "").lower())
+    parts = [part for part in text.split() if part not in {"the", "of", "and"}]
+    return " ".join(parts)[:255]
+
+
+def website_host(value):
+    from urllib.parse import urlparse
+
+    raw = (value or "").strip()
+    if not raw:
+        return ""
+    parsed = urlparse(raw if "://" in raw else f"https://{raw}")
+    return (parsed.hostname or "").lower()[:255]
 
 # ---------- MASTER DATA (matches your 3rd diagram GREEN section: MASTER DATA) ----------
 class Board(models.Model):
@@ -152,15 +171,28 @@ class School(models.Model):
     ]
 
     GENDER_CHOICES = [('COED', 'Co-Ed'), ('BOYS', 'Boys Only'), ('GIRLS', 'Girls Only')]
+    OWNERSHIP_GOVERNMENT = 'GOVERNMENT'
+    OWNERSHIP_GOVERNMENT_AIDED = 'GOVERNMENT_AIDED'
+    OWNERSHIP_PRIVATE = 'PRIVATE'
+    OWNERSHIP_CENTRAL_GOVERNMENT = 'CENTRAL_GOVERNMENT'
+    OWNERSHIP_LOCAL_BODY = 'LOCAL_BODY'
+    OWNERSHIP_CHOICES = [
+        (OWNERSHIP_GOVERNMENT, 'Government'),
+        (OWNERSHIP_GOVERNMENT_AIDED, 'Government Aided'),
+        (OWNERSHIP_PRIVATE, 'Private'),
+        (OWNERSHIP_CENTRAL_GOVERNMENT, 'Central Government'),
+        (OWNERSHIP_LOCAL_BODY, 'Local Body'),
+    ]
     VERIFICATION_CHOICES = [('UNVERIFIED', 'Unverified'), ('PENDING', 'Pending Verification'), ('VERIFIED', 'Verified')]
 
     school_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     institution_category = models.CharField(
         max_length=30,
         choices=INSTITUTION_CATEGORY_CHOICES,
-        default=CATEGORY_BOARDING_SCHOOL,
+        null=True,
+        blank=True,
         db_index=True,
-        help_text="Platform category: Boarding School, Management College, or Engineering College.",
+        help_text="Platform category. Leave empty when it is not known. Do not assume a boarding school.",
     )
     school_code = models.CharField(max_length=64, unique=True, null=False)  # SCH001 / MIGRATE-FULL-BOARDING
     school_name = models.CharField(max_length=255, null=False)
@@ -183,6 +215,12 @@ class School(models.Model):
 
     # SCHOOL ATTRIBUTES
     gender = models.CharField(max_length=10, choices=GENDER_CHOICES, default='COED', null=False)
+    ownership_type = models.CharField(
+        max_length=24,
+        choices=OWNERSHIP_CHOICES,
+        blank=True,
+        help_text="Set only when ownership is verified. Leave blank when it is unknown.",
+    )
     established_year = models.PositiveSmallIntegerField(null=True, blank=True)
     student_teacher_ratio = models.PositiveSmallIntegerField(
         verbose_name="Students per teacher",
@@ -209,8 +247,10 @@ class School(models.Model):
         help_text="School-written overview used on the public profile and in search snippets.",
     )
     admission_open = models.BooleanField(
-        default=True,
-        help_text="Whether the school is currently accepting new enquiries.",
+        null=True,
+        blank=True,
+        default=None,
+        help_text="Whether the institution is accepting enquiries. Empty means unknown, not closed.",
     )
 
     # ENTERPRISE FIELDS
@@ -218,6 +258,28 @@ class School(models.Model):
     is_featured = models.BooleanField(default=False, db_index=True)
     status = models.BooleanField(default=True, null=False)
     verification_status = models.CharField(max_length=20, choices=VERIFICATION_CHOICES, default='UNVERIFIED', null=False)
+    normalized_name = models.CharField(
+        max_length=255,
+        blank=True,
+        db_index=True,
+        help_text="Lower-case name used only to detect duplicates. Maintained on save.",
+    )
+    website_host = models.CharField(
+        max_length=255,
+        blank=True,
+        db_index=True,
+        help_text="Website hostname used only to detect duplicates. Maintained on save.",
+    )
+    official_id_scheme = models.CharField(
+        max_length=20,
+        blank=True,
+        help_text="Identifier scheme, such as AICTE, AISHE, CBSE, or CISCE.",
+    )
+    official_id = models.CharField(
+        max_length=64,
+        blank=True,
+        help_text="Official identifier from the named scheme. Blank when the source has none.",
+    )
     published_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -231,6 +293,21 @@ class School(models.Model):
             models.Index(fields=['country', 'state', 'city', 'status']),
             models.Index(fields=['city', 'location', 'status', 'verification_status']),
             models.Index(fields=['institution_category', 'status']),
+            models.Index(
+                fields=["institution_category", "city", "normalized_name"],
+                name="school_dup_name_idx",
+            ),
+            models.Index(
+                fields=["official_id_scheme", "official_id"],
+                name="school_official_id_idx",
+            ),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["official_id_scheme", "official_id"],
+                condition=~Q(official_id=""),
+                name="uq_school_official_identifier",
+            ),
         ]
 
     def clean(self):
@@ -252,6 +329,12 @@ class School(models.Model):
         if not self.school_code:
             self.school_code = next_school_code()
 
+        self.normalized_name = normalized_institution_name(self.school_name)
+        self.website_host = website_host(self.website)
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            kwargs["update_fields"] = set(update_fields) | {"normalized_name", "website_host"}
+
         normalized = seo_slug(self.slug) if self.slug else ""
         uuid_like = bool(re.fullmatch(
             r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
@@ -266,6 +349,25 @@ class School(models.Model):
 
     def __str__(self):
         return f"{self.school_code} - {self.school_name}"
+
+
+class SchoolInstitutionCategory(models.Model):
+    school = models.ForeignKey(
+        School,
+        on_delete=models.CASCADE,
+        related_name="category_links",
+    )
+    category = models.CharField(max_length=30, choices=School.INSTITUTION_CATEGORY_CHOICES)
+
+    class Meta:
+        db_table = "school_institution_categories"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "category"],
+                name="uq_school_institution_category",
+            ),
+        ]
+        ordering = ["category"]
 
 
 class FeaturedPromotion(models.Model):
@@ -568,6 +670,12 @@ class SchoolPhoto(models.Model):
     )
     caption = models.CharField(max_length=200, blank=True)
     alt_text = models.CharField(max_length=250, blank=True)
+    source_url = models.URLField(max_length=500, blank=True)
+    collected_on = models.DateField(null=True, blank=True)
+    rights_note = models.TextField(
+        blank=True,
+        help_text="Permission or licence that allows this photograph to be published.",
+    )
     category = models.CharField(
         max_length=20,
         choices=CATEGORY_CHOICES,
@@ -908,3 +1016,181 @@ class SchoolPopularity(models.Model):
 
     def __str__(self):
         return f"{self.school.school_name} · {self.popularity_score}"
+
+
+class InstitutionFactSource(models.Model):
+    """Evidence for one institution fact or fact group.
+
+    Public pages may show the fact only when this row exists and the institution
+    itself is verified. A missing value stays blank.
+    """
+
+    SCOPE_INSTITUTION = "INSTITUTION"
+    SCOPE_COLLEGE_DETAIL = "COLLEGE_DETAIL"
+    SCOPE_PROGRAM = "PROGRAM"
+    SCOPE_SPECIALIZATION = "SPECIALIZATION"
+    SCOPE_EXAM = "EXAM"
+    SCOPE_ACCREDITATION = "ACCREDITATION"
+    SCOPE_BOARDING_PROFILE = "BOARDING_PROFILE"
+    SCOPE_PLACEMENT = "PLACEMENT"
+    SCOPE_CUTOFF = "CUTOFF"
+    SCOPE_FEE = "FEE"
+    SCOPE_PHOTO = "PHOTO"
+    SCOPE_CHOICES = [
+        (SCOPE_INSTITUTION, "Institution"),
+        (SCOPE_COLLEGE_DETAIL, "College detail"),
+        (SCOPE_PROGRAM, "Programme"),
+        (SCOPE_SPECIALIZATION, "Specialization"),
+        (SCOPE_EXAM, "Entrance examination"),
+        (SCOPE_ACCREDITATION, "Accreditation or approval"),
+        (SCOPE_BOARDING_PROFILE, "Boarding profile"),
+        (SCOPE_PLACEMENT, "Placement"),
+        (SCOPE_CUTOFF, "Cutoff"),
+        (SCOPE_FEE, "Fee"),
+        (SCOPE_PHOTO, "Photograph"),
+    ]
+
+    STATUS_SOURCE_CAPTURED = "SOURCE_CAPTURED"
+    STATUS_AWAITING = "AWAITING_VERIFICATION"
+    STATUS_VERIFIED = "VERIFIED"
+    STATUS_CHOICES = [
+        (STATUS_SOURCE_CAPTURED, "Source captured"),
+        (STATUS_AWAITING, "Awaiting verification"),
+        (STATUS_VERIFIED, "Verified"),
+    ]
+
+    source_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey(
+        School,
+        on_delete=models.CASCADE,
+        related_name="fact_sources",
+        db_column="school_id",
+    )
+    fact_scope = models.CharField(max_length=32, choices=SCOPE_CHOICES)
+    fact_key = models.CharField(
+        max_length=80,
+        help_text="Field or fact group this evidence supports, such as address or annual_tuition_fee.",
+    )
+    related_id = models.UUIDField(
+        null=True,
+        blank=True,
+        help_text="Primary key of the related programme, placement, photo, or other fact row.",
+    )
+    source_name = models.CharField(max_length=160)
+    source_url = models.URLField(max_length=500)
+    collected_on = models.DateField()
+    academic_year_label = models.CharField(
+        max_length=20,
+        blank=True,
+        help_text="Academic or graduating year label from the source, such as 2024-25.",
+    )
+    verification_status = models.CharField(
+        max_length=24,
+        choices=STATUS_CHOICES,
+        default=STATUS_SOURCE_CAPTURED,
+    )
+    verification_notes = models.TextField(blank=True)
+    verified_on = models.DateField(null=True, blank=True)
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="verified_institution_facts",
+    )
+    import_key = models.CharField(
+        max_length=120,
+        blank=True,
+        help_text="Stable key so a later import updates this evidence instead of inserting another row.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "institution_fact_sources"
+        ordering = ["school", "fact_scope", "fact_key"]
+        verbose_name = "Institution fact source"
+        verbose_name_plural = "Institution fact sources"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "import_key"],
+                condition=~Q(import_key=""),
+                name="uq_fact_source_import_key",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["school", "fact_scope", "fact_key"], name="fact_source_scope_idx"),
+            models.Index(fields=["related_id"], name="fact_source_related_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.school.school_name}: {self.fact_scope} {self.fact_key}"
+
+
+class BoardingSchoolProfile(SourceEvidence):
+    """Hostel, meals, and safety facts for a boarding school.
+
+    Every factual field is empty until a source states it.
+    """
+
+    PATTERN_FULL = "FULL"
+    PATTERN_WEEKLY = "WEEKLY"
+    PATTERN_DAY = "DAY_BOARDING"
+    PATTERN_CHOICES = [
+        (PATTERN_FULL, "Full boarding"),
+        (PATTERN_WEEKLY, "Weekly boarding"),
+        (PATTERN_DAY, "Day boarding"),
+    ]
+
+    school = models.OneToOneField(
+        School,
+        primary_key=True,
+        on_delete=models.CASCADE,
+        related_name="boarding_profile",
+        db_column="school_id",
+    )
+    boarding_pattern = models.CharField(max_length=20, choices=PATTERN_CHOICES, blank=True)
+    hostel_available = models.BooleanField(null=True, blank=True, default=None)
+    hostel_capacity = models.PositiveIntegerField(null=True, blank=True)
+    accommodation_notes = models.TextField(blank=True)
+    meals_provided = models.BooleanField(null=True, blank=True, default=None)
+    meals_notes = models.TextField(blank=True)
+    medical_support_available = models.BooleanField(null=True, blank=True, default=None)
+    safety_notes = models.TextField(blank=True)
+    fact_source = models.ForeignKey(
+        InstitutionFactSource,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="boarding_profiles",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "boarding_school_profiles"
+        verbose_name = "Boarding school profile"
+        verbose_name_plural = "Boarding school profiles"
+
+    def __str__(self):
+        return f"Boarding profile for {self.school.school_name}"
+
+# ----------------------------------------------------------------------
+# Gallery image model – stores each image belonging to a School (used by import script)
+# ----------------------------------------------------------------------
+class GalleryImage(models.Model):
+    """Image belonging to a School – for the gallery view."""
+    gallery_image_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey('School', on_delete=models.CASCADE, related_name='gallery_images')
+    image_url = models.URLField(max_length=500, blank=False)
+    alt_text = models.CharField(max_length=200, blank=True)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'school_gallery_images'
+        ordering = ['-uploaded_at']
+        verbose_name = 'School gallery image'
+        verbose_name_plural = 'School gallery images'
+
+    def __str__(self):
+        return f"{self.school.school_name} – {self.alt_text or self.gallery_image_id}"

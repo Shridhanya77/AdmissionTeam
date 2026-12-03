@@ -4,8 +4,8 @@ import { pageMetadata } from "@/lib/seo";
 import { SITE_EMAIL } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Privacy Policy | BoardingEdu",
-  description: "How BoardingEdu collects, uses, and protects information when families search schools and request counselling.",
+  title: "Privacy Policy | AdmissionTeam",
+  description: "How AdmissionTeam collects, uses, and protects information when families search schools and request counselling.",
   path: "/privacy",
 });
 
@@ -13,7 +13,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage title="Privacy Policy" updated="19 October 2026">
       <p>
-        BoardingEdu collects the information you submit on this website so we can show school listings,
+        AdmissionTeam collects the information you submit on this website so we can show school listings,
         send enquiries, and connect you with counselling. School profile content is provided for discovery
         and should be confirmed with the school before an admission decision.
       </p>

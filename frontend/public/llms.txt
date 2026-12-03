@@ -1,14 +1,15 @@
-# BoardingEdu
+# AdmissionTeam
 
-> BoardingEdu helps families find, compare, and enquire with day and boarding schools across India, then request free admission counselling.
+> AdmissionTeam helps families find, compare, and enquire with day and boarding schools across India, then request free admission counselling.
 
-Site: https://boardingedu.com
-Contact: boardingedu21@gmail.com
+Site: https://www.admissionteam.com
+Contact: contact@admissionteam.com
 
 ## Main pages
-- Home: https://boardingedu.com/
-- School directory: https://boardingedu.com/schools
-- Compare schools: https://boardingedu.com/compare
+- Home: https://www.admissionteam.com/
+- Boarding school directory: https://www.admissionteam.com/boarding-schools/
+- College directories: https://www.admissionteam.com/colleges/
+- Compare schools: https://www.admissionteam.com/compare/
 
 ## URL patterns
 - Location listings: /{country}/{state}/{city}/day-school

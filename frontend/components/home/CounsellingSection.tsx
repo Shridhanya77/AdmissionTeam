@@ -19,12 +19,16 @@ import { gradeSelectOptions } from "@/lib/grade-labels";
 import TurnstileWidget from "@/components/TurnstileWidget";
 import { useToast } from "@/components/ui/Toast";
 
+type CounsellingTrack = "SCHOOL" | "ENGINEERING" | "MANAGEMENT";
+
 export default function CounsellingSection() {
   const { toast } = useToast();
+  const [track, setTrack] = useState<CounsellingTrack>("SCHOOL");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [gradeId, setGradeId] = useState("");
+  const [courseInterest, setCourseInterest] = useState("");
   const [countryId, setCountryId] = useState("");
   const [stateChoices, setStateChoices] = useState<StateListItem[]>([]);
   const [cityChoices, setCityChoices] = useState<CityListItem[]>([]);
@@ -36,6 +40,12 @@ export default function CounsellingSection() {
   const [success, setSuccess] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
+
+  useEffect(() => {
+    const type = new URLSearchParams(window.location.search).get("type")?.toLowerCase();
+    if (type?.includes("engineering")) setTrack("ENGINEERING");
+    if (type?.includes("management")) setTrack("MANAGEMENT");
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -96,7 +106,7 @@ export default function CounsellingSection() {
       setError("Please enter a valid email address.");
       return;
     }
-    if (!gradeId) {
+    if (track === "SCHOOL" && !gradeId) {
       setError("Please select the class your child is applying for.");
       return;
     }
@@ -121,10 +131,18 @@ export default function CounsellingSection() {
         preferred_state: selectedStates[0].state_id,
         preferred_states: selectedStates.map((state) => state.state_id),
         preferred_cities: selectedCities.map((city) => city.city_id),
-        grades: [gradeId],
+        grades: track === "SCHOOL" ? [gradeId] : [],
         boards: [],
         school_types: [],
-        message: "",
+        message:
+          track === "SCHOOL"
+            ? ""
+            : [
+                `Counselling track: ${track === "ENGINEERING" ? "Engineering colleges" : "Management colleges"}`,
+                courseInterest.trim() ? `Course or degree: ${courseInterest.trim()}` : "",
+              ]
+                .filter(Boolean)
+                .join("\n"),
         cf_turnstile_token: turnstileToken,
       });
       setSuccess(result.reference);
@@ -133,6 +151,7 @@ export default function CounsellingSection() {
       setEmail("");
       setPhone("");
       setGradeId("");
+      setCourseInterest("");
       setStateIds([]);
       setCityIds([]);
     } catch (reason: unknown) {
@@ -151,21 +170,73 @@ export default function CounsellingSection() {
   return (
     <section className="home-section counselling" id="counselling">
       <div className="counselling__intro">
-        <div className="section-eyebrow">100% FREE SERVICE</div>
-        <h2>Free admission counselling</h2>
-        <p>Share your contact details, preferred locations, and class. Our team will call you back.</p>
+        <div className="section-eyebrow">PERSONAL GUIDANCE · NO COST</div>
+        <h2>
+          {track === "SCHOOL"
+            ? "Make your next school decision with clarity."
+            : "Make your next college decision with clarity."}
+        </h2>
+        <p>
+          Tell us what matters to you. An AdmissionTeam counsellor will help you take the next step
+          with confidence.
+        </p>
+        <ul className="counselling__benefits">
+          <li>
+            <span>01</span>
+            <div>
+              <strong>Share your preferences</strong>
+              <p>Choose the locations and {track === "SCHOOL" ? "class" : "course"} you are exploring.</p>
+            </div>
+          </li>
+          <li>
+            <span>02</span>
+            <div>
+              <strong>Get a thoughtful shortlist</strong>
+              <p>We help you compare relevant school and college options.</p>
+            </div>
+          </li>
+          <li>
+            <span>03</span>
+            <div>
+              <strong>Speak to a real counsellor</strong>
+              <p>Get guidance without pressure or a service fee.</p>
+            </div>
+          </li>
+        </ul>
+        <div className="counselling__admin">
+          <strong>Your details stay private</strong>
+          <span>We use your information only to respond to this request.</span>
+        </div>
       </div>
 
       <form className="counselling__form" onSubmit={onSubmit}>
-        <h3>Request a call</h3>
-        <p>Share a few details and our counsellor will call you back. Fields marked * are required.</p>
+        <h3>Request free counselling</h3>
+        <p>Complete this short form and our team will contact you. Required fields are marked *.</p>
 
+        <label>
+          <span>What are you exploring? <span aria-hidden="true">*</span></span>
+          <select
+            value={track}
+            required
+            disabled={submitting}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (value === "SCHOOL" || value === "ENGINEERING" || value === "MANAGEMENT") {
+                setTrack(value);
+              }
+            }}
+          >
+            <option value="SCHOOL">School admissions</option>
+            <option value="ENGINEERING">Engineering colleges</option>
+            <option value="MANAGEMENT">Management colleges</option>
+          </select>
+        </label>
         <label>
           <span>Your name <span aria-hidden="true">*</span></span>
           <input
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="Parent's full name"
+            placeholder={track === "SCHOOL" ? "Parent's full name" : "Your full name"}
             autoComplete="name"
             enterKeyHint="next"
             required
@@ -202,20 +273,33 @@ export default function CounsellingSection() {
           onCitiesChange={setCityIds}
           disabled={submitting || !countryId}
         />
-        <label>
-          <span>Class applying for <span aria-hidden="true">*</span></span>
-          <select
-            value={gradeId}
-            required
-            disabled={submitting || !grades.length}
-            onChange={(event) => setGradeId(event.target.value)}
-          >
-            <option value="">{optionsError ? "Classes unavailable" : grades.length ? "Choose a class" : "Loading classes…"}</option>
-            {gradeSelectOptions(grades).map((grade) => (
-              <option key={grade.grade_id} value={grade.grade_id}>{grade.grade_name}</option>
-            ))}
-          </select>
-        </label>
+        {track === "SCHOOL" ? (
+          <label>
+            <span>Class your child is applying for <span aria-hidden="true">*</span></span>
+            <select
+              value={gradeId}
+              required
+              disabled={submitting || !grades.length}
+              onChange={(event) => setGradeId(event.target.value)}
+            >
+              <option value="">{optionsError ? "Classes unavailable" : grades.length ? "Choose a class" : "Loading classes…"}</option>
+              {gradeSelectOptions(grades).map((grade) => (
+                <option key={grade.grade_id} value={grade.grade_id}>{grade.grade_name}</option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <label>
+            <span>Course or degree of interest</span>
+            <input
+              value={courseInterest}
+              onChange={(event) => setCourseInterest(event.target.value)}
+              placeholder={track === "ENGINEERING" ? "e.g. Computer Science" : "e.g. MBA"}
+              maxLength={200}
+              disabled={submitting}
+            />
+          </label>
+        )}
         {optionsError && <p className="counselling__error" role="alert">{optionsError}</p>}
         {error && <p className="counselling__error" role="alert">{error}</p>}
         {success && (

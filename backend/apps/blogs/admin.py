@@ -7,6 +7,7 @@ from django.http import HttpResponseRedirect
 from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
+from unfold.admin import ModelAdmin
 
 from .html import sanitize_blog_html
 from .images import persist_optimized_upload
@@ -96,7 +97,7 @@ class BlogImageAdminForm(forms.ModelForm):
 
 
 @admin.register(BlogCategory)
-class BlogCategoryAdmin(BlogAdminMixin, admin.ModelAdmin):
+class BlogCategoryAdmin(BlogAdminMixin, ModelAdmin):
     form = BlogCategoryAdminForm
     list_display = ("name", "slug", "display_order", "is_active", "updated_at")
     list_filter = ("is_active",)
@@ -107,7 +108,7 @@ class BlogCategoryAdmin(BlogAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(BlogPost)
-class BlogPostAdmin(BlogAdminMixin, admin.ModelAdmin):
+class BlogPostAdmin(BlogAdminMixin, ModelAdmin):
     form = BlogPostAdminForm
     list_display = ("title", "category", "status", "featured", "author_name", "published_at", "updated_at")
     list_filter = ("status", "featured", "category")
@@ -212,7 +213,7 @@ class BlogPostAdmin(BlogAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(BlogImage)
-class BlogImageAdmin(BlogAdminMixin, admin.ModelAdmin):
+class BlogImageAdmin(BlogAdminMixin, ModelAdmin):
     form = BlogImageAdminForm
     list_display = ("alt_text", "image_url", "created_at")
     search_fields = ("alt_text",)
@@ -230,7 +231,7 @@ class BlogImageAdmin(BlogAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(BlogSubscriber)
-class BlogSubscriberAdmin(BlogAdminMixin, admin.ModelAdmin):
+class BlogSubscriberAdmin(BlogAdminMixin, ModelAdmin):
     list_display = ("email", "consent", "source", "consented_at", "created_at")
     search_fields = ("email",)
     readonly_fields = ("email", "consent", "consented_at", "source", "created_at")

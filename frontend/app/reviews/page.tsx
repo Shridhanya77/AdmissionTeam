@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import ReviewsCollection from "@/components/ReviewsCollection";
 
 export const metadata: Metadata = {
-  title: "School Reviews & Ratings | BoardingEdu",
+  title: "School Reviews & Ratings | AdmissionTeam",
   description:
     "Read published parent reviews and ratings for schools across India. Explore school experiences, compare ratings, and find the right school for your family.",
 };

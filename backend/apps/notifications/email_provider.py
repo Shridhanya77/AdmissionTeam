@@ -123,7 +123,7 @@ class BrevoEmailProvider:
                 json={
                     "sender": {
                         "email": sender,
-                        "name": getattr(settings, "BREVO_SENDER_NAME", "") or "BoardingEdu",
+                        "name": getattr(settings, "BREVO_SENDER_NAME", "") or "AdmissionTeam",
                     },
                     "to": [{"email": recipient}],
                     "subject": subject,
@@ -137,10 +137,18 @@ class BrevoEmailProvider:
         except requests.RequestException as exc:
             raise EmailDeliveryError("provider_connection_error") from exc
         if response.status_code >= 500 or response.status_code == 429:
-            logger.error("Brevo temporary error status=%s body=%s", response.status_code, response.text[:500])
+            body = getattr(response, "text", "")
+            if not body:
+                content = getattr(response, "content", b"")
+                body = content.decode("utf-8", errors="replace") if isinstance(content, bytes) else str(content)
+            logger.error("Brevo temporary error status=%s body=%s", response.status_code, body[:500])
             raise EmailDeliveryError("provider_temporary_error")
         if not response.ok:
-            logger.error("Brevo rejected status=%s body=%s", response.status_code, response.text[:500])
+            body = getattr(response, "text", "")
+            if not body:
+                content = getattr(response, "content", b"")
+                body = content.decode("utf-8", errors="replace") if isinstance(content, bytes) else str(content)
+            logger.error("Brevo rejected status=%s body=%s", response.status_code, body[:500])
             raise EmailDeliveryError("provider_rejected")
         try:
             result = response.json()
@@ -157,7 +165,7 @@ class BrevoEmailProvider:
 
         login = getattr(settings, "BREVO_SMTP_LOGIN", "") or sender
         message = EmailMessage()
-        message["From"] = f"{getattr(settings, 'BREVO_SENDER_NAME', '') or 'BoardingEdu'} <{sender}>"
+        message["From"] = f"{getattr(settings, 'BREVO_SENDER_NAME', '') or 'AdmissionTeam'} <{sender}>"
         message["To"] = recipient
         message["Subject"] = subject
         message.set_content(text)

@@ -2,19 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { fetchAllPages, geography, schools } from "@/lib/api";
+import { colleges, fetchAllPages, geography, schools } from "@/lib/api";
 import type {
   BoardListItem,
   CityListItem,
-  CountryListItem,
-  LocationListItem,
+  CollegeDirectoryCourse,
   StateListItem,
 } from "@/lib/api";
 import { isSchoolProfileSegmentPath } from "@/lib/school-profile-route";
 import SiteFooterSeo from "./SiteFooterSeo";
 
 export default function PublicSiteFooter() {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "/";
   const schoolSegments = pathname.split("/").filter(Boolean);
   const schoolPathWithoutEnquiry =
     schoolSegments.at(-1)?.toLowerCase() === "enquiry"
@@ -40,9 +39,9 @@ export default function PublicSiteFooter() {
   const showCallbackDock = !isSchoolDetailPage;
   const [cities, setCities] = useState<CityListItem[]>([]);
   const [boards, setBoards] = useState<BoardListItem[]>([]);
-  const [countries, setCountries] = useState<CountryListItem[]>([]);
   const [states, setStates] = useState<StateListItem[]>([]);
-  const [locations, setLocations] = useState<LocationListItem[]>([]);
+  const [engineeringCourses, setEngineeringCourses] = useState<CollegeDirectoryCourse[]>([]);
+  const [managementCourses, setManagementCourses] = useState<CollegeDirectoryCourse[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -51,19 +50,36 @@ export default function PublicSiteFooter() {
     Promise.allSettled([
       geography.cities().then((page) => fetchAllPages(page, 1000)),
       schools.boards().then((page) => fetchAllPages(page)),
-      geography.countries().then((page) => fetchAllPages(page)),
-      geography.locations().then((page) => fetchAllPages(page, 1000)),
       geography.states().then((page) => fetchAllPages(page)),
-    ]).then(([cityResult, boardResult, countryResult, locationResult, stateResult]) => {
+      colleges.directoryFacets("ENGINEERING").then((facets) => facets.courses),
+      colleges.directoryFacets("MANAGEMENT").then((facets) => facets.courses),
+    ]).then(([
+      cityResult,
+      boardResult,
+      stateResult,
+      engineeringCoursesResult,
+      managementCoursesResult,
+    ]) => {
       if (cancelled) return;
 
       if (cityResult.status === "fulfilled") {
         setCities(
           cityResult.value
-            .filter((city) => city.status)
+            .filter((city) => city.status && (
+              (city.boarding_schools_count ?? 0)
+              + (city.engineering_colleges_count ?? 0)
+              + (city.management_colleges_count ?? 0)
+            ) > 0)
             .sort(
-              (left, right) =>
-                (right.schools_count ?? 0) - (left.schools_count ?? 0) ||
+              (left, right) => (
+                (right.boarding_schools_count ?? 0)
+                + (right.engineering_colleges_count ?? 0)
+                + (right.management_colleges_count ?? 0)
+              ) - (
+                (left.boarding_schools_count ?? 0)
+                + (left.engineering_colleges_count ?? 0)
+                + (left.management_colleges_count ?? 0)
+              ) ||
                 left.city_name.localeCompare(right.city_name),
             ),
         );
@@ -74,33 +90,33 @@ export default function PublicSiteFooter() {
         setBoards(activeBoards);
       }
 
-      if (countryResult.status === "fulfilled") {
-        setCountries(countryResult.value.filter((country) => country.status));
-      }
-
-      if (locationResult.status === "fulfilled") {
-        setLocations(locationResult.value.filter((location) => location.status && location.slug));
-      }
-
       if (stateResult.status === "fulfilled") {
         setStates(stateResult.value.filter((state) => state.status));
+      }
+
+      if (engineeringCoursesResult.status === "fulfilled") {
+        setEngineeringCourses(engineeringCoursesResult.value);
+      }
+
+      if (managementCoursesResult.status === "fulfilled") {
+        setManagementCourses(managementCoursesResult.value);
       }
 
       const rejected = [
         cityResult,
         boardResult,
-        countryResult,
-        locationResult,
         stateResult,
+        engineeringCoursesResult,
+        managementCoursesResult,
       ].filter(
         (result): result is PromiseRejectedResult => result.status === "rejected",
       );
 
       if (rejected.length > 0) {
-        const reason: unknown = rejected[0]!.reason;
-        setError(
-          reason instanceof Error ? reason.message : "Search links are temporarily unavailable.",
-        );
+        rejected.forEach((result) => {
+          console.error("Footer directory data could not be loaded.", result.reason);
+        });
+        setError("Some directory links are temporarily unavailable.");
       }
     });
 
@@ -123,8 +139,8 @@ export default function PublicSiteFooter() {
       cities={cities}
       states={states}
       boards={boards}
-      countries={countries}
-      locations={locations}
+      engineeringCourses={engineeringCourses}
+      managementCourses={managementCourses}
       dataError={error}
       showCallbackDock={showCallbackDock}
     />

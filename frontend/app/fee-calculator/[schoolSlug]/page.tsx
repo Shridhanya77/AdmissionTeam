@@ -8,7 +8,7 @@ type Props = {
 
 export function generateMetadata({ params }: Props): Metadata {
   return pageMetadata({
-    title: "School Fee Calculator | BoardingEdu",
+    title: "School Fee Calculator | AdmissionTeam",
     description: "Compare current published school fees by grade and school type. Variable charges are clearly marked.",
     path: `/fee-calculator/${params.schoolSlug}`,
   });

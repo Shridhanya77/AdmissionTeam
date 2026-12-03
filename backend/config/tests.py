@@ -6,8 +6,7 @@ from django.contrib.staticfiles import finders
 from django.template.loader import get_template
 from django.test import SimpleTestCase, TestCase
 
-from config.admin_dashboard import _enquiry_trend
-from config.staticfiles import JAZZMIN_ADMIN_JS_OVERRIDES
+from config.admin_dashboard import _enquiry_trend, build_stats
 
 
 class AdminDashboardTrendTests(SimpleTestCase):
@@ -60,59 +59,109 @@ class SchoolAllRecordsTemplateTests(SimpleTestCase):
         self.assertIn("be-record-index__grid", source)
 
 
-class JazzminStaticReferenceTests(SimpleTestCase):
-    def test_admin_base_does_not_lookup_bootswatch_directory(self):
-        source = get_template("admin/base.html").template.source
-        self.assertNotIn("{% static 'vendor/bootswatch' %}", source)
-        self.assertNotIn('{% static "vendor/bootswatch" %}', source)
-        self.assertIn("{% get_static_prefix %}vendor/bootswatch", source)
+class UnfoldAdminConfigurationTests(SimpleTestCase):
+    def test_admissionteam_branding_is_configured(self):
+        from django.conf import settings
 
-    def test_admin_layouts_do_not_require_sidebar_script_manifest_entries(self):
-        for template_name in ("admin/base_site.html", "admin/platform_base.html"):
-            with self.subTest(template=template_name):
-                source = get_template(template_name).template.source
-                self.assertNotIn("{% static 'admin/js/sidebar-scroll.js' %}", source)
-                self.assertIn(
-                    "{% get_static_prefix %}admin/js/sidebar-scroll.js",
-                    source,
-                )
-                self.assertIn("sidebar-scroll.js?v=3", source)
+        unfold = settings.UNFOLD
+        self.assertEqual(unfold["SITE_HEADER"], "AdmissionTeam")
+        self.assertEqual(unfold["SITE_TITLE"], "AdmissionTeam Administration")
+        self.assertIn("admissionteam-unfold.css", unfold["STYLES"][0])
+        self.assertIn("SIDEBAR", unfold)
 
-    def test_sidebar_script_swaps_admin_content_without_replacing_sidebar(self):
-        source = (
-            Path(__file__).resolve().parents[1]
-            / "static"
-            / "admin"
-            / "js"
-            / "sidebar-scroll.js"
-        ).read_text(encoding="utf-8")
 
-        self.assertIn('querySelector("#jazzy-navigation")', source)
-        self.assertIn('querySelector(".app-main")', source)
-        self.assertIn('querySelector(".be-side")', source)
-        self.assertIn('querySelector(".be-main")', source)
-        self.assertIn("currentShell.main.replaceWith", source)
-        self.assertIn("currentShell.navigation.innerHTML", source)
-        self.assertIn(
-            "currentShell.scrollContainer.scrollTop = sidebarScrollTop",
-            source,
-        )
-        self.assertIn('addEventListener("popstate"', source)
+class PhaseTwoDashboardTests(TestCase):
+    def test_dashboard_reports_database_driven_phase_two_metrics(self):
+        stats = build_stats()
 
-    def test_duplicate_admin_js_is_collected_from_jazzmin_only(self):
-        locations = {name: [] for name in JAZZMIN_ADMIN_JS_OVERRIDES}
-        for finder in finders.get_finders():
-            for path, storage in finder.list(None):
-                normalized = path.replace("\\", "/")
-                if normalized in locations:
-                    locations[normalized].append(storage.location.replace("\\", "/"))
+        self.assertGreaterEqual(stats["total_institutions"], 0)
+        self.assertGreaterEqual(stats["academic_programs"], 0)
+        self.assertGreaterEqual(stats["imported_records"], 0)
+        self.assertEqual(len(stats["institution_category_distribution"]), 3)
+        self.assertEqual(len(stats["weekly_institution_additions"]), 8)
+        self.assertEqual(len(stats["monthly_import_activity"]), 6)
+        self.assertIn("institution_state_distribution", stats)
+        self.assertIn("institution_city_distribution", stats)
+        self.assertIn("institution_verification", stats)
+        self.assertIn("recent_admin_activity", stats)
 
-        for path, found in locations.items():
-            self.assertEqual(len(found), 1, found)
-            self.assertIn("/jazzmin/", found[0].lower())
-            self.assertNotIn("django/contrib/admin", found[0].replace("\\", "/"))
-            body = (Path(found[0]) / path).read_text(encoding="utf-8")
-            self.assertIn("dismissRelatedObjectModal", body)
+
+class PhaseThreeInstitutionAdminTests(TestCase):
+    def test_college_admin_exposes_phase_three_management_fields(self):
+        from apps.colleges.admin import CollegeAdmin
+        from apps.colleges.models import College
+        from django.contrib import admin
+
+        model_admin = CollegeAdmin(College, admin.site)
+        self.assertIn("category_names", model_admin.list_display)
+        self.assertIn("logo_preview", model_admin.list_display)
+        self.assertIn("detail__university_affiliation", model_admin.search_fields)
+        self.assertIn("categories", model_admin.list_filter)
+        self.assertEqual(len(model_admin.inlines), 1)
+
+    def test_school_admin_exposes_institution_category_filter(self):
+        from apps.schools.admin import SchoolAdmin
+        from apps.schools.models import School
+        from django.contrib import admin
+
+        model_admin = SchoolAdmin(School, admin.site)
+        self.assertIn("institution_category", model_admin.list_filter)
+
+class PhaseFiveToEightTests(TestCase):
+   def test_academic_admin_includes_specializations_exams_and_cutoffs(self):
+       from django.contrib import admin
+       from apps.colleges.admin import CollegeProgramAdmin
+       from apps.colleges.models import CollegeProgram
+
+       model_admin = CollegeProgramAdmin(CollegeProgram, admin.site)
+       names = {inline.model.__name__ for inline in model_admin.inlines}
+       self.assertIn("CollegeProgramSpecialization", names)
+       self.assertIn("CollegeProgramExam", names)
+       self.assertIn("CollegeCutoff", names)
+
+   def test_reports_require_platform_administrator(self):
+       from apps.users.models import User
+
+       school_admin = User.objects.create_user(
+           username="phase-eight-school-admin",
+           password="test-password",
+           role=User.ROLE_SCHOOL_ADMIN,
+           is_staff=True,
+       )
+       self.client.force_login(school_admin)
+       response = self.client.get("/admin/reports/")
+       self.assertIn(response.status_code, (302, 403))
+
+       super_admin = User.objects.create_user(
+           username="phase-eight-super-admin",
+           password="test-password",
+           role=User.ROLE_SUPER_ADMIN,
+           is_staff=True,
+           is_superuser=True,
+       )
+       self.client.force_login(super_admin)
+       response = self.client.get("/admin/reports/")
+       self.assertEqual(response.status_code, 200)
+
+   def test_staff_role_cannot_become_superuser_through_admin_save(self):
+       from django.test import RequestFactory
+       from apps.users.admin import UserAdmin
+       from apps.users.models import User
+       from django.contrib import admin
+
+       staff = User.objects.create_user(
+           username="phase-six-staff",
+           password="test-password",
+           role=User.ROLE_STAFF_ADMIN,
+           is_staff=True,
+       )
+       model_admin = UserAdmin(User, admin.site)
+       request = RequestFactory().post("/")
+       request.user = staff
+       staff.is_superuser = True
+       model_admin.save_model(request, staff, None, True)
+       staff.refresh_from_db()
+       self.assertFalse(staff.is_superuser)
 
 
 class HealthProbeTests(TestCase):

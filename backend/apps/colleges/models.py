@@ -3,11 +3,237 @@ from decimal import Decimal
 from django.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
 
+from apps.provenance import SourceEvidence
+
+
+class College(models.Model):
+    CATEGORY_ENGINEERING = "ENGINEERING"
+    CATEGORY_MANAGEMENT = "MANAGEMENT"
+    CATEGORY_CHOICES = [
+        (CATEGORY_ENGINEERING, "Engineering"),
+        (CATEGORY_MANAGEMENT, "Management"),
+    ]
+
+    VERIFICATION_CHOICES = [
+        ("UNVERIFIED", "Unverified"),
+        ("PENDING", "Pending Verification"),
+        ("VERIFIED", "Verified"),
+    ]
+
+    college_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    college_code = models.CharField(max_length=64, unique=True)
+    college_name = models.CharField(max_length=255)
+    slug = models.SlugField(max_length=300, unique=True)
+    country = models.ForeignKey(
+        "geography.Country",
+        on_delete=models.RESTRICT,
+        related_name="colleges",
+    )
+    state = models.ForeignKey(
+        "geography.State",
+        on_delete=models.RESTRICT,
+        related_name="colleges",
+    )
+    city = models.ForeignKey(
+        "geography.City",
+        on_delete=models.RESTRICT,
+        related_name="colleges",
+    )
+    address = models.CharField(max_length=500, blank=True)
+    locality = models.CharField(max_length=255, blank=True)
+    pincode = models.CharField(max_length=20, blank=True)
+    phone = models.CharField(max_length=50, blank=True)
+    email = models.EmailField(blank=True)
+    website = models.URLField(max_length=500, blank=True)
+    about = models.TextField(blank=True)
+    established_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    ownership = models.CharField(max_length=120, blank=True)
+    institution_type = models.CharField(max_length=120, blank=True)
+    logo_url = models.URLField(max_length=500, blank=True)
+    cover_image_url = models.URLField(max_length=500, blank=True)
+    source_name = models.CharField(max_length=160, blank=True)
+    source_url = models.URLField(max_length=500, blank=True)
+    status = models.BooleanField(default=True, db_index=True)
+    verification_status = models.CharField(
+        max_length=20,
+        choices=VERIFICATION_CHOICES,
+        default="UNVERIFIED",
+        db_index=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    categories = models.ManyToManyField(
+        "CollegeCategory",
+        related_name="colleges",
+        through="CollegeCategoryAssignment",
+    )
+
+    class Meta:
+        db_table = "colleges"
+        ordering = ["college_name"]
+        indexes = [
+            models.Index(fields=["state", "city", "status"]),
+            models.Index(fields=["verification_status", "status"]),
+        ]
+
+    def __str__(self):
+        return f"{self.college_code} - {self.college_name}"
+
+
+class CollegeCategory(models.Model):
+    category = models.CharField(max_length=20, choices=College.CATEGORY_CHOICES, unique=True)
+
+    class Meta:
+        db_table = "college_categories"
+        ordering = ["category"]
+
+    def __str__(self):
+        return self.get_category_display()
+
+
+class CollegeCategoryAssignment(models.Model):
+    college = models.ForeignKey(
+        College,
+        on_delete=models.CASCADE,
+        related_name="category_assignments",
+    )
+    category = models.ForeignKey(
+        CollegeCategory,
+        on_delete=models.CASCADE,
+        related_name="assignments",
+    )
+
+    class Meta:
+        db_table = "college_category_assignments"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["college", "category"],
+                name="uq_college_category_assignment",
+            ),
+        ]
+
+
+class CollegeSourceRecord(models.Model):
+    SCOPE_INSTITUTION = "INSTITUTION"
+    SCOPE_COLLEGE_DETAIL = "COLLEGE_DETAIL"
+    SCOPE_PROGRAM = "PROGRAM"
+    SCOPE_SPECIALIZATION = "SPECIALIZATION"
+    SCOPE_EXAM = "EXAM"
+    SCOPE_ACCREDITATION = "ACCREDITATION"
+    SCOPE_PLACEMENT = "PLACEMENT"
+    SCOPE_CUTOFF = "CUTOFF"
+
+    STATUS_SOURCE_CAPTURED = "SOURCE_CAPTURED"
+    STATUS_AWAITING = "AWAITING_VERIFICATION"
+    STATUS_VERIFIED = "VERIFIED"
+    STATUS_CHOICES = [
+        (STATUS_SOURCE_CAPTURED, "Source captured"),
+        (STATUS_AWAITING, "Awaiting verification"),
+        (STATUS_VERIFIED, "Verified"),
+    ]
+
+    source_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    college = models.ForeignKey(
+        College,
+        on_delete=models.CASCADE,
+        related_name="source_records",
+    )
+    fact_scope = models.CharField(max_length=32, blank=True)
+    fact_key = models.CharField(max_length=80, blank=True)
+    related_id = models.UUIDField(null=True, blank=True)
+    dataset = models.CharField(max_length=40)
+    source_name = models.CharField(max_length=160)
+    source_url = models.URLField(max_length=500, blank=True)
+    collected_on = models.DateField(null=True, blank=True)
+    academic_year_label = models.CharField(max_length=20, blank=True)
+    section_name = models.TextField(blank=True, default="")
+    section_type = models.CharField(max_length=100, blank=True, default="")
+    record_type = models.CharField(max_length=100, blank=True, default="")
+    heading = models.TextField(blank=True, default="")
+    page_title = models.TextField(blank=True, default="")
+    field = models.TextField(blank=True, default="")
+    value = models.TextField(blank=True, default="")
+    verification_status = models.CharField(
+        max_length=24,
+        choices=STATUS_CHOICES,
+        default=STATUS_SOURCE_CAPTURED,
+    )
+    verification_notes = models.TextField(blank=True)
+    import_key = models.CharField(max_length=120, blank=True)
+    payload = models.JSONField(default=dict)
+    payload_hash = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "college_source_records"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["college", "dataset", "payload_hash"],
+                name="uq_college_source_record_hash",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["college", "dataset"]),
+        ]
+
+
+class CollegePhoto(models.Model):
+    college = models.ForeignKey(
+        College,
+        on_delete=models.CASCADE,
+        related_name="photos",
+    )
+    image_url = models.URLField(max_length=1000)
+    source_url = models.URLField(max_length=500, blank=True)
+    category = models.CharField(max_length=20, blank=True)
+    caption = models.CharField(max_length=160, blank=True)
+    alt_text = models.CharField(max_length=160, blank=True)
+    rights_note = models.TextField(blank=True)
+    collected_on = models.DateField(null=True, blank=True)
+    status = models.BooleanField(default=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "college_photos"
+        ordering = ["sort_order", "created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["college", "image_url"],
+                name="uq_college_photo_url",
+            ),
+        ]
+
+
+class CollegeFacility(models.Model):
+    college = models.ForeignKey(
+        College,
+        on_delete=models.CASCADE,
+        related_name="college_facilities",
+    )
+    facility = models.ForeignKey(
+        "schools.Facility",
+        on_delete=models.RESTRICT,
+        related_name="college_facilities",
+    )
+    available = models.BooleanField(default=True)
+    quantity_or_capacity = models.PositiveIntegerField(null=True, blank=True)
+    description = models.TextField(blank=True)
+
+    class Meta:
+        db_table = "college_facilities"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["college", "facility"],
+                name="uq_college_facility",
+            ),
+        ]
+
 
 class CollegeDetail(models.Model):
     """
     1-to-1 extension table for Management Colleges & Engineering Colleges.
-    Attaches to the central School (Institution) entity.
+    Attaches to a College catalogue record.
     """
     OWNERSHIP_GOVERNMENT = "GOVERNMENT"
     OWNERSHIP_PRIVATE = "PRIVATE"
@@ -41,12 +267,12 @@ class CollegeDetail(models.Model):
         (NAAC_NA, "Not Accredited / In Process"),
     ]
 
-    school = models.OneToOneField(
-        "schools.School",
+    college = models.OneToOneField(
+        College,
         primary_key=True,
         on_delete=models.CASCADE,
-        related_name="college_detail",
-        db_column="school_id",
+        related_name="detail",
+        db_column="college_id",
     )
     approval_bodies = models.CharField(
         max_length=200,
@@ -56,12 +282,15 @@ class CollegeDetail(models.Model):
     naac_grade = models.CharField(
         max_length=10,
         choices=NAAC_CHOICES,
-        default=NAAC_NA,
+        blank=True,
         db_index=True,
+        help_text="NAAC grade only when a NAAC source states it. Blank means unknown, not unaccredited.",
     )
     nba_accredited = models.BooleanField(
-        default=False,
-        help_text="Whether programs are NBA accredited",
+        null=True,
+        blank=True,
+        default=None,
+        help_text="NBA accreditation only when a source states it. Empty means unknown.",
     )
     nirf_ranking = models.PositiveIntegerField(
         null=True,
@@ -77,8 +306,9 @@ class CollegeDetail(models.Model):
     ownership_type = models.CharField(
         max_length=20,
         choices=OWNERSHIP_CHOICES,
-        default=OWNERSHIP_PRIVATE,
+        blank=True,
         db_index=True,
+        help_text="Set only when the source states the ownership. Blank means unknown.",
     )
     campus_size_acres = models.DecimalField(
         max_digits=6,
@@ -89,8 +319,10 @@ class CollegeDetail(models.Model):
         help_text="Total campus area in acres",
     )
     hostel_available = models.BooleanField(
-        default=True,
-        help_text="On-campus hostel accommodations available",
+        null=True,
+        blank=True,
+        default=None,
+        help_text="On-campus hostel only when a source states it. Empty means unknown.",
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -101,7 +333,7 @@ class CollegeDetail(models.Model):
         verbose_name_plural = "College Details"
 
     def __str__(self):
-        return f"College Details for {self.school.school_name}"
+        return f"College Details for {self.college.college_name}"
 
 
 class CollegeProgram(models.Model):
@@ -116,10 +348,13 @@ class CollegeProgram(models.Model):
     DEGREE_MBA = "MBA"
     DEGREE_PGDM = "PGDM"
     DEGREE_BBA = "BBA"
+    DEGREE_BCOM = "BCOM"
+    DEGREE_MCOM = "MCOM"
     DEGREE_MCA = "MCA"
     DEGREE_BCA = "BCA"
     DEGREE_DIPLOMA = "DIPLOMA"
     DEGREE_PHD = "PHD"
+    DEGREE_OTHER = "OTHER"
     DEGREE_CHOICES = [
         (DEGREE_BTECH, "B.Tech (Bachelor of Technology)"),
         (DEGREE_BE, "B.E. (Bachelor of Engineering)"),
@@ -128,10 +363,13 @@ class CollegeProgram(models.Model):
         (DEGREE_MBA, "MBA (Master of Business Administration)"),
         (DEGREE_PGDM, "PGDM (Post Graduate Diploma in Management)"),
         (DEGREE_BBA, "BBA (Bachelor of Business Administration)"),
+        (DEGREE_BCOM, "B.Com (Bachelor of Commerce)"),
+        (DEGREE_MCOM, "M.Com (Master of Commerce)"),
         (DEGREE_MCA, "MCA (Master of Computer Applications)"),
         (DEGREE_BCA, "BCA (Bachelor of Computer Applications)"),
         (DEGREE_DIPLOMA, "Polytechnic / Diploma"),
         (DEGREE_PHD, "Ph.D. / Doctoral"),
+        (DEGREE_OTHER, "Other / unclassified degree"),
     ]
 
     LEVEL_UG = "UG"
@@ -147,10 +385,10 @@ class CollegeProgram(models.Model):
 
     program_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     institution = models.ForeignKey(
-        "schools.School",
+        College,
         on_delete=models.CASCADE,
         related_name="college_programs",
-        db_column="school_id",
+        db_column="college_id",
     )
     degree_type = models.CharField(
         max_length=20,
@@ -169,13 +407,16 @@ class CollegeProgram(models.Model):
     degree_level = models.CharField(
         max_length=10,
         choices=LEVEL_CHOICES,
-        default=LEVEL_UG,
+        null=True,
+        blank=True,
         db_index=True,
+        help_text="Leave empty when the source does not state the level.",
     )
     duration_years = models.PositiveSmallIntegerField(
-        default=4,
+        null=True,
+        blank=True,
         validators=[MinValueValidator(1), MaxValueValidator(6)],
-        help_text="Course duration in academic years",
+        help_text="Course duration in academic years. Empty when the source does not state it.",
     )
     seats_available = models.PositiveIntegerField(
         null=True,
@@ -198,6 +439,14 @@ class CollegeProgram(models.Model):
         validators=[MinValueValidator(Decimal("0.00"))],
         help_text="Total estimated course tuition across all years",
     )
+    fee_source_text = models.TextField(
+        blank=True,
+        help_text="Fee text as stated by the source when its period or category is unspecified.",
+    )
+    fee_source_url = models.URLField(max_length=500, blank=True)
+    source_url = models.URLField(max_length=500, blank=True)
+    eligibility_source_url = models.URLField(max_length=500, blank=True)
+    entrance_exams_source_url = models.URLField(max_length=500, blank=True)
     eligibility_criteria = models.TextField(
         blank=True,
         help_text="e.g., 10+2 with minimum 50% in PCM, or Graduation with 50% for MBA",
@@ -226,7 +475,7 @@ class CollegeProgram(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.program_name} — {self.institution.school_name}"
+        return f"{self.program_name} — {self.institution.college_name}"
 
 
 class CollegePlacement(models.Model):
@@ -236,10 +485,10 @@ class CollegePlacement(models.Model):
     """
     placement_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     institution = models.ForeignKey(
-        "schools.School",
+        College,
         on_delete=models.CASCADE,
         related_name="college_placements",
-        db_column="school_id",
+        db_column="college_id",
     )
     academic_year = models.ForeignKey(
         "fees.AcademicYear",
@@ -310,7 +559,7 @@ class CollegePlacement(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.institution.school_name} Placement ({self.academic_year.year_code})"
+        return f"{self.institution.college_name} Placement ({self.academic_year.year_code})"
 
 
 class CollegeCutoff(models.Model):
@@ -360,14 +609,16 @@ class CollegeCutoff(models.Model):
     quota = models.CharField(
         max_length=20,
         choices=QUOTA_CHOICES,
-        default=QUOTA_ALL_INDIA,
+        blank=True,
+        help_text="Leave empty when the counselling source does not name a quota.",
     )
     category = models.CharField(
         max_length=15,
         choices=CATEGORY_CHOICES,
-        default=CATEGORY_GENERAL,
+        blank=True,
+        help_text="Leave empty when the counselling source does not name a category.",
     )
-    round_number = models.PositiveSmallIntegerField(default=1)
+    round_number = models.PositiveSmallIntegerField(null=True, blank=True)
     opening_rank = models.PositiveIntegerField(null=True, blank=True)
     closing_rank = models.PositiveIntegerField(null=True, blank=True)
     percentile_score = models.DecimalField(
@@ -391,3 +642,164 @@ class CollegeCutoff(models.Model):
 
     def __str__(self):
         return f"{self.program.program_name} Cutoff: {self.exam_name} ({self.category} Round {self.round_number})"
+
+
+class CollegeProgramSpecialization(models.Model):
+    specialization_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    program = models.ForeignKey(
+        CollegeProgram,
+        on_delete=models.CASCADE,
+        related_name="specializations",
+        db_column="program_id",
+    )
+    name = models.CharField(max_length=150)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    fact_source = models.ForeignKey(
+        "colleges.CollegeSourceRecord",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="program_specializations",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "college_program_specializations"
+        ordering = ["sort_order", "name"]
+        verbose_name = "Programme specialization"
+        verbose_name_plural = "Programme specializations"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["program", "name"],
+                name="uq_program_specialization_name",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name} — {self.program.program_name}"
+
+
+class CollegeProgramExam(models.Model):
+    exam_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    program = models.ForeignKey(
+        CollegeProgram,
+        on_delete=models.CASCADE,
+        related_name="entrance_exams",
+        db_column="program_id",
+    )
+    exam_name = models.CharField(max_length=80)
+    exam_code = models.CharField(max_length=20, blank=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    fact_source = models.ForeignKey(
+        "colleges.CollegeSourceRecord",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="program_exams",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "college_program_exams"
+        ordering = ["sort_order", "exam_name"]
+        verbose_name = "Programme entrance examination"
+        verbose_name_plural = "Programme entrance examinations"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["program", "exam_name"],
+                name="uq_program_exam_name",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.exam_name} — {self.program.program_name}"
+
+
+class InstitutionAccreditation(SourceEvidence):
+    """One approval, recognition, accreditation, affiliation, or rank.
+
+    These kinds stay in separate rows so a NIRF band is never stored as NAAC or AICTE approval.
+    """
+
+    BODY_AICTE = "AICTE"
+    BODY_UGC = "UGC"
+    BODY_NAAC = "NAAC"
+    BODY_NBA = "NBA"
+    BODY_NIRF = "NIRF"
+    BODY_UNIVERSITY = "UNIVERSITY"
+    BODY_OTHER = "OTHER"
+    BODY_CHOICES = [
+        (BODY_AICTE, "AICTE"),
+        (BODY_UGC, "UGC"),
+        (BODY_NAAC, "NAAC"),
+        (BODY_NBA, "NBA"),
+        (BODY_NIRF, "NIRF"),
+        (BODY_UNIVERSITY, "University"),
+        (BODY_OTHER, "Other named body"),
+    ]
+
+    KIND_APPROVAL = "APPROVAL"
+    KIND_RECOGNITION = "RECOGNITION"
+    KIND_ACCREDITATION = "ACCREDITATION"
+    KIND_AFFILIATION = "AFFILIATION"
+    KIND_RANK = "RANK"
+    KIND_CHOICES = [
+        (KIND_APPROVAL, "Approval"),
+        (KIND_RECOGNITION, "Recognition"),
+        (KIND_ACCREDITATION, "Accreditation"),
+        (KIND_AFFILIATION, "Affiliation"),
+        (KIND_RANK, "Rank"),
+    ]
+
+    accreditation_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    college = models.ForeignKey(
+        College,
+        on_delete=models.CASCADE,
+        related_name="accreditations",
+        db_column="college_id",
+    )
+    program = models.ForeignKey(
+        CollegeProgram,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="accreditations",
+        db_column="program_id",
+        help_text="Set when the record applies to one programme. Empty means the source stated an institution-level record.",
+    )
+    body = models.CharField(max_length=20, choices=BODY_CHOICES)
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES)
+    grade_or_status = models.CharField(max_length=80, blank=True)
+    scope_label = models.CharField(max_length=200, blank=True)
+    valid_from = models.DateField(null=True, blank=True)
+    valid_to = models.DateField(null=True, blank=True)
+    rank_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    rank_category = models.CharField(max_length=80, blank=True)
+    rank_value = models.PositiveIntegerField(null=True, blank=True)
+    rank_band = models.CharField(
+        max_length=40,
+        blank=True,
+        help_text="NIRF or similar band, such as 101-150. Do not collapse a band into one rank.",
+    )
+    fact_source = models.ForeignKey(
+        "colleges.CollegeSourceRecord",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="accreditations",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "institution_accreditations"
+        ordering = ["college", "body", "kind"]
+        verbose_name = "Accreditation or approval"
+        verbose_name_plural = "Accreditations and approvals"
+        indexes = [
+            models.Index(fields=["college", "body", "kind"], name="accr_college_body_kind_idx"),
+            models.Index(fields=["rank_year", "rank_category"], name="accr_rank_year_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.get_body_display()} {self.get_kind_display()} — {self.college.college_name}"

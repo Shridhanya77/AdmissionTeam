@@ -39,6 +39,19 @@ school list, and exposes the audit history as read-only.
 Public school listings and profiles include every active school; verification
 status remains available for administrative review and audit.
 
+## Bulk verification and publication
+
+Super Admins can use the separate **Select all unverified** controls in the
+Schools verification queue and Colleges admin list. Each control covers every
+record whose status is exactly `UNVERIFIED`, across all pages; pending and
+already verified records are not changed. Before submitting, the administrator
+must confirm that they independently reviewed the records. The action records
+the review in the admin/audit history and publishes the verified records.
+
+Use these bulk actions only after reviewing the imported data and its images.
+The confirmation records the administrator's attestation; it does not
+automatically validate source data or image URLs.
+
 ## School content approval
 
 School-admin edits to the public profile, facilities, grades, fee items and
@@ -145,3 +158,60 @@ Configure the `CLOUDFLARE_R2_*` values in `backend/.env` before uploading.
 Hiding a gallery photo marks its database record inactive; it does not delete
 the image from R2. Replacing a cover or logo uploads a new uniquely named object
 and leaves the previous R2 object untouched.
+
+## CollegeDekho engineering and management data
+
+Use `apps.colleges.management.commands.import_collegedekho_colleges` to import
+the scraper output into the standalone Colleges catalogue. The importer merges
+Engineering and Management profiles by canonical source URL, validates the
+category and aggregate JSONL files against the CSV exports, and retains profile,
+course, placement, cutoff, scholarship, and faculty source rows as provenance.
+Detail rows preserve the complete source payload and expose their scraped
+section, type, heading, page title, field, and value on `CollegeSourceRecord`.
+A College present in both category exports is created once and assigned both
+categories. New College codes use the sequential `CLG0001` format; existing
+College codes are normalized by the Colleges migration.
+
+The public College detail API also returns linked facilities, placements,
+accreditations, source detail rows, and selected nested profile data. Local
+image-file paths and scraper enrichment errors are excluded from that public
+response. Course fee strings are retained with their source URL in
+`CollegeProgram.fee_source_text` when the export does not identify a fee period
+or category; they are not misrepresented as annual or total tuition.
+Re-running the import backfills missing course facts and fee/source URLs without
+overwriting existing values. Apply the new Colleges migration before importing
+with this version.
+
+Run a preview first. `--data-dir` contains the CSV/JSONL exports and the
+downloaded `images` directory referenced by the CSVs:
+
+```powershell
+$export = "C:\path\to\AdmissionTeam_Reusable_Scraper\AdmissionTeam_Reusable_Scraper\output"
+python manage.py import_collegedekho_colleges --data-dir $export
+```
+
+After reviewing the preview and confirming the configured database and
+Cloudflare R2 destination, apply migrations and commit the import:
+
+```powershell
+python manage.py migrate
+python manage.py import_collegedekho_colleges --data-dir $export --commit
+```
+
+`--commit` writes College rows to the configured database and images to the
+`colleges/` R2 prefix; it never creates School rows. Images are converted to
+WebP (maximum 1600 px, quality 80). Logos are unwatermarked, centered
+AdmissionTeam watermarks are applied at 20% opacity to cover images and 30% to
+other College images. Referenced images without local files are reported rather
+than substituted with unoptimized remote URLs. By default, imported Colleges
+remain unverified. For automatic publication, add `--publish-after-verify`:
+after each College and its image URLs are read back from the database, that
+College is marked `VERIFIED` and active for the public Colleges API. This
+confirms persistence only, not the accuracy of the scraped facts.
+
+New cities are created exactly as reported by CollegeDekho and linked to the
+matched state; no district is inferred. Course titles whose degree family is
+not in the structured taxonomy remain intact as `Other / unclassified degree`.
+Source facts remain unverified until staff review. The optional
+`--publish-after-verify` mode applies only to the College visibility status;
+source-fact verification remains unchanged.

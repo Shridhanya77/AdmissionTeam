@@ -112,19 +112,16 @@ describe("schoolTypeCategory", () => {
     expect(schoolTypeCategory("UNKNOWN")).toBeNull();
   });
 
-  it("labels the categories", () => {
+  it("labels day boarding under Boarding Schools", () => {
     expect(schoolTypeLabel("DAY")).toBe("Day School");
     expect(schoolTypeLabel("BOARDING")).toBe("Boarding School");
-    expect(schoolTypeLabel("DAY-BOARDING")).toBe("Day Boarding School");
+    expect(schoolTypeLabel("DAY-BOARDING")).toBe("Boarding School");
   });
 });
 
 describe("homeSchoolCategories", () => {
-  it("puts day-boarding in both families", () => {
-    expect(homeSchoolCategories("DAY-BOARDING")).toEqual([
-      "day-school",
-      "residential-school",
-    ]);
+  it("puts day-boarding under the boarding family", () => {
+    expect(homeSchoolCategories("DAY-BOARDING")).toEqual(["residential-school"]);
   });
 
   it("keeps day schools in the day family", () => {

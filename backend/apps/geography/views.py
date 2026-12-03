@@ -5,8 +5,13 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.filters import SearchFilter, OrderingFilter
 from django.db.models import Count, Q
 
-from apps.schools.querysets import featured_visibility_q
-from config.pagination import CityDirectoryPagination
+from apps.schools.querysets import featured_visibility_q, publicly_listed_school_q
+from config.pagination import (
+    CityDirectoryPagination,
+    CountryDirectoryPagination,
+    LocationDirectoryPagination,
+    StateDirectoryPagination,
+)
 from .models import Country, State, City, Location
 from .serializers import (
     CountryListSerializer,
@@ -20,6 +25,65 @@ from .serializers import (
 )
 
 
+def city_queryset_with_directory_counts(queryset):
+    verified_colleges = Q(
+        colleges__status=True,
+        colleges__verification_status="VERIFIED",
+    )
+    return queryset.annotate(
+        schools_count=Count('schools', filter=publicly_listed_school_q("schools"), distinct=True),
+        boarding_schools_count=Count(
+            'schools',
+            filter=publicly_listed_school_q("schools")
+            & Q(schools__institution_category="BOARDING_SCHOOL"),
+            distinct=True,
+        ),
+        featured_schools_count=Count(
+            'schools',
+            filter=publicly_listed_school_q("schools") & featured_visibility_q("schools"),
+            distinct=True,
+        ),
+        colleges_count=Count('colleges', filter=verified_colleges, distinct=True),
+        engineering_colleges_count=Count(
+            'colleges',
+            filter=verified_colleges & Q(colleges__categories__category="ENGINEERING"),
+            distinct=True,
+        ),
+        management_colleges_count=Count(
+            'colleges',
+            filter=verified_colleges & Q(colleges__categories__category="MANAGEMENT"),
+            distinct=True,
+        ),
+    )
+
+
+def state_queryset_with_directory_counts(queryset):
+    verified_colleges = Q(
+        colleges__status=True,
+        colleges__verification_status="VERIFIED",
+    )
+    public_schools = publicly_listed_school_q("schools")
+    return queryset.annotate(
+        schools_count=Count("schools", filter=public_schools, distinct=True),
+        boarding_schools_count=Count(
+            "schools",
+            filter=public_schools & Q(schools__institution_category="BOARDING_SCHOOL"),
+            distinct=True,
+        ),
+        colleges_count=Count("colleges", filter=verified_colleges, distinct=True),
+        engineering_colleges_count=Count(
+            "colleges",
+            filter=verified_colleges & Q(colleges__categories__category="ENGINEERING"),
+            distinct=True,
+        ),
+        management_colleges_count=Count(
+            "colleges",
+            filter=verified_colleges & Q(colleges__categories__category="MANAGEMENT"),
+            distinct=True,
+        ),
+    )
+
+
 class ReadWriteModelViewSet(viewsets.ModelViewSet):
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
 
@@ -28,8 +92,16 @@ class ReadWriteModelViewSet(viewsets.ModelViewSet):
             return self.list_serializer_class
         return self.serializer_class
 
+    def paginated_response(self, queryset, serializer_class, pagination_class):
+        paginator = pagination_class()
+        page = paginator.paginate_queryset(queryset, self.request, view=self)
+        if page is not None:
+            return paginator.get_paginated_response(serializer_class(page, many=True).data)
+        return Response(serializer_class(queryset, many=True).data)
+
 
 class CountryViewSet(ReadWriteModelViewSet):
+    pagination_class = CountryDirectoryPagination
     queryset = Country.objects.all()
     serializer_class = CountryDetailSerializer
     list_serializer_class = CountryListSerializer
@@ -46,16 +118,14 @@ class CountryViewSet(ReadWriteModelViewSet):
     def states(self, request, pk=None):
         country = self.get_object()
         queryset = country.states.select_related('country').all()
-        page = self.paginate_queryset(queryset)
-        if page is not None:
-            serializer = StateListSerializer(page, many=True)
-            return self.get_paginated_response(serializer.data)
-        serializer = StateListSerializer(queryset, many=True)
-        return Response(serializer.data)
+        return self.paginated_response(queryset, StateListSerializer, StateDirectoryPagination)
 
 
 class StateViewSet(ReadWriteModelViewSet):
-    queryset = State.objects.select_related('country').all()
+    pagination_class = StateDirectoryPagination
+    queryset = state_queryset_with_directory_counts(
+        State.objects.select_related('country').all()
+    )
     serializer_class = StateDetailSerializer
     list_serializer_class = StateListSerializer
     filterset_fields = ['country', 'state_code', 'status']
@@ -70,24 +140,16 @@ class StateViewSet(ReadWriteModelViewSet):
     )
     def cities(self, request, pk=None):
         state = self.get_object()
-        queryset = state.cities.select_related('state', 'state__country').all()
-        page = self.paginate_queryset(queryset)
-        if page is not None:
-            serializer = CityListSerializer(page, many=True)
-            return self.get_paginated_response(serializer.data)
-        serializer = CityListSerializer(queryset, many=True)
-        return Response(serializer.data)
+        queryset = city_queryset_with_directory_counts(
+            state.cities.select_related('state', 'state__country').all()
+        )
+        return self.paginated_response(queryset, CityListSerializer, CityDirectoryPagination)
 
 
 class CityViewSet(ReadWriteModelViewSet):
     pagination_class = CityDirectoryPagination
-    queryset = City.objects.select_related('state', 'state__country').annotate(
-        schools_count=Count('schools', filter=Q(schools__status=True), distinct=True),
-        featured_schools_count=Count(
-            'schools',
-            filter=Q(schools__status=True) & featured_visibility_q("schools"),
-            distinct=True,
-        ),
+    queryset = city_queryset_with_directory_counts(
+        City.objects.select_related('state', 'state__country')
     )
     serializer_class = CityDetailSerializer
     list_serializer_class = CityListSerializer
@@ -104,12 +166,7 @@ class CityViewSet(ReadWriteModelViewSet):
     def locations(self, request, pk=None):
         city = self.get_object()
         queryset = city.locations.select_related('city', 'city__state', 'city__state__country').all()
-        page = self.paginate_queryset(queryset)
-        if page is not None:
-            serializer = LocationListSerializer(page, many=True)
-            return self.get_paginated_response(serializer.data)
-        serializer = LocationListSerializer(queryset, many=True)
-        return Response(serializer.data)
+        return self.paginated_response(queryset, LocationListSerializer, LocationDirectoryPagination)
 
 
 class LocationViewSet(ReadWriteModelViewSet):

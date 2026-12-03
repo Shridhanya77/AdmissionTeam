@@ -32,7 +32,7 @@ export function pageMetadata({
   const boundedDescription = description.slice(0, 10_000);
   const canonicalPath = path.startsWith("http") ? path : withTrailingSlash(path);
   const url = absoluteUrl(canonicalPath);
-  const ogImage = image || `${SITE_URL}/BoardingEdu_LOGO.jpeg`;
+  const ogImage = image || `${SITE_URL}/branding/admissionteam-logo.png`;
   return {
     title: { absolute: boundedTitle },
     description: boundedDescription,

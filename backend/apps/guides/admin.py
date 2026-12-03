@@ -1,10 +1,11 @@
 from django.contrib import admin
+from unfold.admin import ModelAdmin
 
 from .models import GuideArticle, GuideCategory
 
 
 @admin.register(GuideCategory)
-class GuideCategoryAdmin(admin.ModelAdmin):
+class GuideCategoryAdmin(ModelAdmin):
     list_display = ("name", "slug", "sort_order", "status")
     list_filter = ("status",)
     search_fields = ("name", "slug")
@@ -13,7 +14,7 @@ class GuideCategoryAdmin(admin.ModelAdmin):
 
 
 @admin.register(GuideArticle)
-class GuideArticleAdmin(admin.ModelAdmin):
+class GuideArticleAdmin(ModelAdmin):
     list_display = ("title", "category", "updated_on", "status", "sort_order")
     list_filter = ("status", "category")
     search_fields = ("title", "summary", "slug")

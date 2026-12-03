@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from unfold.admin import ModelAdmin
 from .models import User, ParentProfile, SchoolAdminProfile, StaffAdminProfile
 
 
@@ -21,14 +22,36 @@ class UserAdmin(BaseUserAdmin):
         "last_login",
     )
 
+    def has_module_permission(self, request):
+        if getattr(request.user, "role", None) == User.ROLE_STAFF_ADMIN:
+            return False
+        return super().has_module_permission(request)
+
+    def has_view_permission(self, request, obj=None):
+        if getattr(request.user, "role", None) == User.ROLE_STAFF_ADMIN:
+            return False
+        return super().has_view_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        if getattr(request.user, "role", None) == User.ROLE_STAFF_ADMIN:
+            return False
+        if obj is not None and getattr(obj, "is_superuser", False):
+            return bool(getattr(request.user, "is_superuser", False) or getattr(request.user, "role", None) == User.ROLE_SUPER_ADMIN)
+        return super().has_change_permission(request, obj)
+
     def save_model(self, request, obj, form, change):
         if obj.role == User.ROLE_STAFF_ADMIN:
             obj.is_staff = True
+            obj.is_superuser = False
+        elif obj.role in {User.ROLE_SCHOOL_ADMIN, User.ROLE_PARENT}:
+            obj.is_superuser = False
+            if obj.role == User.ROLE_SCHOOL_ADMIN:
+                obj.is_staff = True
         super().save_model(request, obj, form, change)
 
 
 @admin.register(ParentProfile)
-class ParentProfileAdmin(admin.ModelAdmin):
+class ParentProfileAdmin(ModelAdmin):
     list_display = ("user", "preferred_contact_method", "occupation", "created_at")
     search_fields = ("user__username", "user__email")
     autocomplete_fields = ("user",)
@@ -36,7 +59,7 @@ class ParentProfileAdmin(admin.ModelAdmin):
 
 
 @admin.register(SchoolAdminProfile)
-class SchoolAdminProfileAdmin(admin.ModelAdmin):
+class SchoolAdminProfileAdmin(ModelAdmin):
     list_display = ("user", "school", "designation", "created_at")
     list_filter = ("school__school_types", "school__boards")
     search_fields = ("user__username", "school__school_name", "designation")
@@ -45,7 +68,7 @@ class SchoolAdminProfileAdmin(admin.ModelAdmin):
 
 
 @admin.register(StaffAdminProfile)
-class StaffAdminProfileAdmin(admin.ModelAdmin):
+class StaffAdminProfileAdmin(ModelAdmin):
     list_display = ("user", "designation", "department", "created_at")
     search_fields = ("user__username", "designation", "department")
     autocomplete_fields = ("user",)

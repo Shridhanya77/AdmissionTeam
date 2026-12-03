@@ -1,4 +1,5 @@
 from django.contrib import admin
+from unfold.admin import ModelAdmin
 
 from apps.users.school_admin_scope import AssignedSchoolAdminMixin, manages_own_school
 
@@ -12,7 +13,7 @@ from .models import (
 )
 
 @admin.register(Child)
-class ChildAdmin(admin.ModelAdmin):
+class ChildAdmin(ModelAdmin):
     list_display = ("name", "parent_profile", "date_of_birth", "gender", "current_grade")
     list_filter = ("gender", "current_grade")
     search_fields = ("name", "parent_profile__user__username", "parent_profile__user__email")
@@ -21,7 +22,7 @@ class ChildAdmin(admin.ModelAdmin):
 
 
 @admin.register(AdmissionEnquiry)
-class AdmissionEnquiryAdmin(AssignedSchoolAdminMixin, admin.ModelAdmin):
+class AdmissionEnquiryAdmin(AssignedSchoolAdminMixin, ModelAdmin):
     school_admin_can_add = False
     school_admin_can_delete = False
     list_display = (
@@ -251,7 +252,7 @@ AdmissionEnquiry._meta.verbose_name_plural = "Leads"
 
 
 @admin.register(CounsellingRequest)
-class CounsellingRequestAdmin(AssignedSchoolAdminMixin, admin.ModelAdmin):
+class CounsellingRequestAdmin(AssignedSchoolAdminMixin, ModelAdmin):
     school_filter = "preferred_school"
     school_admin_can_add = False
     school_admin_can_delete = False
@@ -282,21 +283,21 @@ class CounsellingRequestAdmin(AssignedSchoolAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(ApplicationStatusEvent)
-class ApplicationStatusEventAdmin(admin.ModelAdmin):
+class ApplicationStatusEventAdmin(ModelAdmin):
     list_display = ("enquiry", "status", "created_at")
     search_fields = ("enquiry__enquiry_code", "remarks")
     readonly_fields = ("event_id", "created_at")
 
 
 @admin.register(ApplicationDocument)
-class ApplicationDocumentAdmin(admin.ModelAdmin):
+class ApplicationDocumentAdmin(ModelAdmin):
     list_display = ("enquiry", "document_type", "review_status", "created_at")
     list_filter = ("document_type", "review_status")
     readonly_fields = ("document_id", "created_at")
 
 
 @admin.register(ApplicationMessage)
-class ApplicationMessageAdmin(admin.ModelAdmin):
+class ApplicationMessageAdmin(ModelAdmin):
     list_display = ("enquiry", "author", "created_at")
     search_fields = ("body", "enquiry__enquiry_code")
     readonly_fields = ("message_id", "created_at")

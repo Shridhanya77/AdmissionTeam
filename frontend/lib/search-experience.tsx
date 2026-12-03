@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
 import { schools, type SchoolListItem } from "@/lib/api";
 
 const STORAGE_KEY = "boardingeu:school-comparison:v1";
-const MAX_COMPARED_SCHOOLS = 3;
+export const MAX_COMPARED_SCHOOLS = 4;
 
 type SearchExperienceValue = {
   comparedSchools: SchoolListItem[];

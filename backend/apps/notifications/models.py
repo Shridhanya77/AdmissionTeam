@@ -78,6 +78,13 @@ class AdminPanelNotification(models.Model):
         blank=True,
         related_name="admin_panel_notifications",
     )
+    college = models.ForeignKey(
+        "colleges.College",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="admin_panel_notifications",
+    )
     title = models.CharField(max_length=160)
     body = models.TextField(blank=True)
     url = models.CharField(max_length=255, blank=True)

@@ -3,7 +3,7 @@ import Link from "next/link";
 export default function AccountComingSoon({ action }: { action: "log in" | "sign up" }) {
   return (
     <main className="account-coming-soon">
-      <Link className="account-coming-soon__back" href="/">← Back to BoardingEdu</Link>
+      <Link className="account-coming-soon__back" href="/">← Back to AdmissionTeam</Link>
       <span className="section-eyebrow">BOARDINGEDU ACCOUNT</span>
       <h1>Account access is coming soon.</h1>
       <p>

@@ -15,6 +15,15 @@ class RecentSchoolView(models.Model):
         "schools.School",
         on_delete=models.CASCADE,
         related_name="parent_recent_views",
+        null=True,
+        blank=True,
+    )
+    college = models.ForeignKey(
+        "colleges.College",
+        on_delete=models.CASCADE,
+        related_name="parent_recent_views",
+        null=True,
+        blank=True,
     )
     last_viewed_at = models.DateTimeField(default=timezone.now, db_index=True)
 
@@ -25,6 +34,12 @@ class RecentSchoolView(models.Model):
             models.UniqueConstraint(
                 fields=["parent_profile", "school"],
                 name="uq_parent_recent_school_view",
+                condition=models.Q(school__isnull=False),
+            ),
+            models.UniqueConstraint(
+                fields=["parent_profile", "college"],
+                name="uq_parent_recent_college_view",
+                condition=models.Q(college__isnull=False),
             ),
         ]
         indexes = [

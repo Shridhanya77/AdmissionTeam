@@ -44,14 +44,14 @@ export async function generateMetadata({ params }: GuidePageProps): Promise<Meta
   const guide = await loadGuide(params.slug);
   if (!guide) {
     return pageMetadata({
-      title: "Guide not found | BoardingEdu",
+      title: "Guide not found | AdmissionTeam",
       description: guidesIndexDescription,
       path: `/guides/${params.slug}`,
       index: false,
     });
   }
   return pageMetadata({
-    title: `${guide.title} | BoardingEdu`,
+    title: `${guide.title} | AdmissionTeam`,
     description: guide.summary,
     path: `/guides/${guide.slug}`,
     keywords: [guide.category, guide.title],

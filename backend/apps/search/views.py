@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 
 from apps.geography.models import City, Location, State
 from apps.schools.models import School
+from apps.schools.querysets import public_school_queryset, publicly_listed_school_q
 
 from .serializers import LocationSuggestionSerializer, SchoolSuggestionSerializer
 from .meilisearch import search_school_ids
@@ -66,7 +67,7 @@ class SuggestionView(APIView):
         indexed_ids = search_school_ids(query, limit)
         if indexed_ids is not None:
             queryset = (
-                School.objects.filter(status=True, school_id__in=indexed_ids)
+                public_school_queryset(School.objects.filter(school_id__in=indexed_ids))
                 .select_related("country", "state", "city", "location")
                 .prefetch_related("boards", "school_types")
             )
@@ -87,7 +88,7 @@ class SuggestionView(APIView):
             output_field=IntegerField(),
         )
         queryset = (
-            School.objects.filter(status=True)
+            public_school_queryset()
             .filter(
                 Q(school_name__icontains=query)
                 | Q(short_name__icontains=query)
@@ -103,7 +104,7 @@ class SuggestionView(APIView):
         ).data
 
     def _locations(self, query: str, limit: int):
-        active = Q(schools__status=True)
+        active = publicly_listed_school_q("schools")
         rows: list[dict] = []
 
         states = (

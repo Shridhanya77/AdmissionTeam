@@ -8,12 +8,14 @@ from django.core.exceptions import ObjectDoesNotExist, SuspiciousFileOperation, 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.paginator import Paginator
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
-from django.http import HttpResponseForbidden
+from django.http import HttpResponseForbidden, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
+from django.utils import timezone
+from unfold.admin import ModelAdmin, TabularInline
 
 from apps.users.models import User
 from apps.users.school_admin_scope import (
@@ -25,6 +27,7 @@ from apps.users.school_admin_scope import (
 from config.school_media import rewrite_school_media_url
 from apps.contact_validation import normalize_phone_number
 from .services import SchoolVerificationError, set_school_verification_status
+from .querysets import school_verification_review_queryset
 from .models import (
     Board,
     SchoolType,
@@ -44,9 +47,18 @@ from .models import (
     SchoolEngagementWeight,
     SchoolPopularity,
     SchoolPopularityConfig,
+    InstitutionFactSource,
+    BoardingSchoolProfile,
 )
 
 from .utils import next_school_code
+
+
+BOARDINGEDU_SOURCE_NAME = "BoardingEdu"
+
+
+class SchoolBulkPublishError(ValueError):
+    pass
 
 
 class SchoolAdminForm(forms.ModelForm):
@@ -212,7 +224,7 @@ class SchoolVerificationAdminForm(forms.Form):
 # ============================================================
 
 @admin.register(Board)
-class BoardAdmin(CatalogVisibleToSchoolAdminMixin, admin.ModelAdmin):
+class BoardAdmin(CatalogVisibleToSchoolAdminMixin, ModelAdmin):
     list_display = (
         "board_code",
         "board_name",
@@ -227,7 +239,7 @@ class BoardAdmin(CatalogVisibleToSchoolAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(SchoolType)
-class SchoolTypeAdmin(CatalogVisibleToSchoolAdminMixin, admin.ModelAdmin):
+class SchoolTypeAdmin(CatalogVisibleToSchoolAdminMixin, ModelAdmin):
     list_display = (
         "type_code",
         "type_name",
@@ -255,7 +267,7 @@ class SchoolTypeAdmin(CatalogVisibleToSchoolAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(Grade)
-class GradeAdmin(CatalogVisibleToSchoolAdminMixin, admin.ModelAdmin):
+class GradeAdmin(CatalogVisibleToSchoolAdminMixin, ModelAdmin):
     list_display = (
         "grade_code",
         "grade_name",
@@ -269,7 +281,7 @@ class GradeAdmin(CatalogVisibleToSchoolAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(SchoolFAQ)
-class SchoolFAQAdmin(admin.ModelAdmin):
+class SchoolFAQAdmin(ModelAdmin):
     list_display = (
         "question",
         "category",
@@ -288,7 +300,7 @@ class SchoolFAQAdmin(admin.ModelAdmin):
 
 
 @admin.register(Facility)
-class FacilityAdmin(CatalogVisibleToSchoolAdminMixin, admin.ModelAdmin):
+class FacilityAdmin(CatalogVisibleToSchoolAdminMixin, ModelAdmin):
     list_display = (
         "facility_code",
         "facility_name",
@@ -329,7 +341,7 @@ class SchoolContentApprovalInlineMixin:
         )
 
 
-class SchoolFacilityInline(SchoolContentApprovalInlineMixin, admin.TabularInline):
+class SchoolFacilityInline(SchoolContentApprovalInlineMixin, TabularInline):
     model = SchoolFacility
     extra = 1
     autocomplete_fields = ("facility",)
@@ -342,7 +354,7 @@ class SchoolFacilityInline(SchoolContentApprovalInlineMixin, admin.TabularInline
     verbose_name = "Facility"
     verbose_name_plural = "Facilities"
 
-class SchoolGradeInline(SchoolContentApprovalInlineMixin, admin.TabularInline):
+class SchoolGradeInline(SchoolContentApprovalInlineMixin, TabularInline):
     model = SchoolGrade
     extra = 5
     autocomplete_fields = ("grade",)
@@ -356,7 +368,7 @@ class SchoolGradeInline(SchoolContentApprovalInlineMixin, admin.TabularInline):
     verbose_name = "Grade offered"
     verbose_name_plural = "Grades"
 
-class SchoolPhotoInline(SchoolContentApprovalInlineMixin, admin.TabularInline):
+class SchoolPhotoInline(SchoolContentApprovalInlineMixin, TabularInline):
     model = SchoolPhoto
     extra = 1
     verbose_name = "Photograph"
@@ -376,7 +388,7 @@ class SchoolPhotoInline(SchoolContentApprovalInlineMixin, admin.TabularInline):
     def photo_preview(self, obj):
         return media_preview_html(getattr(obj, "photo_url", ""))
 
-class SchoolVideoInline(admin.TabularInline):
+class SchoolVideoInline(TabularInline):
     model = SchoolVideo
     extra = 0
     verbose_name = "Video"
@@ -417,7 +429,7 @@ class ProfileGapFilter(admin.SimpleListFilter):
 
 
 @admin.register(School)
-class SchoolAdmin(AssignedSchoolAdminMixin, admin.ModelAdmin):
+class SchoolAdmin(AssignedSchoolAdminMixin, ModelAdmin):
     form = SchoolAdminForm
     school_filter = "pk"
     school_admin_can_add = False
@@ -433,14 +445,56 @@ class SchoolAdmin(AssignedSchoolAdminMixin, admin.ModelAdmin):
         "board_names",
         "school_type_names",
         "gender",
+        "ownership_type",
         "verification_status",
         "is_featured",
         "status",
     )
 
+    @admin.action(description="Export selected institutions as CSV")
+    def export_schools(self, request, queryset):
+        import csv
+
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = 'attachment; filename="boarding-schools.csv"'
+        writer = csv.writer(response)
+        writer.writerow([
+            "school_code",
+            "school_name",
+            "institution_category",
+            "state",
+            "city",
+            "verification_status",
+            "logo_url",
+            "cover_image_url",
+        ])
+        for school in queryset.select_related("state", "city").iterator():
+            writer.writerow([
+                school.school_code,
+                school.school_name,
+                school.institution_category,
+                school.state.state_name,
+                school.city.city_name,
+                school.verification_status,
+                school.school_logo_url,
+                school.school_image_url,
+            ])
+        return response
+
+    actions = ("export_schools",)
+
+    def has_delete_permission(self, request, obj=None):
+        user = request.user
+        if manages_own_school(user):
+            return False
+        if getattr(user, "is_superuser", False) or getattr(user, "role", None) == User.ROLE_SUPER_ADMIN:
+            return True
+        return super().has_delete_permission(request, obj)
+
     list_filter = (
         "status",
         "verification_status",
+        "institution_category",
         "is_featured",
         "gender",
         "school_types",
@@ -529,6 +583,7 @@ class SchoolAdmin(AssignedSchoolAdminMixin, admin.ModelAdmin):
                     "school_code",
                     "slug",
                     "established_year",
+                    "ownership_type",
                 )
             },
         ),
@@ -660,8 +715,151 @@ class SchoolAdmin(AssignedSchoolAdminMixin, admin.ModelAdmin):
                 self.admin_site.admin_view(self.verification_queue_view),
                 name="schools_school_verification_queue",
             ),
+            path(
+                "boardingedu-bulk-publish/",
+                self.admin_site.admin_view(self.boardingedu_bulk_publish_view),
+                name="schools_school_boardingedu_bulk_publish",
+            ),
+            path(
+                "bulk-publish-unverified/",
+                self.admin_site.admin_view(
+                    self.bulk_publish_unverified_schools_view
+                ),
+                name="schools_school_bulk_publish_unverified",
+            ),
         ]
         return custom_urls + super().get_urls()
+
+    def boardingedu_bulk_publish_view(self, request):
+        return self.bulk_publish_unverified_schools_view(request)
+
+    def bulk_publish_unverified_schools_view(self, request):
+        if not is_school_change_reviewer(request.user):
+            return HttpResponseForbidden(
+                "Bulk School verification requires Super Admin."
+            )
+
+        unverified_schools = School.objects.filter(
+            verification_status="UNVERIFIED"
+        )
+        pending_count = unverified_schools.count()
+
+        if request.method == "POST":
+            if request.POST.get("confirm_independent_review") != "yes":
+                messages.error(
+                    request,
+                    "Confirm that you independently reviewed all selected School records.",
+                )
+                return redirect("admin:schools_school_bulk_publish_unverified")
+
+            try:
+                updated_ids = self._bulk_verify_schools(
+                    request.user,
+                    unverified_schools,
+                )
+            except SchoolBulkPublishError as error:
+                messages.error(request, str(error))
+                return redirect("admin:schools_school_bulk_publish_unverified")
+
+            if not updated_ids:
+                messages.info(request, "No unverified Schools were found.")
+                return redirect("admin:schools_school_verification_queue")
+
+            messages.success(
+                request,
+                f"Verified and published {len(updated_ids)} Schools. "
+                "A search-index refresh will be attempted after the database commit.",
+            )
+            return redirect("admin:schools_school_verification_queue")
+
+        return render(
+            request,
+            "admin/schools/school/bulk_verify_boardingedu.html",
+            {
+                **self.admin_site.each_context(request),
+                "opts": self.model._meta,
+                "pending_count": pending_count,
+                "verification_queue_url": reverse(
+                    "admin:schools_school_verification_queue"
+                ),
+            },
+        )
+
+    def _bulk_verify_schools(self, actor, queryset):
+        from apps.search.meilisearch import update_school_documents_safely
+        from apps.search.signals import defer_school_search_indexing
+
+        updated_ids = []
+        with defer_school_search_indexing():
+            with transaction.atomic():
+                schools = list(
+                    queryset.filter(verification_status="UNVERIFIED")
+                    .select_for_update()
+                    .order_by("school_name", "school_id")
+                )
+                if not schools:
+                    return updated_ids
+
+                school_ids = [school.pk for school in schools]
+                boardingedu_school_ids = [
+                    school.pk
+                    for school in schools
+                    if school.official_id_scheme == "BOARDINGEDU"
+                    and school.institution_category == School.CATEGORY_BOARDING_SCHOOL
+                ]
+                source_rows = list(
+                    InstitutionFactSource.objects.select_for_update().filter(
+                        school_id__in=boardingedu_school_ids,
+                        source_name=BOARDINGEDU_SOURCE_NAME,
+                    )
+                )
+                evidenced_school_ids = {row.school_id for row in source_rows}
+                missing = [
+                    school
+                    for school in schools
+                    if school.pk in boardingedu_school_ids
+                    and school.pk not in evidenced_school_ids
+                ]
+                if missing:
+                    raise SchoolBulkPublishError(
+                        f"{len(missing)} BoardingEdu schools have no source evidence. "
+                        "Nothing was published."
+                    )
+
+                note = (
+                    "Bulk verified and published by Super Admin after explicit confirmation "
+                    "of independent review of all unverified School records."
+                )
+                for school in schools:
+                    set_school_verification_status(
+                        school_id=school.pk,
+                        actor=actor,
+                        new_status="VERIFIED",
+                        note=note,
+                    )
+                    updated_ids.append(school.pk)
+
+                if boardingedu_school_ids:
+                    InstitutionFactSource.objects.filter(
+                        school_id__in=boardingedu_school_ids,
+                        source_name=BOARDINGEDU_SOURCE_NAME,
+                        verification_status__in=(
+                            InstitutionFactSource.STATUS_SOURCE_CAPTURED,
+                            InstitutionFactSource.STATUS_AWAITING,
+                        ),
+                    ).update(
+                        verification_status=InstitutionFactSource.STATUS_VERIFIED,
+                        verified_on=timezone.localdate(),
+                        verified_by=actor,
+                        updated_at=timezone.now(),
+                    )
+
+                committed_ids = tuple(updated_ids)
+                transaction.on_commit(
+                    lambda: update_school_documents_safely(committed_ids)
+                )
+
+        return updated_ids
 
     def profile_review_queue_view(self, request):
         if not is_school_change_reviewer(request.user):
@@ -805,19 +1003,25 @@ class SchoolAdmin(AssignedSchoolAdminMixin, admin.ModelAdmin):
                     return redirect("admin:schools_school_verification_queue")
             error_form = form
 
-        pending_schools = School.objects.filter(
-            verification_status="PENDING",
-        ).select_related("city", "state").order_by("school_name")
+        pending_schools = school_verification_review_queryset().select_related(
+            "city", "state"
+        ).order_by("-created_at", "school_name")
         paginator = Paginator(pending_schools, 50)
         page_obj = paginator.get_page(request.GET.get("p"))
         context = {
             **self.admin_site.each_context(request),
             "opts": self.model._meta,
-            "title": "Pending school verification",
+            "title": "Schools awaiting verification",
             "schools": page_obj.object_list,
             "page_obj": page_obj,
             "verification_statuses": School.VERIFICATION_CHOICES,
             "error_form": error_form,
+            "can_bulk_verify_unverified_schools": is_school_change_reviewer(
+                request.user
+            ),
+            "unverified_school_count": School.objects.filter(
+                verification_status="UNVERIFIED"
+            ).count(),
         }
         return render(
             request,
@@ -972,7 +1176,7 @@ class SchoolAdmin(AssignedSchoolAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(SchoolVerificationEvent)
-class SchoolVerificationEventAdmin(admin.ModelAdmin):
+class SchoolVerificationEventAdmin(ModelAdmin):
     list_display = (
         "school",
         "previous_status",
@@ -1009,7 +1213,7 @@ class SchoolVerificationEventAdmin(admin.ModelAdmin):
 
 
 @admin.register(SchoolFacility)
-class SchoolFacilityAdmin(AssignedSchoolAdminMixin, admin.ModelAdmin):
+class SchoolFacilityAdmin(AssignedSchoolAdminMixin, ModelAdmin):
     school_admin_can_add = False
     school_admin_can_change = False
     school_admin_can_delete = False
@@ -1052,7 +1256,7 @@ class SchoolFacilityAdmin(AssignedSchoolAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(SchoolGrade)
-class SchoolGradeAdmin(AssignedSchoolAdminMixin, admin.ModelAdmin):
+class SchoolGradeAdmin(AssignedSchoolAdminMixin, ModelAdmin):
     school_admin_can_add = False
     school_admin_can_change = False
     school_admin_can_delete = False
@@ -1099,7 +1303,7 @@ class SchoolGradeAdmin(AssignedSchoolAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(SchoolEngagement)
-class SchoolEngagementAdmin(admin.ModelAdmin):
+class SchoolEngagementAdmin(ModelAdmin):
     list_display = ("school", "event_type", "occurred_at", "suspicious")
     list_filter = ("event_type", "suspicious", "occurred_at")
     date_hierarchy = "occurred_at"
@@ -1123,7 +1327,7 @@ class SchoolEngagementAdmin(admin.ModelAdmin):
 
 
 @admin.register(SchoolPopularity)
-class SchoolPopularityAdmin(admin.ModelAdmin):
+class SchoolPopularityAdmin(ModelAdmin):
     list_display = (
         "school",
         "popularity_score",
@@ -1160,14 +1364,14 @@ class SchoolPopularityAdmin(admin.ModelAdmin):
 
 
 @admin.register(SchoolEngagementWeight)
-class SchoolEngagementWeightAdmin(admin.ModelAdmin):
+class SchoolEngagementWeightAdmin(ModelAdmin):
     list_display = ("event_type", "weight", "enabled")
     list_editable = ("weight", "enabled")
     ordering = ("event_type",)
 
 
 @admin.register(SchoolPopularityConfig)
-class SchoolPopularityConfigAdmin(admin.ModelAdmin):
+class SchoolPopularityConfigAdmin(ModelAdmin):
     list_display = (
         "rolling_window_days",
         "half_life_days",
@@ -1283,7 +1487,7 @@ class FeaturedPromotionAdminForm(forms.ModelForm):
 
 
 @admin.register(FeaturedPromotion)
-class FeaturedPromotionAdmin(admin.ModelAdmin):
+class FeaturedPromotionAdmin(ModelAdmin):
     form = FeaturedPromotionAdminForm
     autocomplete_fields = ("school",)
     list_select_related = ("school", "school__city")
@@ -1381,3 +1585,52 @@ class FeaturedPromotionAdmin(admin.ModelAdmin):
             highlight_list,
             media_preview_html(obj.banner_url),
         )
+
+
+@admin.register(InstitutionFactSource)
+class InstitutionFactSourceAdmin(ModelAdmin):
+    list_display = ("school", "fact_scope", "fact_key", "source_name", "collected_on", "verification_status")
+    list_filter = ("fact_scope", "verification_status")
+    search_fields = ("school__school_name", "fact_key", "source_name", "source_url", "import_key")
+    autocomplete_fields = ["school", "verified_by"]
+
+    @admin.action(description="Export selected import evidence as CSV")
+    def export_fact_sources(self, request, queryset):
+        import csv
+
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = 'attachment; filename="institution-fact-sources.csv"'
+        writer = csv.writer(response)
+        writer.writerow([
+            "school",
+            "fact_scope",
+            "fact_key",
+            "source_name",
+            "source_url",
+            "collected_on",
+            "verification_status",
+            "verification_notes",
+            "import_key",
+        ])
+        for record in queryset.select_related("school").iterator():
+            writer.writerow([
+                record.school.school_name,
+                record.fact_scope,
+                record.fact_key,
+                record.source_name,
+                record.source_url,
+                record.collected_on,
+                record.verification_status,
+                record.verification_notes,
+                record.import_key,
+            ])
+        return response
+
+    actions = ("export_fact_sources",)
+
+
+@admin.register(BoardingSchoolProfile)
+class BoardingSchoolProfileAdmin(ModelAdmin):
+    list_display = ("school", "boarding_pattern", "hostel_available", "meals_provided")
+    search_fields = ("school__school_name", "school__school_code")
+    autocomplete_fields = ["school", "fact_source"]

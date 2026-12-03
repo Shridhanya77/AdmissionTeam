@@ -17,9 +17,36 @@ from django.utils import timezone
 from .models import School
 
 
+def publicly_listed_school_q(relation=""):
+    """Institutions that may appear on public pages.
+
+    A row needs an active record, a verified status, and at least one verified
+    source. Pending and unverified rows stay out of listings, search, and profiles.
+    """
+
+    prefix = f"{relation}__" if relation else ""
+    return Q(**{
+        f"{prefix}status": True,
+        f"{prefix}verification_status": "VERIFIED",
+        f"{prefix}fact_sources__verification_status": "VERIFIED",
+    })
+
+
 def public_school_queryset(queryset=None):
     base_queryset = queryset if queryset is not None else School.objects.all()
-    return base_queryset.filter(status=True)
+    return base_queryset.filter(publicly_listed_school_q()).distinct()
+
+
+def school_verification_review_queryset(queryset=None):
+    """Schools awaiting their first verification decision or a pending decision."""
+    base_queryset = queryset if queryset is not None else School.objects.all()
+    return base_queryset.filter(
+        Q(verification_status="PENDING")
+        | Q(
+            verification_status="UNVERIFIED",
+            verification_events__isnull=True,
+        )
+    ).distinct()
 
 
 def featured_visibility_q(relation=""):

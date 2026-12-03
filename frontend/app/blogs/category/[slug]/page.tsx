@@ -33,15 +33,15 @@ export async function generateMetadata({ params, searchParams }: CategoryPagePro
   const query = parseBlogQuery(searchParams.q);
   if (!category) {
     return pageMetadata({
-      title: "Blog category | BoardingEdu",
-      description: "Articles from BoardingEdu.",
+      title: "Blog category | AdmissionTeam",
+      description: "Articles from AdmissionTeam.",
       path: `/blogs/category/${params.slug}`,
       index: false,
     });
   }
   return pageMetadata({
-    title: `${category.name} articles | BoardingEdu`,
-    description: category.description || `Articles about ${category.name} from BoardingEdu.`,
+    title: `${category.name} articles | AdmissionTeam`,
+    description: category.description || `Articles about ${category.name} from AdmissionTeam.`,
     path: query
       ? `/blogs/category/${category.slug}?q=${encodeURIComponent(query)}`
       : `/blogs/category/${category.slug}`,

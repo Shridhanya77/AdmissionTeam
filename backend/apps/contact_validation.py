@@ -10,12 +10,15 @@ PHONE_COUNTRY_DIAL_CODES = (
 )
 
 
+
 def normalize_phone_number(value: str) -> str:
-    trimmed = value.strip()
+    trimmed = (value or "").strip()
+
     if not re.fullmatch(r"\+?[1-9][0-9\s().-]+", trimmed):
         raise serializers.ValidationError("Enter a valid phone number.")
 
     digits = re.sub(r"\D", "", trimmed)
+
     dial_code = next(
         (
             code
@@ -24,8 +27,10 @@ def normalize_phone_number(value: str) -> str:
         ),
         None,
     )
+
     if dial_code is None:
         raise serializers.ValidationError(
             "Enter a country code followed by exactly 10 phone number digits."
         )
+
     return digits

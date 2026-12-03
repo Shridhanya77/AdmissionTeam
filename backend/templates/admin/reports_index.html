@@ -1,0 +1,34 @@
+{% extends "admin/platform_base.html" %}
+{% load i18n %}
+
+{% block page_heading %}Reports and exports{% endblock %}
+
+{% block content %}
+<section class="be-directory">
+  <header><h1>Reports and exports</h1></header>
+  <div class="be-home-stats">
+    <a href="?export=institutions"><span>Institutions</span><strong>{{ report_stats.schools|add:report_stats.colleges }}</strong></a>
+    <a href="?export=verification"><span>Verification records</span><strong>{{ report_stats.verified|add:report_stats.pending|add:report_stats.unverified }}</strong></a>
+    <a href="?export=programs"><span>Academic programs</span><strong>{{ report_stats.programs }}</strong></a>
+    <a href="?export=imports"><span>Imported source records</span><strong>{{ report_stats.source_records }}</strong></a>
+  </div>
+</section>
+
+<section class="be-directory">
+  <header><h2>Verification summary</h2></header>
+  <div class="be-home-table-wrap">
+    <table class="be-home-table">
+      <thead><tr><th>Verified</th><th>Pending</th><th>Unverified</th></tr></thead>
+      <tbody><tr><td>{{ report_stats.verified }}</td><td>{{ report_stats.pending }}</td><td>{{ report_stats.unverified }}</td></tr></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="be-directory">
+  <header><h2>CSV exports</h2></header>
+  <p><a class="be-table-edit" href="?export=institutions">Institution report</a></p>
+  <p><a class="be-table-edit" href="?export=verification">Verification report</a></p>
+  <p><a class="be-table-edit" href="?export=programs">Academic program report</a></p>
+  <p><a class="be-table-edit" href="?export=imports">Import source report</a></p>
+</section>
+{% endblock %}

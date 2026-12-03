@@ -1,0 +1,41 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+  <div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">{% translate "Home" %}</a>
+    &rsaquo; <a href="{{ changelist_url }}">Colleges</a>
+    &rsaquo; Bulk verification
+  </div>
+{% endblock %}
+
+{% block content %}
+  <section>
+    <h1>Verify and publish unverified Colleges</h1>
+    <p>
+      This action applies to all {{ pending_count }} Colleges whose status is
+      currently UNVERIFIED, across every page of the catalogue.
+    </p>
+    <p>
+      Each approved College will be marked VERIFIED and active. Changes are
+      recorded in Django admin history.
+    </p>
+  </section>
+
+  {% if pending_count %}
+    <form method="post">
+      {% csrf_token %}
+      <label>
+        <input type="checkbox" name="confirm_independent_review" value="yes" required>
+        I independently reviewed all {{ pending_count }} Colleges and approve their publication.
+      </label>
+      <div class="submit-row">
+        <input type="submit" class="default" value="Verify and publish all">
+        <a href="{{ changelist_url }}">Cancel</a>
+      </div>
+    </form>
+  {% else %}
+    <p>No unverified Colleges are waiting for review.</p>
+    <a href="{{ changelist_url }}">Return to Colleges</a>
+  {% endif %}
+{% endblock %}

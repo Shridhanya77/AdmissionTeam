@@ -4,8 +4,8 @@ import { pageMetadata } from "@/lib/seo";
 import { SITE_EMAIL } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Grievance Policy | BoardingEdu",
-  description: "How to raise a complaint about BoardingEdu school listings, counselling, or account information.",
+  title: "Grievance Policy | AdmissionTeam",
+  description: "How to raise a complaint about AdmissionTeam school listings, counselling, or account information.",
   path: "/grievance",
 });
 

@@ -1,0 +1,791 @@
+country_code,state_code,district_code,district_name,slug,census_2011_code,official_code,source_name,source_url,collected_on
+IN,1,1,Anantnag,anantnag,14,1,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,1,10,Poonch,poonch,5,10,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,100,Ganganagar,ganganagar,99,100,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,101,Hanumangarh,hanumangarh,100,101,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,102,Jaipur,jaipur,110,102,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,103,Jaisalmer,jaisalmer,114,103,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,104,Jalore,jalore,116,104,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,105,Jhalawar,jhalawar,129,105,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,106,Jhunjhunu,jhunjhunu,103,106,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,107,Jodhpur,jodhpur,113,107,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,108,Karauli,karauli,107,108,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,109,Kota,kota,127,109,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,1,11,Pulwama,pulwama,12,11,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,110,Nagaur,nagaur,112,110,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,111,Pali,pali,118,111,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,112,Rajsamand,rajsamand,123,112,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,113,Sawai Madhopur,sawai-madhopur,108,113,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,114,Sikar,sikar,111,114,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,115,Sirohi,sirohi,117,115,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,116,Tonk,tonk,120,116,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,117,Udaipur,udaipur,130,117,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,118,Agra,agra,146,118,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,119,Aligarh,aligarh,143,119,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,1,12,Rajouri,rajouri,6,12,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,120,Prayagraj,prayagraj,175,120,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,121,Ambedkar Nagar,ambedkar-nagar,178,121,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,122,Auraiya,auraiya,162,122,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,123,Azamgarh,azamgarh,191,123,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,124,Baghpat,baghpat,139,124,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,125,Bahraich,bahraich,180,125,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,126,Ballia,ballia,193,126,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,127,Balrampur,balrampur,182,127,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,128,Banda,banda,170,128,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,129,Bara Banki,bara-banki,176,129,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,1,13,Srinagar,srinagar,10,13,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,130,Bareilly,bareilly,150,130,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,131,Basti,basti,185,131,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,132,Bijnor,bijnor,134,132,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,133,Budaun,budaun,149,133,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,134,Bulandshahr,bulandshahr,142,134,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,135,Chandauli,chandauli,196,135,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,136,Chitrakoot,chitrakoot,171,136,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,137,Deoria,deoria,190,137,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,138,Etah,etah,201,138,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,139,Etawah,etawah,161,139,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,1,14,Udhampur,udhampur,19,14,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,140,Ayodhya,ayodhya,177,140,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,141,Farrukhabad,farrukhabad,159,141,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,142,Fatehpur,fatehpur,172,142,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,143,Firozabad,firozabad,147,143,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,144,Gautam Buddha Nagar,gautam-buddha-nagar,141,144,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,145,Ghaziabad,ghaziabad,140,145,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,146,Ghazipur,ghazipur,195,146,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,147,Gonda,gonda,183,147,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,148,Gorakhpur,gorakhpur,188,148,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,149,Hamirpur,hamirpur,168,149,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,2,15,Bilaspur,bilaspur,30,15,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,150,Hardoi,hardoi,155,150,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,151,Jalaun,jalaun,165,151,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,152,Jaunpur,jaunpur,194,152,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,153,Jhansi,jhansi,166,153,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,154,Amroha,amroha,137,154,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,155,Kannauj,kannauj,160,155,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,156,Kanpur Dehat,kanpur-dehat,163,156,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,157,Kanpur Nagar,kanpur-nagar,164,157,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,158,Kaushambi,kaushambi,174,158,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,159,Kheri,kheri,153,159,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,2,16,Chamba,chamba,23,16,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,160,Kushinagar,kushinagar,189,160,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,161,Lalitpur,lalitpur,167,161,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,162,Lucknow,lucknow,157,162,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,163,Hathras,hathras,144,163,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,164,Mahrajganj,mahrajganj,187,164,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,165,Mahoba,mahoba,169,165,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,166,Mainpuri,mainpuri,148,166,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,167,Mathura,mathura,145,167,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,168,Mau,mau,192,168,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,169,Meerut,meerut,138,169,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,2,17,Hamirpur,hamirpur,28,17,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,170,Mirzapur,mirzapur,199,170,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,171,Moradabad,moradabad,135,171,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,172,Muzaffarnagar,muzaffarnagar,133,172,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,173,Pilibhit,pilibhit,151,173,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,174,Pratapgarh,pratapgarh,173,174,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,175,Rae Bareli,rae-bareli,158,175,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,176,Rampur,rampur,136,176,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,177,Saharanpur,saharanpur,132,177,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,178,Sant Kabir Nagar,sant-kabir-nagar,186,178,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,179,Bhadohi,bhadohi,198,179,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,2,18,Kangra,kangra,24,18,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,180,Shahjahanpur,shahjahanpur,152,180,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,181,Shrawasti,shrawasti,181,181,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,182,Siddharthnagar,siddharthnagar,184,182,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,183,Sitapur,sitapur,154,183,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,184,Sonbhadra,sonbhadra,200,184,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,185,Sultanpur,sultanpur,179,185,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,186,Unnao,unnao,156,186,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,187,Varanasi,varanasi,197,187,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,188,Araria,araria,209,188,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,189,Aurangabad,aurangabad,235,189,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,2,19,Kinnaur,kinnaur,34,19,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,190,Banka,banka,225,190,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,191,Begusarai,begusarai,222,191,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,192,Bhagalpur,bhagalpur,224,192,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,193,Bhojpur,bhojpur,231,193,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,194,Buxar,buxar,232,194,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,195,Darbhanga,darbhanga,215,195,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,196,Gaya,gaya,236,196,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,197,Gopalganj,gopalganj,217,197,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,198,Jamui,jamui,238,198,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,199,Jehanabad,jehanabad,239,199,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,1,2,Budgam,budgam,2,2,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,2,20,Kullu,kullu,26,20,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,200,Kaimur (Bhabua),kaimur-bhabua,233,200,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,201,Katihar,katihar,212,201,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,202,Khagaria,khagaria,223,202,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,203,Kishanganj,kishanganj,210,203,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,204,Lakhisarai,lakhisarai,227,204,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,205,Madhepura,madhepura,213,205,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,206,Madhubani,madhubani,207,206,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,207,Munger,munger,226,207,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,208,Muzaffarpur,muzaffarpur,216,208,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,209,Nalanda,nalanda,229,209,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,2,21,Lahaul And Spiti,lahaul-and-spiti,25,21,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,210,Nawada,nawada,237,210,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,211,Pashchim Champaran,pashchim-champaran,203,211,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,212,Patna,patna,230,212,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,213,Purbi Champaran,purbi-champaran,204,213,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,214,Purnia,purnia,211,214,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,215,Rohtas,rohtas,234,215,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,216,Saharsa,saharsa,214,216,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,217,Samastipur,samastipur,221,217,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,218,Saran,saran,219,218,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,219,Sheikhpura,sheikhpura,228,219,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,2,22,Mandi,mandi,27,22,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,220,Sheohar,sheohar,205,220,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,221,Sitamarhi,sitamarhi,206,221,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,222,Siwan,siwan,218,222,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,223,Supaul,supaul,208,223,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,224,Vaishali,vaishali,220,224,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,11,225,Gangtok,gangtok,244,225,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,11,226,Mangan,mangan,241,226,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,11,227,Namchi,namchi,243,227,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,11,228,Gyalshing,gyalshing,242,228,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,229,Changlang,changlang,253,229,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,2,23,Shimla,shimla,33,23,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,230,Dibang Valley,dibang-valley,257,230,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,231,East Kameng,east-kameng,247,231,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,232,East Siang,east-siang,251,232,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,233,Kurung Kumey,kurung-kumey,256,233,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,234,Lohit,lohit,259,234,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,235,Lower Dibang Valley,lower-dibang-valley,258,235,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,236,Lower Subansiri,lower-subansiri,255,236,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,237,Papum Pare,papum-pare,248,237,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,238,Tawang,tawang,245,238,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,239,Tirap,tirap,254,239,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,2,24,Sirmaur,sirmaur,32,24,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,240,Upper Siang,upper-siang,252,240,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,241,Upper Subansiri,upper-subansiri,249,241,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,242,West Kameng,west-kameng,246,242,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,243,West Siang,west-siang,250,243,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,13,244,Dimapur,dimapur,265,244,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,13,245,Kohima,kohima,270,245,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,13,246,Mokokchung,mokokchung,262,246,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,13,247,Mon,mon,261,247,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,13,248,Phek,phek,266,248,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,13,249,Tuensang,tuensang,267,249,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,2,25,Solan,solan,31,25,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,13,250,Wokha,wokha,264,250,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,13,251,Zunheboto,zunheboto,263,251,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,14,252,Bishnupur,bishnupur,275,252,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,14,253,Chandel,chandel,280,253,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,14,254,Churachandpur,churachandpur,274,254,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,14,255,Imphal East,imphal-east,278,255,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,14,256,Imphal West,imphal-west,277,256,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,14,257,Senapati,senapati,272,257,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,14,258,Tamenglong,tamenglong,273,258,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,14,259,Thoubal,thoubal,276,259,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,2,26,Una,una,29,26,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,14,260,Ukhrul,ukhrul,279,260,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,15,261,Aizawl,aizawl,283,261,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,15,262,Champhai,champhai,284,262,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,15,263,Kolasib,kolasib,282,263,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,15,264,Lawngtlai,lawngtlai,287,264,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,15,265,Lunglei,lunglei,286,265,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,15,266,Mamit,mamit,281,266,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,15,267,Siaha,siaha,288,267,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,15,268,Serchhip,serchhip,285,268,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,16,269,Dhalai,dhalai,291,269,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,27,Amritsar,amritsar,49,27,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,16,270,North Tripura,north-tripura,292,270,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,16,271,South Tripura,south-tripura,290,271,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,16,272,West Tripura,west-tripura,289,272,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,17,273,East Garo Hills,east-garo-hills,294,273,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,17,274,East Khasi Hills,east-khasi-hills,298,274,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,17,275,West Jaintia Hills,west-jaintia-hills,299,275,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,17,276,Ri Bhoi,ri-bhoi,297,276,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,17,277,South Garo Hills,south-garo-hills,295,277,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,17,278,West Garo Hills,west-garo-hills,293,278,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,17,279,West Khasi Hills,west-khasi-hills,296,279,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,28,Bathinda,bathinda,46,28,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,280,Barpeta,barpeta,303,280,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,281,Bongaigaon,bongaigaon,319,281,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,282,Cachar,cachar,316,282,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,283,Darrang,darrang,325,283,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,284,Dhemaji,dhemaji,308,284,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,285,Dhubri,dhubri,301,285,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,286,Dibrugarh,dibrugarh,310,286,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,287,Goalpara,goalpara,302,287,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,288,Golaghat,golaghat,313,288,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,289,Hailakandi,hailakandi,318,289,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,29,Faridkot,faridkot,45,29,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,290,Jorhat,jorhat,312,290,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,291,Kamrup,kamrup,321,291,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,292,Karbi Anglong,karbi-anglong,314,292,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,293,Sribhumi,sribhumi,317,293,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,294,Kokrajhar,kokrajhar,300,294,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,295,Lakhimpur,lakhimpur,307,295,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,296,Marigaon,marigaon,304,296,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,297,Nagaon,nagaon,305,297,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,298,Nalbari,nalbari,323,298,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,299,Dima Hasao,dima-hasao,315,299,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,1,3,Baramulla,baramulla,8,3,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,30,Fatehgarh Sahib,fatehgarh-sahib,40,30,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,300,Sivasagar,sivasagar,311,300,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,301,Sonitpur,sonitpur,306,301,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,302,Tinsukia,tinsukia,309,302,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,303,North 24 Parganas,north-24-parganas,337,303,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,304,South 24 Parganas,south-24-parganas,343,304,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,305,Bankura,bankura,339,305,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,306,Purba Bardhaman,purba-bardhaman,335,306,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,307,Birbhum,birbhum,334,307,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,308,Cooch Behar,cooch-behar,329,308,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,309,Darjeeling,darjeeling,327,309,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,31,Ferozepur,ferozepur,43,31,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,310,Dakshin Dinajpur,dakshin-dinajpur,331,310,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,311,Uttar Dinajpur,uttar-dinajpur,330,311,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,312,Hooghly,hooghly,338,312,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,313,Howrah,howrah,341,313,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,314,Jalpaiguri,jalpaiguri,328,314,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,315,Kolkata,kolkata,342,315,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,316,Malda,malda,332,316,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,317,Purba Medinipur,purba-medinipur,345,317,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,318,Paschim Medinipur,paschim-medinipur,344,318,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,319,Murshidabad,murshidabad,333,319,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,32,Gurdaspur,gurdaspur,35,32,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,320,Nadia,nadia,336,320,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,321,Purulia,purulia,340,321,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,322,Bokaro,bokaro,355,322,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,323,Chatra,chatra,347,323,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,324,Deoghar,deoghar,350,324,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,325,Dhanbad,dhanbad,354,325,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,326,Dumka,dumka,362,326,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,327,East Singhbum,east-singhbum,357,327,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,328,Garhwa,garhwa,346,328,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,329,Giridih,giridih,349,329,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,33,Hoshiarpur,hoshiarpur,38,33,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,330,Godda,godda,351,330,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,331,Gumla,gumla,366,331,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,332,Hazaribagh,hazaribagh,360,332,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,333,Jamtara,jamtara,363,333,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,334,Koderma,koderma,348,334,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,335,Latehar,latehar,359,335,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,336,Lohardaga,lohardaga,356,336,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,337,Pakur,pakur,353,337,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,338,Palamu,palamu,358,338,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,339,Ranchi,ranchi,364,339,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,34,Jalandhar,jalandhar,37,34,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,340,Sahebganj,sahebganj,352,340,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,341,Saraikela Kharsawan,saraikela-kharsawan,369,341,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,342,Simdega,simdega,367,342,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,343,West Singhbhum,west-singhbhum,368,343,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,344,Anugola,anugola,384,344,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,345,Balangir,balangir,393,345,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,346,Baleshwar,baleshwar,377,346,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,347,Baragada,baragada,370,347,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,348,Bhadrak,bhadrak,378,348,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,349,Boudh,boudh,391,349,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,35,Kapurthala,kapurthala,36,35,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,350,Kataka,kataka,381,350,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,351,Debagada,debagada,373,351,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,352,Dhenkanal,dhenkanal,383,352,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,353,Gajapati,gajapati,389,353,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,354,Ganjam,ganjam,388,354,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,355,Jagatsinghapur,jagatsinghapur,380,355,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,356,Jajpur,jajpur,382,356,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,357,Jharsuguda,jharsuguda,371,357,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,358,Kalahandi,kalahandi,395,358,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,359,Kandhamala,kandhamala,390,359,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,36,Ludhiana,ludhiana,41,36,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,360,Kendrapada,kendrapada,379,360,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,361,Kendujhar,kendujhar,375,361,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,362,Khordha,khordha,386,362,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,363,Koraput,koraput,398,363,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,364,Malkangiri,malkangiri,399,364,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,365,Mayurbhanj,mayurbhanj,376,365,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,366,Nabarangpur,nabarangpur,397,366,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,367,Nayagada,nayagada,385,367,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,368,Nuapada,nuapada,394,368,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,369,Puri,puri,387,369,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,37,Mansa,mansa,47,37,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,370,Rayagada,rayagada,396,370,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,371,Sambalpur,sambalpur,372,371,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,372,Subarnapur,subarnapur,392,372,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,21,373,Sundaragada,sundaragada,374,373,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,374,Bastar,bastar,414,374,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,375,Bilaspur,bilaspur,406,375,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,376,Dakshin Bastar Dantewada,dakshin-bastar-dantewada,416,376,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,377,Dhamtari,dhamtari,412,377,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,378,Durg,durg,409,378,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,379,Janjgir-Champa,janjgir-champa,405,379,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,38,Moga,moga,42,38,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,380,Jashpur,jashpur,402,380,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,381,Uttar Bastar Kanker,uttar-bastar-kanker,413,381,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,382,Kabeerdham,kabeerdham,407,382,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,383,Korba,korba,404,383,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,384,Korea,korea,400,384,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,385,Mahasamund,mahasamund,411,385,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,386,Raigarh,raigarh,403,386,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,387,Raipur,raipur,410,387,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,388,Rajnandgaon,rajnandgaon,408,388,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,389,Surguja,surguja,401,389,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,39,Sri Muktsar Sahib,sri-muktsar-sahib,44,39,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,390,Anuppur,anuppur,461,390,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,391,Ashoknagar,ashoknagar,459,391,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,392,Balaghat,balaghat,457,392,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,393,Barwani,barwani,441,393,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,394,Betul,betul,447,394,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,395,Bhind,bhind,420,395,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,396,Bhopal,bhopal,444,396,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,397,Burhanpur,burhanpur,467,397,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,398,Chhatarpur,chhatarpur,425,398,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,399,Chhindwara,chhindwara,455,399,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,1,4,Doda,doda,16,4,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,40,Shahid Bhagat Singh Nagar,shahid-bhagat-singh-nagar,39,40,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,400,Damoh,damoh,428,400,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,401,Datia,datia,422,401,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,402,Dewas,dewas,437,402,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,403,Dhar,dhar,438,403,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,404,Dindori,dindori,453,404,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,405,Khandwa (East Nimar),khandwa-east-nimar,466,405,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,406,Guna,guna,458,406,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,407,Gwalior,gwalior,421,407,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,408,Harda,harda,448,408,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,409,Narmadapuram,narmadapuram,449,409,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,41,Patiala,patiala,48,41,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,410,Indore,indore,439,410,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,411,Jabalpur,jabalpur,451,411,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,412,Jhabua,jhabua,464,412,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,413,Katni,katni,450,413,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,414,Khargone (West Nimar),khargone-west-nimar,440,414,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,415,Mandla,mandla,454,415,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,416,Mandsaur,mandsaur,433,416,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,417,Morena,morena,419,417,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,418,Narsimhapur,narsimhapur,452,418,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,419,Neemuch,neemuch,432,419,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,42,Rupnagar,rupnagar,51,42,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,420,Panna,panna,426,420,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,421,Raisen,raisen,446,421,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,422,Rajgarh,rajgarh,442,422,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,423,Ratlam,ratlam,434,423,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,424,Rewa,rewa,430,424,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,425,Sagar,sagar,427,425,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,426,Satna,satna,429,426,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,427,Sehore,sehore,445,427,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,428,Seoni,seoni,456,428,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,429,Shahdol,shahdol,460,429,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,43,Sangrur,sangrur,53,43,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,430,Shajapur,shajapur,436,430,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,431,Sheopur,sheopur,418,431,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,432,Shivpuri,shivpuri,423,432,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,433,Sidhi,sidhi,462,433,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,434,Tikamgarh,tikamgarh,424,434,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,435,Ujjain,ujjain,435,435,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,436,Umaria,umaria,431,436,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,437,Vidisha,vidisha,443,437,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,438,Ahmedabad,ahmedabad,474,438,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,439,Amreli,amreli,480,439,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,4,44,Chandigarh,chandigarh,55,44,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,440,Anand,anand,482,440,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,441,Banas Kantha,banas-kantha,469,441,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,442,Bharuch,bharuch,488,442,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,443,Bhavnagar,bhavnagar,481,443,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,444,Dangs,dangs,489,444,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,445,Dahod,dahod,485,445,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,446,Gandhinagar,gandhinagar,473,446,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,447,Jamnagar,jamnagar,477,447,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,448,Junagadh,junagadh,479,448,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,449,Kachchh,kachchh,468,449,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,5,45,Almora,almora,64,45,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,450,Kheda,kheda,483,450,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,451,Mahesana,mahesana,471,451,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,452,Narmada,narmada,487,452,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,453,Navsari,navsari,490,453,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,454,Panch Mahals,panch-mahals,484,454,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,455,Patan,patan,470,455,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,456,Porbandar,porbandar,478,456,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,457,Rajkot,rajkot,476,457,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,458,Sabar Kantha,sabar-kantha,472,458,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,459,Surat,surat,492,459,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,5,46,Bageshwar,bageshwar,63,46,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,460,Surendranagar,surendranagar,475,460,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,461,Vadodara,vadodara,486,461,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,462,Valsad,valsad,491,462,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,38,463,Daman,daman,495,463,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,38,464,Diu,diu,494,464,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,38,465,Dadra And Nagar Haveli,dadra-and-nagar-haveli,496,465,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,466,Ahilyanagar,ahilyanagar,522,466,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,467,Akola,akola,501,467,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,468,Amravati,amravati,503,468,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,469,Chhatrapati Sambhajinagar,chhatrapati-sambhajinagar,515,469,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,5,47,Chamoli,chamoli,57,47,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,470,Beed,beed,523,470,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,471,Bhandara,bhandara,506,471,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,472,Buldhana,buldhana,500,472,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,473,Chandrapur,chandrapur,509,473,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,474,Dhule,dhule,498,474,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,475,Gadchiroli,gadchiroli,508,475,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,476,Gondia,gondia,507,476,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,477,Hingoli,hingoli,512,477,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,478,Jalgaon,jalgaon,499,478,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,479,Jalna,jalna,514,479,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,5,48,Champawat,champawat,65,48,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,480,Kolhapur,kolhapur,530,480,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,481,Latur,latur,524,481,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,482,Mumbai,mumbai,519,482,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,483,Mumbai Suburban,mumbai-suburban,518,483,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,484,Nagpur,nagpur,505,484,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,485,Nanded,nanded,511,485,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,486,Nandurbar,nandurbar,497,486,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,487,Nashik,nashik,516,487,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,488,Dharashiv,dharashiv,525,488,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,489,Parbhani,parbhani,513,489,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,5,49,Dehradun,dehradun,60,49,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,490,Pune,pune,521,490,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,491,Raigad,raigad,520,491,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,492,Ratnagiri,ratnagiri,528,492,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,493,Sangli,sangli,531,493,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,494,Satara,satara,527,494,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,495,Sindhudurg,sindhudurg,529,495,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,496,Solapur,solapur,526,496,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,497,Thane,thane,517,497,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,498,Wardha,wardha,504,498,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,499,Washim,washim,502,499,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,1,5,Jammu,jammu,21,5,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,5,50,Haridwar,haridwar,68,50,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,500,Yavatmal,yavatmal,510,500,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,501,Adilabad,adilabad,532,501,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,502,Ananthapuramu,ananthapuramu,553,502,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,503,Chittoor,chittoor,554,503,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,504,Y.S.R. Kadapa,y-s-r-kadapa,551,504,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,505,East Godavari,east-godavari,545,505,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,506,Guntur,guntur,548,506,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,507,Hyderabad,hyderabad,536,507,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,508,Karimnagar,karimnagar,534,508,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,509,Khammam,khammam,541,509,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,5,51,Nainital,nainital,66,51,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,510,Krishna,krishna,547,510,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,511,Kurnool,kurnool,552,511,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,512,Mahabubnagar,mahabubnagar,538,512,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,513,Medak,medak,535,513,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,514,Nalgonda,nalgonda,539,514,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,515,Sri Potti Sriramulu Nellore,sri-potti-sriramulu-nellore,550,515,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,516,Nizamabad,nizamabad,533,516,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,517,Prakasam,prakasam,549,517,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,518,Ranga Reddy,ranga-reddy,537,518,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,519,Srikakulam,srikakulam,542,519,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,5,52,Pauri Garhwal,pauri-garhwal,61,52,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,520,Visakhapatnam,visakhapatnam,544,520,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,521,Vizianagaram,vizianagaram,543,521,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,522,Warangal,warangal,540,522,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,523,West Godavari,west-godavari,546,523,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,524,Bagalkote,bagalkote,556,524,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,525,Bengaluru Urban,bengaluru-urban,572,525,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,526,Bengaluru Rural,bengaluru-rural,583,526,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,527,Belagavi,belagavi,555,527,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,528,Ballari,ballari,565,528,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,529,Bidar,bidar,558,529,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,5,53,Pithoragarh,pithoragarh,62,53,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,530,Vijayapura,vijayapura,557,530,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,531,Chamarajanagar,chamarajanagar,578,531,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,532,Chikkamagaluru,chikkamagaluru,570,532,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,533,Chitradurga,chitradurga,566,533,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,534,Dakshina Kannada,dakshina-kannada,575,534,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,535,Davanagere,davanagere,567,535,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,536,Dharwad,dharwad,562,536,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,537,Gadag,gadag,561,537,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,538,Kalaburagi,kalaburagi,579,538,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,539,Hassan,hassan,574,539,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,5,54,Rudraprayag,rudraprayag,58,54,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,540,Haveri,haveri,564,540,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,541,Kodagu,kodagu,576,541,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,542,Kolar,kolar,581,542,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,543,Koppal,koppal,560,543,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,544,Mandya,mandya,573,544,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,545,Mysuru,mysuru,577,545,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,546,Raichur,raichur,559,546,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,547,Shivamogga,shivamogga,568,547,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,548,Tumakuru,tumakuru,571,548,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,549,Udupi,udupi,569,549,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,5,55,Tehri Garhwal,tehri-garhwal,59,55,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,550,Uttara Kannada,uttara-kannada,563,550,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,30,551,North Goa,north-goa,585,551,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,30,552,South Goa,south-goa,586,552,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,31,553,Lakshadweep District,lakshadweep-district,587,553,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,32,554,Alappuzha,alappuzha,598,554,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,32,555,Ernakulam,ernakulam,595,555,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,32,556,Idukki,idukki,596,556,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,32,557,Kannur,kannur,589,557,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,32,558,Kasaragod,kasaragod,588,558,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,32,559,Kollam,kollam,600,559,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,5,56,Udham Singh Nagar,udham-singh-nagar,67,56,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,32,560,Kottayam,kottayam,597,560,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,32,561,Kozhikode,kozhikode,591,561,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,32,562,Malappuram,malappuram,592,562,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,32,563,Palakkad,palakkad,593,563,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,32,564,Pathanamthitta,pathanamthitta,599,564,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,32,565,Thiruvananthapuram,thiruvananthapuram,601,565,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,32,566,Thrissur,thrissur,594,566,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,32,567,Wayanad,wayanad,590,567,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,568,Chennai,chennai,603,568,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,569,Coimbatore,coimbatore,632,569,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,5,57,Uttarkashi,uttarkashi,56,57,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,570,Cuddalore,cuddalore,617,570,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,571,Dharmapuri,dharmapuri,630,571,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,572,Dindigul,dindigul,612,572,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,573,Erode,erode,610,573,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,574,Kancheepuram,kancheepuram,604,574,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,575,Kanniyakumari,kanniyakumari,629,575,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,576,Karur,karur,613,576,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,577,Krishnagiri,krishnagiri,631,577,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,578,Madurai,madurai,623,578,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,579,Nagapattinam,nagapattinam,618,579,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,58,Ambala,ambala,70,58,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,580,Namakkal,namakkal,609,580,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,581,Perambalur,perambalur,615,581,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,582,Pudukkottai,pudukkottai,621,582,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,583,Ramanathapuram,ramanathapuram,626,583,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,584,Salem,salem,608,584,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,585,Sivaganga,sivaganga,622,585,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,586,Thanjavur,thanjavur,620,586,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,587,The Nilgiris,the-nilgiris,611,587,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,588,Theni,theni,624,588,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,589,Thiruvallur,thiruvallur,602,589,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,59,Bhiwani,bhiwani,81,59,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,590,Thiruvarur,thiruvarur,619,590,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,591,Tiruchirappalli,tiruchirappalli,614,591,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,592,Tirunelveli,tirunelveli,628,592,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,593,Tiruvannamalai,tiruvannamalai,606,593,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,594,Thoothukkudi,thoothukkudi,627,594,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,595,Vellore,vellore,605,595,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,596,Viluppuram,viluppuram,607,596,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,597,Virudhunagar,virudhunagar,625,597,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,34,598,Karaikal,karaikal,637,598,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,37,6,Kargil,kargil,4,6,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,60,Faridabad,faridabad,88,60,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,34,600,Puducherry,puducherry,635,600,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,35,602,South Andamans,south-andamans,640,602,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,35,603,Nicobars,nicobars,638,603,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,604,Nuh,nuh,87,604,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,605,Barnala,barnala,54,605,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,606,Khunti,khunti,365,606,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,20,607,Ramgarh,ramgarh,361,607,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,608,S.A.S Nagar,s-a-s-nagar,52,608,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,609,Tarn Taran,tarn-taran,50,609,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,61,Fatehabad,fatehabad,78,61,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,610,Ariyalur,ariyalur,616,610,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,10,611,Arwal,arwal,240,611,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,612,Chirang,chirang,320,612,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,13,613,Peren,peren,271,613,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,13,614,Kiphire,kiphire,269,614,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,13,615,Longleng,longleng,268,615,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,616,Baksa,baksa,324,616,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,617,Udalguri,udalguri,326,617,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,618,Kamrup Metro,kamrup-metro,322,618,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,619,Palwal,palwal,89,619,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,62,Gurugram,gurugram,86,62,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,1,620,Kishtwar,kishtwar,18,620,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,1,621,Ramban,ramban,17,621,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,1,622,Kulgam,kulgam,15,622,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,1,623,Bandipora,bandipora,9,623,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,1,624,Samba,samba,22,624,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,1,625,Shopian,shopian,13,625,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,1,626,Ganderbal,ganderbal,11,626,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,1,627,Reasi,reasi,20,627,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,628,Anjaw,anjaw,260,628,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,629,Pratapgarh,pratapgarh,131,629,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,63,Hisar,hisar,80,63,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,630,Chikkaballapura,chikkaballapura,582,630,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,631,Bengaluru South,bengaluru-south,584,631,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,35,632,North And Middle Andaman,north-and-middle-andaman,639,632,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,633,Kasganj,kasganj,202,633,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,634,Tiruppur,tiruppur,633,634,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,635,Yadgir,yadgir,580,635,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,636,Bijapur,bijapur,417,636,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,637,Narayanpur,narayanpur,415,637,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,638,Singrauli,singrauli,463,638,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,639,Alirajpur,alirajpur,465,639,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,64,Jhajjar,jhajjar,83,64,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,640,Amethi,amethi,,640,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,641,Tapi,tapi,493,641,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,642,Sukma,sukma,,642,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,643,Kondagaon,kondagaon,,643,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,644,Balodabazar-Bhatapara,balodabazar-bhatapara,,644,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,645,Gariyaband,gariyaband,,645,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,646,Balod,balod,,646,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,647,Mungeli,mungeli,,647,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,648,Surajpur,surajpur,,648,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,649,Balrampur-Ramanujganj,balrampur-ramanujganj,,649,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,65,Jind,jind,77,65,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,650,Bemetara,bemetara,,650,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,651,Fazilka,fazilka,,651,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,16,652,Khowai,khowai,,652,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,16,653,Sepahijala,sepahijala,,653,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,16,654,Gomati,gomati,,654,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,16,655,Unakoti,unakoti,,655,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,17,656,North Garo Hills,north-garo-hills,,656,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,17,657,East Jaintia Hills,east-jaintia-hills,,657,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,17,658,South West Khasi Hills,south-west-khasi-hills,,658,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,659,Sambhal,sambhal,,659,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,66,Kaithal,kaithal,73,66,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,660,Shamli,shamli,,660,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,9,661,Hapur,hapur,,661,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,662,Pathankot,pathankot,,662,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,17,663,South West Garo Hills,south-west-garo-hills,,663,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,664,Alipurduar,alipurduar,,664,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,27,665,Palghar,palghar,,665,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,666,Longding,longding,,666,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,667,Agar-Malwa,agar-malwa,,667,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,668,Chhotaudepur,chhotaudepur,,668,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,669,Mahisagar,mahisagar,,669,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,67,Karnal,karnal,74,67,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,7,670,South East,south-east,,670,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,672,Arvalli,arvalli,,672,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,673,Morbi,morbi,,673,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,674,Devbhumi Dwarka,devbhumi-dwarka,,674,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,675,Gir Somnath,gir-somnath,,675,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,676,Botad,botad,,676,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,677,Kra Daadi,kra-daadi,,677,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,678,Namsai,namsai,,678,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,679,Siang,siang,,679,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,68,Kurukshetra,kurukshetra,72,68,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,680,Nirmal,nirmal,,680,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,681,Jagitial,jagitial,,681,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,682,Peddapalli,peddapalli,,682,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,683,Rajanna Sircilla,rajanna-sircilla,,683,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,684,Mancherial,mancherial,,684,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,685,Kamareddy,kamareddy,,685,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,686,Hanumakonda,hanumakonda,,686,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,687,Jayashankar Bhupalapally,jayashankar-bhupalapally,,687,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,688,Mahabubabad,mahabubabad,,688,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,689,Jangoan,jangoan,,689,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,69,Mahendragarh,mahendragarh,84,69,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,690,Bhadradri Kothagudem,bhadradri-kothagudem,,690,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,691,Sangareddy,sangareddy,,691,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,692,Siddipet,siddipet,,692,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,693,Wanaparthy,wanaparthy,,693,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,694,Nagarkurnool,nagarkurnool,,694,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,695,Jogulamba Gadwal,jogulamba-gadwal,,695,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,696,Suryapet,suryapet,,696,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,697,Yadadri Bhuvanagiri,yadadri-bhuvanagiri,,697,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,698,Vikarabad,vikarabad,,698,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,699,Kumuram Bheem Asifabad,kumuram-bheem-asifabad,,699,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,1,7,Kathua,kathua,7,7,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,70,Panchkula,panchkula,69,70,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,700,Medchal Malkajgiri,medchal-malkajgiri,,700,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,701,Charkhi Dadri,charkhi-dadri,,701,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,702,Kalimpong,kalimpong,,702,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,703,Jhargram,jhargram,,703,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,19,704,Paschim Bardhaman,paschim-bardhaman,,704,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,705,Biswanath,biswanath,,705,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,706,Majuli,majuli,,706,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,707,South Salmara Mancachar,south-salmara-mancachar,,707,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,708,Charaideo,charaideo,,708,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,709,Hojai,hojai,,709,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,71,Panipat,panipat,75,71,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,710,West Karbi Anglong,west-karbi-anglong,,710,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,14,711,Kakching,kakching,,711,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,14,712,Kangpokpi,kangpokpi,,712,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,14,713,Jiribam,jiribam,,713,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,14,714,Noney,noney,,714,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,14,715,Pherzawl,pherzawl,,715,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,14,716,Tengnoupal,tengnoupal,,716,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,14,717,Kamjong,kamjong,,717,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,718,Kamle,kamle,,718,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,719,Lower Siang,lower-siang,,719,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,72,Rewari,rewari,85,72,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,720,Mulugu,mulugu,,720,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,36,721,Narayanpet,narayanpet,,721,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,722,Niwari,niwari,,722,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,723,Pakke Kessang,pakke-kessang,,723,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,724,Leparada,leparada,,724,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,725,Shi Yomi,shi-yomi,,725,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,15,726,Hnahthial,hnahthial,,726,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,15,727,Saitual,saitual,,727,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,15,728,Khawzawl,khawzawl,,728,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,729,Kallakurichi,kallakurichi,,729,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,73,Rohtak,rohtak,82,73,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,730,Chengalpattu,chengalpattu,,730,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,731,Ranipet,ranipet,,731,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,732,Tirupathur,tirupathur,,732,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,733,Tenkasi,tenkasi,,733,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,734,Gaurela-Pendra-Marwahi,gaurela-pendra-marwahi,,734,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,33,735,Mayiladuthurai,mayiladuthurai,,735,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,13,736,Noklak,noklak,,736,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,3,737,Malerkotla,malerkotla,,737,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,29,738,Vijayanagara,vijayanagara,,738,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,739,Bajali,bajali,,739,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,74,Sirsa,sirsa,79,74,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,17,740,Eastern West Khasi Hills,eastern-west-khasi-hills,,740,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,11,741,Pakyong,pakyong,,741,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,11,742,Soreng,soreng,,742,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,743,Parvathipuram Manyam,parvathipuram-manyam,,743,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,744,Anakapalli,anakapalli,,744,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,745,Alluri Sitharama Raju,alluri-sitharama-raju,,745,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,746,Kakinada,kakinada,,746,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,747,Dr. B.R. Ambedkar Konaseema,dr-b-r-ambedkar-konaseema,,747,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,748,Eluru,eluru,,748,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,749,Ntr,ntr,,749,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,75,Sonipat,sonipat,76,75,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,750,Bapatla,bapatla,,750,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,751,Palnadu,palnadu,,751,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,752,Tirupati,tirupati,,752,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,753,Annamayya,annamayya,,753,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,754,Sri Sathya Sai,sri-sathya-sai,,754,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,755,Nandyal,nandyal,,755,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,18,756,Tamulpur,tamulpur,,756,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,13,757,Tseminyu,tseminyu,,757,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,13,758,Chumoukedima,chumoukedima,,758,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,759,Khairagarh-Chhuikhadan-Gandai,khairagarh-chhuikhadan-gandai,,759,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,76,Yamunanagar,yamunanagar,71,76,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,760,Manendragarh-Chirmiri-Bharatpur(M C B),manendragarh-chirmiri-bharatpur-m-c-b,,760,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,761,Mohla-Manpur-Ambagarh Chouki,mohla-manpur-ambagarh-chouki,,761,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,762,Sakti,sakti,,762,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,22,763,Sarangarh-Bilaigarh,sarangarh-bilaigarh,,763,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,13,764,Niuland,niuland,,764,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,13,765,Shamator,shamator,,765,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,766,MAUGANJ,mauganj,,766,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,767,Deeg,deeg,,767,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,768,Didwana-Kuchaman,didwana-kuchaman,,768,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,7,77,Central,central,95,77,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,770,Khairthal-Tijara,khairthal-tijara,,770,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,772,Phalodi,phalodi,,772,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,774,Beawar,beawar,,774,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,775,Balotra,balotra,,775,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,777,Salumbar,salumbar,,777,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,7,78,East,east,93,78,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,782,Kotputli-Behror,kotputli-behror,,782,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,784,Maihar,maihar,,784,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,23,785,Pandhurna,pandhurna,,785,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,786,Keyi Panyor,keyi-panyor,,786,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,12,787,Bichom,bichom,,787,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,13,788,Meluri,meluri,,788,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,24,789,Vav-Tharad,vav-tharad,,789,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,7,79,New Delhi,new-delhi,94,79,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,790,Markapuram,markapuram,,790,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,28,791,Polavaram,polavaram,,791,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,6,792,Hansi,hansi,,792,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,30,793,Kushavati,kushavati,,793,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,7,794,Outer North,outer-north,,794,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,7,795,Old Delhi,old-delhi,,795,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,7,796,Central North,central-north,,796,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,37,797,Sham,sham,,797,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,37,798,Changthang,changthang,,798,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,37,799,Nubra,nubra,,799,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,1,8,Kupwara,kupwara,1,8,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,7,80,North,north,91,80,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,37,800,Zanskar,zanskar,,800,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,37,801,Drass,drass,,801,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,37,802,Sankoo,sankoo,,802,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,7,81,North East,north-east,92,81,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,7,82,North West,north-west,90,82,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,7,83,South,south,98,83,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,7,84,South West,south-west,97,84,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,7,85,West,west,96,85,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,86,Ajmer,ajmer,119,86,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,87,Alwar,alwar,104,87,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,88,Banswara,banswara,125,88,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,89,Baran,baran,128,89,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,37,9,Leh Ladakh,leh-ladakh,3,9,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,90,Barmer,barmer,115,90,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,91,Bharatpur,bharatpur,105,91,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,92,Bhilwara,bhilwara,122,92,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,93,Bikaner,bikaner,101,93,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,94,Bundi,bundi,121,94,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,95,Chittorgarh,chittorgarh,126,95,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,96,Churu,churu,102,96,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,97,Dausa,dausa,109,97,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,98,Dholpur,dholpur,106,98,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23
+IN,8,99,Dungarpur,dungarpur,124,99,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet,2026-11-23

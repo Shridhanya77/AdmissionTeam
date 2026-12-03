@@ -33,9 +33,29 @@ def school_admin_is_approved(user):
     if getattr(user, "role", None) != User.ROLE_SCHOOL_ADMIN:
         return False
     try:
-        return user.school_admin_profile.school.verification_status == "VERIFIED"
+        profile = user.school_admin_profile
     except ObjectDoesNotExist:
         return False
+    return bool(
+        profile.school_id
+        and profile.school.verification_status == "VERIFIED"
+    )
+
+
+def institution_admin_is_approved(user):
+    if not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "role", None) != User.ROLE_SCHOOL_ADMIN:
+        return False
+    try:
+        profile = user.school_admin_profile
+    except ObjectDoesNotExist:
+        return False
+    if profile.school_id:
+        return profile.school.verification_status == "VERIFIED"
+    if profile.college_id:
+        return profile.college.verification_status == "VERIFIED"
+    return False
 
 
 def manages_own_school(user):

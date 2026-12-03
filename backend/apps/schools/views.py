@@ -37,6 +37,7 @@ from .profile_changes import submit_school_profile_changes
 from .querysets import (
     annual_fee_subquery as _shared_annual_fee_subquery,
     public_school_queryset,
+    school_verification_review_queryset,
     school_type_ids_for_home_category,
 )
 from .serializers import (
@@ -123,10 +124,7 @@ class NullsLastOrderingFilter(filters.OrderingFilter):
 
 
 class SchoolFilter(django_filters.FilterSet):
-    institution_category = django_filters.CharFilter(field_name='institution_category')
-    degree_type = django_filters.CharFilter(method='filter_degree_type')
-    ownership_type = django_filters.CharFilter(field_name='college_detail__ownership_type')
-    naac_grade = django_filters.CharFilter(field_name='college_detail__naac_grade')
+    institution_category = django_filters.CharFilter(method='filter_institution_category')
     location_group = django_filters.CharFilter(method='filter_location_group')
     home_category = django_filters.CharFilter(method='filter_home_category')
     country = django_filters.ModelChoiceFilter(queryset=Country.objects.all(), method='filter_country')
@@ -156,12 +154,11 @@ class SchoolFilter(django_filters.FilterSet):
             'gender', 'status', 'verification_status', 'boarding_required', 'is_featured',
         ]
 
-    def filter_degree_type(self, queryset, name, value):
+    def filter_institution_category(self, queryset, name, value):
         if not value:
             return queryset
         return queryset.filter(
-            college_programs__degree_type__iexact=value,
-            college_programs__is_active=True,
+            Q(institution_category=value) | Q(category_links__category=value)
         ).distinct()
 
     def filter_home_category(self, queryset, name, value):
@@ -482,6 +479,7 @@ class SchoolViewSet(ReadWriteModelViewSet):
             .prefetch_related(
                 'boards',
                 'school_types',
+                'category_links',
                 Prefetch(
                     'school_facilities',
                     queryset=SchoolFacility.objects.filter(available=True)
@@ -612,9 +610,9 @@ class SchoolViewSet(ReadWriteModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='verification-queue')
     def verification_queue(self, request):
-        schools = School.objects.filter(
-            verification_status=School.VERIFICATION_CHOICES[1][0],
-        ).select_related('city', 'state').order_by('updated_at', 'school_name')
+        schools = school_verification_review_queryset().select_related(
+            'city', 'state'
+        ).order_by('-updated_at', 'school_name')
         page = self.paginate_queryset(schools)
         if page is not None:
             return self.get_paginated_response(

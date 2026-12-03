@@ -2,7 +2,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from meilisearch.errors import MeilisearchApiError, MeilisearchError
 
-from apps.schools.models import School
+from apps.schools.querysets import public_school_queryset
 from apps.search.meilisearch import (
     SEARCHABLE_ATTRIBUTES,
     get_meilisearch_client,
@@ -36,7 +36,8 @@ class Command(BaseCommand):
             self._wait_for_task(client, index.delete_all_documents())
 
             queryset = (
-                School.objects.select_related("country", "state", "city", "location")
+                public_school_queryset()
+                .select_related("country", "state", "city", "location")
                 .prefetch_related("boards", "school_types")
                 .order_by("school_id")
             )

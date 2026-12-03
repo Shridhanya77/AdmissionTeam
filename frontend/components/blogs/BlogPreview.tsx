@@ -16,7 +16,7 @@ export default function BlogPreview({ slug }: { slug: string }) {
   useEffect(() => {
     if (status === "loading" || status === "idle") return;
     if (!user || (user.role !== "STAFF_ADMIN" && user.role !== "SUPER_ADMIN")) {
-      setError("Sign in with a BoardingEdu admin account to preview this article.");
+      setError("Sign in with a AdmissionTeam admin account to preview this article.");
       setArticle(null);
       return;
     }

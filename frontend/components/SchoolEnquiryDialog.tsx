@@ -324,7 +324,7 @@ function SchoolEnquiryDialog({
           <h2>Application submitted</h2>
           <p>
             Your application has been submitted successfully and shared with{" "}
-            {school.short_name || school.school_name} and the BoardingEdu team.
+            {school.short_name || school.school_name} and the AdmissionTeam team.
             We&apos;ll call you soon. Your reference is <strong>{result.code}</strong>.
           </p>
           <button

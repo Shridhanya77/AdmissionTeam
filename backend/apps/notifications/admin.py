@@ -1,10 +1,11 @@
 from django.contrib import admin
+from unfold.admin import ModelAdmin
 
 from .models import EmailDelivery, ParentNotification
 
 
 @admin.register(EmailDelivery)
-class EmailDeliveryAdmin(admin.ModelAdmin):
+class EmailDeliveryAdmin(ModelAdmin):
     list_display = (
         "notification_type",
         "recipient",
@@ -34,7 +35,7 @@ class EmailDeliveryAdmin(admin.ModelAdmin):
 
 
 @admin.register(ParentNotification)
-class ParentNotificationAdmin(admin.ModelAdmin):
+class ParentNotificationAdmin(ModelAdmin):
     list_display = ("title", "user", "kind", "read_at", "created_at")
     list_filter = ("kind", "created_at")
     search_fields = ("title", "body", "user__email")

@@ -7,6 +7,7 @@ from apps.dashboards.models import RecentSchoolView
 from apps.geography.models import City, Country, State
 from apps.reviews.models import Review
 from apps.schools.models import School
+from apps.schools.test_support import publish_school
 from apps.users.models import ParentProfile
 
 User = get_user_model()
@@ -32,7 +33,7 @@ class PublicSummaryAndRecentSchoolTests(TestCase):
             city_name="New Delhi",
             slug="new-delhi-public-summary",
         )
-        cls.visible = School.objects.create(
+        cls.visible = publish_school(School.objects.create(
             school_code="PUB-SUMMARY",
             school_name="Published School",
             slug="published-school-summary",
@@ -43,8 +44,8 @@ class PublicSummaryAndRecentSchoolTests(TestCase):
             status=True,
             verification_status="VERIFIED",
             published_at=timezone.now(),
-        )
-        cls.legacy_visible = School.objects.create(
+        ))
+        cls.legacy_visible = publish_school(School.objects.create(
             school_code="LEGACY-SUMMARY",
             school_name="Legacy Verified School",
             slug="legacy-verified-school-summary",
@@ -54,7 +55,7 @@ class PublicSummaryAndRecentSchoolTests(TestCase):
             address="New Delhi",
             status=True,
             verification_status="VERIFIED",
-        )
+        ))
         cls.hidden = School.objects.create(
             school_code="HIDDEN-SUMMARY",
             school_name="Pending School",
@@ -135,7 +136,7 @@ class PublicSummaryAndRecentSchoolTests(TestCase):
         self.assertEqual(response.data["published_reviews"], 2)
         self.assertIsNotNone(response.data["last_updated"])
 
-    def test_public_school_directory_includes_active_schools_regardless_of_verification(self):
+    def test_public_school_directory_includes_only_verified_schools_with_source_evidence(self):
         response = self.client.get("/api/schools/schools/")
 
         self.assertEqual(response.status_code, 200)
@@ -186,3 +187,35 @@ class PublicSummaryAndRecentSchoolTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 403)
+
+    def test_admin_dashboard_includes_unreviewed_college_in_verification_queue(self):
+        college = School.objects.create(
+            school_code="MGT-REVIEW-QUEUE",
+            school_name="Srinivas Management College",
+            slug="srinivas-management-college-review-queue",
+            institution_category=School.CATEGORY_MANAGEMENT_COLLEGE,
+            country=self.visible.country,
+            state=self.visible.state,
+            city=self.city,
+            address="New Delhi",
+            status=True,
+            verification_status="UNVERIFIED",
+        )
+        staff_admin = User.objects.create_user(
+            username="college-review-admin",
+            password="secret",
+            role=User.ROLE_STAFF_ADMIN,
+        )
+        self.client.force_authenticate(staff_admin)
+
+        response = self.client.get("/api/dashboards/admin/")
+        staff_response = self.client.get("/api/dashboards/staff-admin/")
+
+        self.assertEqual(response.status_code, 200)
+        queued_ids = {row["school_id"] for row in response.data["pending_schools"]}
+        self.assertIn(str(college.pk), queued_ids)
+        self.assertEqual(staff_response.status_code, 200)
+        staff_queue_ids = {
+            row["school_id"] for row in staff_response.data["pending_schools"]
+        }
+        self.assertIn(str(college.pk), staff_queue_ids)

@@ -48,7 +48,7 @@ from apps.users.serializers import (
 from apps.dashboards.views import PublicPlatformSummaryView
 from .health import healthz, readyz
 from .admin_dashboard import install_admin_dashboard
-from .school_media import serve_day_school_media, serve_school_media
+from .school_media import serve_college_media, serve_day_school_media, serve_school_media
 
 
 install_admin_dashboard()
@@ -181,6 +181,8 @@ urlpatterns = [
     path("readyz", readyz, name="readyz"),
     path("media/schools/<path:filename>", serve_school_media, name="school-media"),
     path("media/schools/<path:filename>/", serve_school_media, name="school-media-slash"),
+    path("media/colleges/<path:filename>", serve_college_media, name="college-media"),
+    path("media/colleges/<path:filename>/", serve_college_media, name="college-media-slash"),
     path("media/day-schools/<path:filename>", serve_day_school_media, name="day-school-media"),
     path("media/day-schools/<path:filename>/", serve_day_school_media, name="day-school-media-slash"),
     # ===== API schema & docs =====

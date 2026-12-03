@@ -1,5 +1,5 @@
 import JsonLd from "@/components/JsonLd";
-import SchoolDiscovery from "@/components/SchoolDiscovery";
+import AdmissionHome from "@/components/home/AdmissionHome";
 import { faqJsonLd as savedFaqJsonLd } from "@/lib/home-content";
 import { faqJsonLd as buildFaqJsonLd } from "@/lib/structured-data";
 import { schools } from "@/lib/api";
@@ -27,7 +27,7 @@ export default async function Home({ searchParams }: HomeProps) {
   return (
     <>
       {structuredFaqs && <JsonLd data={structuredFaqs} />}
-      <SchoolDiscovery />
+      <AdmissionHome />
     </>
   );
 }

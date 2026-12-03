@@ -21,6 +21,11 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [
     { url: loc("/"), changeFrequency: "daily", priority: 1 },
     { url: loc("/schools"), changeFrequency: "daily", priority: 0.9 },
+    { url: loc("/boarding-schools"), changeFrequency: "daily", priority: 0.9 },
+    { url: loc("/management-colleges"), changeFrequency: "daily", priority: 0.9 },
+    { url: loc("/engineering-colleges"), changeFrequency: "daily", priority: 0.9 },
+    { url: loc("/states"), changeFrequency: "weekly", priority: 0.7 },
+    { url: loc("/cities"), changeFrequency: "weekly", priority: 0.7 },
     { url: loc(schoolDirectoryPath("day-school")), changeFrequency: "daily", priority: 0.85 },
     { url: loc(schoolDirectoryPath("residential-school")), changeFrequency: "daily", priority: 0.85 },
     { url: loc("/compare"), changeFrequency: "weekly", priority: 0.4 },

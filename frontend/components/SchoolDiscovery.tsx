@@ -5,7 +5,6 @@ import {
   ArrowRight,
   BarChart3,
   BookOpen,
-  Bot,
   Building2,
   CheckCircle2,
   ChevronDown,
@@ -62,7 +61,6 @@ import HeroFinder, { type HeroFinderValue } from "@/components/home/HeroFinder";
 import CounsellingSection from "@/components/home/CounsellingSection";
 import CounsellingModal from "@/components/home/CounsellingModal";
 import HomeCategoryCards from "@/components/home/HomeCategoryCards";
-import HomeCounsellingPrompt from "@/components/home/HomeCounsellingPrompt";
 import ParentTools from "@/components/home/ParentTools";
 import ReviewSummaryPanel from "@/components/ReviewSummaryPanel";
 import PublicReviewCard from "@/components/PublicReviewCard";
@@ -95,7 +93,7 @@ import {
   faqItems,
   howItWorksSteps,
 } from "@/lib/home-content";
-import { useSearchExperience } from "@/lib/search-experience";
+import { MAX_COMPARED_SCHOOLS, useSearchExperience } from "@/lib/search-experience";
 import JsonLd from "@/components/JsonLd";
 import EmptyState, { type EmptyStateLink, type EmptyStateLinkGroup } from "@/components/ui/EmptyState";
 import SchoolShortlistButton from "@/components/SchoolShortlistButton";
@@ -213,7 +211,7 @@ const schoolGuides = guideList();
 const staticHomeFaqs: SchoolFAQListItem[] = [
   {
     faq_id: "saved-home-faq-general",
-    question: "How do I get started with BoardingEdu?",
+    question: "How do I get started with AdmissionTeam?",
     answer: "Browse schools by location, school type, grade, and board, then open a school's profile to review the information it has published.",
     category: "GENERAL",
   },
@@ -577,7 +575,7 @@ function SchoolCard({
                 checked={isCompared}
                 disabled={limitReached && !isCompared}
                 title={
-                  comparedSchools.length >= 3 && !isCompared
+                  comparedSchools.length >= MAX_COMPARED_SCHOOLS && !isCompared
                     ? "Remove a school from comparison before adding another."
                     : undefined
                 }
@@ -1273,29 +1271,6 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
     };
   }, [selectedState]);
 
-  const heroSpots = useMemo(() => {
-    const ranked = cities
-      .filter((city) => city.status && (city.schools_count ?? 0) > 0)
-      .slice(0, 4);
-    return ranked.map((city, index) => {
-      const category: HomeSchoolCategory = index % 2 === 0 ? "residential-school" : "day-school";
-      const label = category === "residential-school" ? "Boarding schools" : "Day schools";
-      return {
-        key: city.city_id,
-        category,
-        title: `${label} in ${city.city_name || "—"}`,
-        place: [city.state_name, city.country_name].filter(Boolean).join(", ") || "—",
-        count: city.schools_count ?? 0,
-        href: placeListingPath({
-          countrySlug: city.country_slug ?? city.country_name,
-          stateSlug: city.state_slug ?? city.state_name,
-          citySlug: city.slug,
-          category,
-        }),
-      };
-    });
-  }, [cities]);
-
   /**
    * Listing chooser cards are built from the static taxonomy so the section is
    * present in the first paint, before the school type list is fetched.
@@ -1460,7 +1435,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
   }, [board, boards, homeCategory, initialFilter?.boardIds, initialFilter?.boardSlug, relatedSearches, schoolType, schoolTypes]);
   /**
    * Family implied by the school-type checkboxes. Only the opposite extreme is
-   * hidden in the filter panel, because Day Boarding belongs to both families.
+   * hidden in the filter panel, because Day Boarding shares Boarding Schools.
    */
   const filterSelectionFamily = homeSchoolCategoryForIds(schoolType, schoolTypes);
   const queryKey = `${search}|${geoCountry}|${geoRegion}|${geoState}|${geoCity}|${geoLocation}|${locationGroups.join(";")}|${schoolType.join(",")}|${homeCategory ?? ""}|${board.join(",")}|${feeMin ?? ""}|${feeMax ?? ""}|${gender ?? ""}|${ordering ?? ""}`;
@@ -2960,7 +2935,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
 
           <h1>
             {isHomePage ? (
-              <>Find the Right School <span>for Your Child</span></>
+              <>Find the Right School<br />or College for a <span>Brighter Future</span></>
             ) : (
               <>{listingHeading}</>
             )}
@@ -2968,92 +2943,50 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
 
           <p>
             {isHomePage
-              ? "Compare school fees, boards, and facilities. Find the right fit for your child."
+              ? "Explore boarding schools, management colleges, and engineering colleges across India."
               : listingDescription}
           </p>
 
           {isHomePage && (
             <div id="hero-search">
-            <SchoolSearchAutocomplete
-              variant="hero"
-              placeholder="Search a school, city, state, or board"
-              ariaLabel="Search schools and locations"
-              onFreeTextSubmit={(value) => {
-                void navigateHomeSearch(value);
-              }}
-            />
+              <nav className="hero-search-tabs" aria-label="Institution type">
+                <Link href={schoolDirectoryPath()} aria-current="page">Schools</Link>
+                <Link href={schoolSearchPath("colleges")}>Colleges</Link>
+                <Link href={schoolSearchPath("institutions")}>Both</Link>
+              </nav>
+              <SchoolSearchAutocomplete
+                variant="hero"
+                placeholder="Search by State, City or Institution Name..."
+                ariaLabel="Search schools, colleges, and locations"
+                onFreeTextSubmit={(value) => {
+                  void navigateHomeSearch(value);
+                }}
+              />
             </div>
           )}
 
-          <HeroFinder
-            value={finderValue()}
-            schoolTypes={schoolTypes}
-            locationMessage={locationMessage}
-            locationError={locationError}
-            homeSearch={homeSearchEnabled}
-            mobileCategory={!isHomePage ? initialHomeCategory : null}
-            regionPromptEnabled={!isHomePage && !requiresIndiaRegion}
-            onChange={handleFinderChange}
-            onSubmit={handleFinderSubmit}
-          />
-
-          {isHomePage && (
-            <nav className="hero-quick-links" aria-label="Popular school searches">
-              <Link href={schoolDirectoryPath("day-school")}>Day schools</Link>
-              <Link href={schoolDirectoryPath("residential-school")}>Boarding schools</Link>
-              <Link href="/compare/">Compare schools</Link>
-              <Link href="/fee-calculator/">Estimate fees</Link>
-              {boards[0] && <Link href={boardListingPath(boards[0].slug)}>{boards[0].board_name} schools</Link>}
-              <button type="button" onClick={() => setBotOnboardingOpen(true)}>
-                <Bot size={14} aria-hidden /> School discovery assistant
-              </button>
-            </nav>
+          {!isHomePage && (
+            <HeroFinder
+              value={finderValue()}
+              schoolTypes={schoolTypes}
+              locationMessage={locationMessage}
+              locationError={locationError}
+              homeSearch={homeSearchEnabled}
+              mobileCategory={initialHomeCategory}
+              regionPromptEnabled={!requiresIndiaRegion}
+              onChange={handleFinderChange}
+              onSubmit={handleFinderSubmit}
+            />
           )}
 
-          <div className="hero-search__shortcuts">
-            <button
-              type="button"
-              onClick={() => {
-                document.dispatchEvent(
-                  new KeyboardEvent("keydown", {
-                    key: "k",
-                    ctrlKey: true,
-                    bubbles: true,
-                  })
-                );
-              }}
-              aria-label="Open search commands"
-            >
-              <kbd>Ctrl</kbd> + <kbd>K</kbd> Search commands
-            </button>
-          </div>
         </div>
 
-        <div className="hero-art">
+        <div
+          className={`hero-art${isHomePage ? " hero-art--home" : ""}`}
+        >
           <div className="hero-art__sun" aria-hidden="true" />
           <div className="hero-art__orbit hero-art__orbit--one" aria-hidden="true" />
           <div className="hero-art__orbit hero-art__orbit--two" aria-hidden="true" />
-          {isHomePage && (
-            <div className="hero-spots">
-              {(heroSpots.length ? heroSpots : [
-                { key: "boarding", category: "residential-school" as const, title: "Boarding schools in —", place: "—", count: 0, href: schoolDirectoryPath("residential-school") },
-                { key: "day", category: "day-school" as const, title: "Day schools in —", place: "—", count: 0, href: schoolDirectoryPath("day-school") },
-              ])
-                .filter((spot) => !homeCategory || spot.category === homeCategory)
-                .map((spot) => (
-                <Link className="hero-spot" href={spot.href} key={spot.key}>
-                  <strong className="hero-spot__title">{spot.title}</strong>
-                  <strong className="hero-spot__mobile-title">
-                    {spot.category === "day-school" ? "Day schools" : "Boarding schools"}
-                  </strong>
-                  <span className="hero-spot__details">
-                    {spot.count > 0 ? `${spot.count} listed · ${spot.place}` : spot.place}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          )}
-
           <div className="hero-art__card">
             <div className="hero-art__building">
               <div className="building-roof" />
@@ -3078,31 +3011,15 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
           <span className="hero-art__dot" />
         </div>
 
-        {isHomePage ? (
-          <button
-            className="hero-scroll"
-            type="button"
-            onClick={openHomeRegionPicker}
-          >
-            <span /> Explore schools
-          </button>
-        ) : (
+        {!isHomePage && (
           <button className="hero-scroll" type="button" onClick={scrollToSchools}>
             <span /> Explore schools
           </button>
         )}
       </section>
 
-      {isHomePage && (
-        <>
-          <HomeCounsellingPrompt onBook={() => setHomeEnquiryOpen(true)} />
-          <HomeCategoryCards />
-        </>
-      )}
+      {isHomePage && <HomeCategoryCards />}
 
-      {isHomePage && !featuredLoading && featuredBannerSchools.length > 0 && (
-        <FeaturedPromoBanner schools={featuredBannerSchools} />
-      )}
       {!isHomePage && !featuredLoading && featuredBannerSchools.length > 0 && (
         <>
           <FeaturedPromoBanner schools={featuredBannerSchools} />
@@ -3129,11 +3046,11 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
 
       {isHomePage && (
         <>
-      <section className="trust-strip" aria-label="Verified BoardingEdu directory facts">
+      <section className="trust-strip" aria-label="Verified AdmissionTeam directory facts">
         <div className="trust-strip__stats">
           <div className="trust-stat">
             <strong><AnimatedCount value={homeSummary?.schools_listed ?? null} /></strong>
-            <span>Verified schools listed</span>
+            <span>Schools listed</span>
           </div>
           <div className="trust-stat">
             <strong><AnimatedCount value={homeSummary?.cities_covered ?? null} /></strong>
@@ -3145,8 +3062,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
           </div>
         </div>
         <div className="trust-strip__trust">
-          <strong>Information you can explore with confidence</strong>
-          <p>Making school discovery clearer for parents. Explore school information and compare available details before making a decision.</p>
+          <strong>Compare and choose with confidence</strong>
           <button
             type="button"
             className="trust-strip__disclosure"
@@ -3159,7 +3075,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
           </button>
           {trustDetailsOpen && (
             <div className="trust-strip__details" id="trust-details">
-              <p>School details may be submitted by school administrators or updated by BoardingEdu staff. The verified label is shown only for profiles that have completed the platform&apos;s verification workflow.</p>
+              <p>School details may be submitted by school administrators or updated by AdmissionTeam staff. The verified label is shown only for profiles that have completed the platform&apos;s verification workflow.</p>
               <p>Published information can change. Please confirm current admissions, fees, and facilities directly with the school.</p>
               {homeSummary?.last_updated && (
                 <p>Latest update to a listed school profile or published review:{" "}
@@ -3183,6 +3099,34 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
         )}
       </section>
 
+      <section className="home-section home-section--featured" id="featured">
+        <div className="home-section__heading">
+          <div>
+            <div className="section-eyebrow">DISCOVER</div>
+            <h2>Featured Institutions</h2>
+          </div>
+          <Link href="/schools/">
+            View all institutions <ArrowRight size={15} />
+          </Link>
+        </div>
+        {featuredLoading ? (
+          <FeaturedSchoolsSkeleton />
+        ) : featuredError ? (
+          <div className="featured-state featured-state--error" role="alert">
+            {featuredError}
+          </div>
+        ) : featuredCardSchools.length > 0 ? (
+          <FeaturedSchoolMarquee schools={featuredCardSchools} label="Featured institutions" />
+        ) : (
+          <EmptyState
+            className="be-empty--compact"
+            icon={Building2}
+            title="Featured institutions will appear here"
+            description="Published institution listings will appear here when available."
+          />
+        )}
+      </section>
+
       <section
         className="home-section home-how-it-works"
         id="how-it-works"
@@ -3191,7 +3135,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
         <div className="home-section__heading home-section__heading--centered">
           <div>
             <span className="section-eyebrow">A CLEARER SCHOOL SEARCH</span>
-            <h2 id="home-how-it-works-title">How BoardingEdu works</h2>
+            <h2 id="home-how-it-works-title">How AdmissionTeam works</h2>
           </div>
         </div>
         <ol className="home-how-it-works__steps" ref={howItWorksRef}>
@@ -3267,7 +3211,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
             Open school comparison <ArrowRight size={16} />
           </Link>
           <span className="compare-promo__status" role="status" aria-live="polite">
-            {comparePromoMessage || `${comparedSchools.length} of 3 schools in your comparison`}
+            {comparePromoMessage || `${comparedSchools.length} of ${MAX_COMPARED_SCHOOLS} schools in your comparison`}
           </span>
         </div>
         <div className="compare-promo__marquee">
@@ -3318,7 +3262,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
                   type="button"
                   className={isCompared ? "is-added" : undefined}
                   onClick={() => {
-                    if (!isCompared && comparedSchools.length >= 3) {
+                    if (!isCompared && comparedSchools.length >= MAX_COMPARED_SCHOOLS) {
                       setComparePromoMessage("Remove a school from your comparison before adding another.");
                       return;
                     }
@@ -3702,41 +3646,6 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
         </div>
       </section>
 
-      {(featuredLoading ||
-        Boolean(featuredError) ||
-        featuredCardSchools.length > 0 ||
-        featuredBannerSchools.length === 0) && (
-        <section className="home-section home-section--featured" id="featured">
-          <div className="home-section__heading">
-            <div>
-              <div className="section-eyebrow">A FEW PLACES TO BEGIN</div>
-              <h2>Featured schools</h2>
-            </div>
-
-            <Link href="/schools">
-              Browse the directory <ArrowRight size={15} />
-            </Link>
-          </div>
-
-          {featuredLoading ? (
-            <FeaturedSchoolsSkeleton />
-          ) : featuredError ? (
-            <div className="featured-state featured-state--error" role="alert">
-              {featuredError}
-            </div>
-          ) : featuredCardSchools.length > 0 ? (
-            <FeaturedSchoolMarquee schools={featuredCardSchools} label="Featured schools" />
-          ) : (
-            <EmptyState
-              className="be-empty--compact"
-              icon={Building2}
-              title="Featured schools will appear here"
-              description="Published listings from the directory show up in this row."
-            />
-          )}
-        </section>
-      )}
-
       <CounsellingSection />
 
       <section className="home-section talk-to-us" id="talk-to-us">
@@ -3754,7 +3663,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
           </a>
           <a href={`tel:${SITE_PHONE}`}>
             <span><Phone size={20} /></span>
-            <strong>Call BoardingEdu</strong>
+            <strong>Call AdmissionTeam</strong>
             <small>{SITE_PHONE_DISPLAY}</small>
             <ArrowRight size={16} />
           </a>
@@ -3773,7 +3682,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
             <h2>Are You a School?</h2>
             <p>
               Showcase your school, connect with parents, and manage admission
-              enquiries through BoardingEdu.
+              enquiries through AdmissionTeam.
             </p>
           </div>
 
@@ -3847,7 +3756,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
               )}
             </div>
             <p className="home-faq-contact">
-              Still have a question? <Link href="/contact/">Contact BoardingEdu</Link>
+              Still have a question? <Link href="/contact/">Contact AdmissionTeam</Link>
             </p>
           </div>
         </div>
@@ -4038,7 +3947,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
             <fieldset className="filter-group">
               <legend>School type{schoolType.length ? ` (${schoolType.length})` : ""}</legend>
               <div className="filter-checklist" id="school-type-filter">
-                {(["Day School", "Day Boarding School", "Boarding School"] as const).map((label) => {
+                {(["Day School", "Boarding School"] as const).map((label) => {
                   const rows = schoolTypes.filter((type) =>
                     schoolTypeLabel(type.type_code, type.slug, type.type_name) === label &&
                     (!homeCategory ||
@@ -4047,8 +3956,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
                   const ids = rows.map((type) => type.school_type_id);
                   if (!ids.length) return null;
                   const selected = ids.some((id) => schoolType.includes(id));
-                  // Day Boarding belongs to both families, so a typed or checked
-                  // selection hides only the opposite extreme, never Day Boarding.
+                  // Day Boarding is represented by the Boarding School filter.
                   if (!homeCategory && !selected && filterSelectionFamily &&
                       !rows.some((type) =>
                         homeSchoolCategories(type.type_code, type.slug, type.type_name).includes(filterSelectionFamily))) {
@@ -4369,7 +4277,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
             {!error && !isHomePage && displayResults.length > 0 && schoolView !== "map" && (
               <JsonLd
                 data={itemListJsonLd({
-                  name: search ? `Schools matching “${search}”` : "Schools on BoardingEdu",
+                  name: search ? `Schools matching “${search}”` : "Schools on AdmissionTeam",
                   items: displayResults
                     .slice(0, 20)
                     .map((school) => ({ name: school.school_name, url: schoolHref(school) })),
@@ -4443,7 +4351,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
             <div className="listing-top-picks-cards__heading">
               <span className="section-eyebrow">TOP PICKS</span>
               <h2 id="listing-top-picks-cards-heading">Popular {topSchoolsCategory === "residential-school" ? "boarding" : "day"} schools</h2>
-              <p>Ranked from recent engagement across BoardingEdu, with parent reviews adding a balanced quality signal.</p>
+              <p>Ranked from recent engagement across AdmissionTeam, with parent reviews adding a balanced quality signal.</p>
             </div>
             {topBoardingSchoolsLoading ? (
               <FeaturedSchoolsSkeleton />

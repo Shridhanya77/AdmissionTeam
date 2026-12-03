@@ -24,15 +24,15 @@ export async function generateMetadata({ params }: ArticlePageProps): Promise<Me
   const article = await loadArticle(params.slug);
   if (!article) {
     return pageMetadata({
-      title: "Article not found | BoardingEdu",
-      description: "This BoardingEdu article is not available.",
+      title: "Article not found | AdmissionTeam",
+      description: "This AdmissionTeam article is not available.",
       path: `/blogs/${params.slug}`,
       index: false,
     });
   }
   const title = /boardingedu/i.test(article.meta_title)
     ? article.meta_title
-    : `${article.meta_title} | BoardingEdu`;
+    : `${article.meta_title} | AdmissionTeam`;
   return pageMetadata({
     title,
     description: article.meta_description,
@@ -133,7 +133,7 @@ export default async function BlogArticlePage({ params }: ArticlePageProps) {
           <div dangerouslySetInnerHTML={{ __html: article.content }} />
           <aside className="blogs-cta">
             <h2>Looking for the right school for your child?</h2>
-            <p>Explore schools on BoardingEdu.</p>
+            <p>Explore schools on AdmissionTeam.</p>
             <Link href="/india/">Explore schools</Link>
           </aside>
           <BlogShare url={absoluteUrl(path)} title={article.title} />

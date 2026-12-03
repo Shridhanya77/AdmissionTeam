@@ -18,7 +18,10 @@ from apps.admissions.models import AdmissionEnquiry, Child, CounsellingRequest
 from apps.reviews.models import Review
 from apps.schools.engagement import attach_visitor_cookie, record_school_engagement
 from apps.schools.models import School, SchoolEngagement
-from apps.schools.querysets import public_school_queryset
+from apps.schools.querysets import (
+    public_school_queryset,
+    school_verification_review_queryset,
+)
 from apps.users.models import ParentShortlist, SavedSearch, User
 from apps.users.permissions import IsStaffAdmin, IsVerifiedSchoolAdmin
 from .models import RecentSchoolView
@@ -669,6 +672,7 @@ class AdminDashboardView(APIView):
     def get(self, request):
         schools = School.objects.all()
         public_schools = public_school_queryset()
+        verification_queue = school_verification_review_queryset(schools)
         enquiries = AdmissionEnquiry.objects.all()
         reviews = Review.objects.all()
 
@@ -679,9 +683,7 @@ class AdminDashboardView(APIView):
                 "schools": {
                     "total": schools.count(),
                     "listed": public_schools.count(),
-                    "pending_verification": schools.filter(
-                        verification_status="PENDING"
-                    ).count(),
+                    "pending_verification": verification_queue.count(),
                     "verified": schools.filter(
                         verification_status="VERIFIED"
                     ).count(),
@@ -751,11 +753,12 @@ class AdminDashboardView(APIView):
                         "school_code": school.school_code,
                         "city_name": school.city.city_name,
                         "state_name": school.state.state_name,
+                        "verification_status": school.verification_status,
                         "created_at": school.created_at,
                     }
-                    for school in schools.filter(verification_status="PENDING")
+                    for school in verification_queue
                     .select_related("city", "state")
-                    .order_by("created_at")[:10]
+                    .order_by("-created_at")[:50]
                 ],
                 "recent_enquiries": [
                     _enquiry_row(row)
@@ -783,9 +786,7 @@ class StaffAdminDashboardView(APIView):
                     "reviews_pending": reviews.filter(
                         status=Review.STATUS_PENDING
                     ).count(),
-                    "schools_pending": School.objects.filter(
-                        verification_status="PENDING"
-                    ).count(),
+                    "schools_pending": school_verification_review_queryset().count(),
                     "enquiries_new": enquiries.filter(status="NEW").count(),
                     "enquiries_unassigned": enquiries.filter(
                         Q(assigned_to__isnull=True) & Q(status="NEW")
@@ -830,13 +831,12 @@ class StaffAdminDashboardView(APIView):
                         "school_code": school.school_code,
                         "city_name": school.city.city_name,
                         "state_name": school.state.state_name,
+                        "verification_status": school.verification_status,
                         "created_at": school.created_at,
                     }
-                    for school in School.objects.filter(
-                        verification_status="PENDING"
-                    )
+                    for school in school_verification_review_queryset()
                     .select_related("city", "state")
-                    .order_by("created_at")[:10]
+                    .order_by("-created_at")[:50]
                 ],
             }
         )

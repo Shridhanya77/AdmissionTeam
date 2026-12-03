@@ -4,7 +4,9 @@ from django.test import RequestFactory
 from rest_framework.test import APIClient
 
 from apps.geography.models import City, Country, State
+from apps.colleges.models import College
 from apps.schools.models import Board, School, SchoolType
+from apps.schools.test_support import publish_school
 from apps.users.models import SchoolAdminProfile, User
 
 from .admin import ReviewAdmin
@@ -89,7 +91,7 @@ class ReviewApiTests(TestCase):
             type_code="DAY-BOARDING",
             defaults={"type_name": "Day Boarding", "slug": "day-boarding"},
         )
-        cls.school = School.objects.create(
+        cls.school = publish_school(School.objects.create(
             school_code="REV002",
             school_name="API Review School",
             slug="api-review-school",
@@ -98,10 +100,10 @@ class ReviewApiTests(TestCase):
             state=cls.state,
             city=cls.city,
             address="Bengaluru",
-        )
+        ))
         cls.school.school_types.add(cls.school_type, cls.day_boarding_school_type)
         cls.school.boards.add(cls.board)
-        cls.boarding_school = School.objects.create(
+        cls.boarding_school = publish_school(School.objects.create(
             school_code="REV003",
             school_name="Boarding Review School",
             slug="boarding-review-school",
@@ -109,7 +111,7 @@ class ReviewApiTests(TestCase):
             state=cls.state,
             city=cls.city,
             address="Bengaluru",
-        )
+        ))
         cls.boarding_school.school_types.add(cls.boarding_school_type)
         cls.parent = User.objects.create_user(
             username="parent2", password="testpass123", role=User.ROLE_PARENT
@@ -162,6 +164,41 @@ class ReviewApiTests(TestCase):
         self.assertEqual(review.author_name, "parent2")
         self.assertEqual(review.academics_rating, 4)
         self.assertEqual(review.facilities_rating, 5)
+
+    def test_authenticated_parent_can_review_a_college(self):
+        college = College.objects.create(
+            college_code="REVIEW-CLG-001",
+            college_name="Review Test Engineering College",
+            slug="review-test-engineering-college",
+            country=self.country,
+            state=self.state,
+            city=self.city,
+            status=True,
+            verification_status="VERIFIED",
+        )
+        self.client.force_authenticate(self.parent)
+        response = self.client.post(
+            "/api/reviews/",
+            {
+                "college": str(college.college_id),
+                "rating": 4,
+                "reviewer_role": "STUDENT",
+                "title": "Good academics",
+            },
+        )
+
+        self.assertEqual(response.status_code, 201, response.data)
+        review = Review.objects.get()
+        self.assertEqual(review.college, college)
+        self.assertEqual(review.reviewer_role, Review.REVIEWER_STUDENT)
+
+        summary = self.client.get(
+            "/api/reviews/summary/",
+            {"college": str(college.college_id)},
+        )
+        self.assertEqual(summary.status_code, 200, summary.data)
+        self.assertEqual(summary.data["college_id"], str(college.college_id))
+        self.assertEqual(summary.data["review_count"], 0)
 
     def test_duplicate_review_for_same_school_is_rejected(self):
         Review.objects.create(

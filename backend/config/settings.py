@@ -77,7 +77,9 @@ if _railway_static:
 # Apps / middleware
 # ----------------------------------------------------------------------------
 INSTALLED_APPS = [
-    'jazzmin',
+    'unfold',
+    'unfold.contrib.filters',
+    'unfold.contrib.forms',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -107,66 +109,101 @@ INSTALLED_APPS = [
     'apps.blogs.apps.BlogsConfig',
 ]
 
-JAZZMIN_SETTINGS = {
-    "site_title": "AdmissionTeam Admin",
-    "site_header": "AdmissionTeam Admin",
-    "site_brand": "AdmissionTeam",
-    "site_logo": "admin/img/boardingedu-logo.jpeg",
-    "login_logo": "admin/img/boardingedu-logo.jpeg",
-    "welcome_sign": "Welcome to the AdmissionTeam administration panel",
-    "copyright": "AdmissionTeam",
-    "search_model": "schools.School",
-    "topmenu_links": [
-        {"name": "Dashboard", "url": "admin:index", "icon": "fas fa-chart-line"},
-        {"model": "schools.School", "icon": "fas fa-school"},
-        {"model": "admissions.AdmissionEnquiry", "icon": "fas fa-envelope"},
-        {"model": "reviews.Review", "icon": "fas fa-star"},
-    ],
-    "show_sidebar": True,
-    "navigation_expanded": True,
-    "order_with_respect_to": [
-        "schools", "colleges", "admissions", "reviews", "users",
-        "geography", "fees", "search", "dashboards", "guides", "blogs",
-    ],
-    "icons": {
-        "schools": "fas fa-school",
-        "schools.school": "fas fa-school",
-        "colleges": "fas fa-university",
-        "colleges.collegedetail": "fas fa-university",
-        "colleges.collegeprogram": "fas fa-graduation-cap",
-        "colleges.collegeplacement": "fas fa-briefcase",
-        "colleges.collegecutoff": "fas fa-chart-bar",
-        "admissions": "fas fa-user-graduate",
-        "admissions.admissionenquiry": "fas fa-envelope",
-        "reviews": "fas fa-star",
-        "reviews.review": "fas fa-comment-dots",
-        "users": "fas fa-users",
-        "users.user": "fas fa-user",
-        "geography": "fas fa-globe-asia",
-        "fees": "fas fa-money-bill-wave",
-        "search": "fas fa-search",
-        "dashboards": "fas fa-chart-pie",
-        "guides": "fas fa-book-open",
-        "blogs": "fas fa-newspaper",
-        "blogs.blogpost": "fas fa-newspaper",
-        "blogs.blogcategory": "fas fa-folder",
+UNFOLD = {
+    "SITE_HEADER": "AdmissionTeam",
+    "SITE_TITLE": "AdmissionTeam Administration",
+    "SITE_URL": "/",
+    "SITE_SYMBOL": "school",
+    "SITE_LOGO": "/static/admin/img/admissionteam-logo.png",
+    "SITE_ICON": "/static/admin/img/admissionteam-icon.svg",
+    "SHOW_LANGUAGES": False,
+    "SHOW_HISTORY": True,
+    "SHOW_VIEW_ON_SITE": True,
+    "DASHBOARD_CALLBACK": None,
+    "THEME": "enterprise",
+    "BORDER_RADIUS": "12px",
+    "COLORS": {
+        "primary": {
+            "50": "238 248 243",
+            "100": "214 235 222",
+            "200": "169 211 185",
+            "300": "118 178 145",
+            "400": "70 137 99",
+            "500": "31 107 69",
+            "600": "24 86 55",
+            "700": "21 67 45",
+            "800": "18 51 36",
+            "900": "14 38 28",
+            "950": "7 24 17",
+        },
+        "secondary": {
+            "50": "253 251 242",
+            "100": "248 242 214",
+            "200": "238 224 166",
+            "300": "219 194 112",
+            "400": "190 154 65",
+            "500": "166 124 38",
+            "600": "135 97 31",
+            "700": "105 76 28",
+            "800": "78 58 27",
+            "900": "54 43 24",
+            "950": "31 26 16",
+        },
     },
-    "related_modal_active": True,
-    "show_ui_builder": False,
-    "show_theme_chooser": True,
-    "changeform_format": "horizontal_tabs",
-}
-
-JAZZMIN_UI_TWEAKS = {
-    "navbar": "navbar-white navbar-light",
-    "navbar_fixed": True,
-    "sidebar": "sidebar-dark-navy",
-    "sidebar_fixed": True,
-    "sidebar_nav_compact_style": True,
-    "sidebar_nav_child_indent": True,
-    "accent": "accent-orange",
-    "theme": "default",
-    "default_theme_mode": "light",
+    "SIDEBAR": {
+        "show_search": True,
+        "show_all_applications": False,
+        "navigation": [
+        {
+            "title": "DASHBOARD",
+            "separator": True,
+            "items": [
+                {"title": "Overview", "icon": "dashboard", "link": "/admin/"},
+                {"title": "Analytics", "icon": "analytics", "link": "/admin/"},
+            ],
+        },
+        {
+            "title": "INSTITUTION MANAGEMENT",
+            "separator": True,
+            "items": [
+                {"title": "All Institutions", "icon": "school", "link": "/admin/schools/school/"},
+                {"title": "Colleges", "icon": "account_balance", "link": "/admin/colleges/college/"},
+                {"title": "College Programs", "icon": "menu_book", "link": "/admin/colleges/collegeprogram/"},
+            ],
+        },
+        {
+            "title": "VERIFICATION",
+            "separator": True,
+            "items": [
+                {"title": "Pending Verification", "icon": "pending_actions", "link": "/admin/schools/school/?verification_status__exact=PENDING"},
+                {"title": "College Review Queue", "icon": "pending_actions", "link": "/admin/colleges/college/verification-queue/"},
+                {"title": "Verified Institutions", "icon": "verified", "link": "/admin/schools/school/?verification_status__exact=VERIFIED"},
+            ],
+        },
+        {
+            "title": "USER MANAGEMENT",
+            "separator": True,
+            "items": [
+                {"title": "Users", "icon": "group", "link": "/admin/users/user/"},
+                {"title": "School Admins", "icon": "badge", "link": "/admin/users/schooladminprofile/"},
+                {"title": "Staff Admins", "icon": "admin_panel_settings", "link": "/admin/users/staffadminprofile/"},
+                {"title": "Groups", "icon": "groups", "link": "/admin/auth/group/"},
+            ],
+        },
+        {
+            "title": "SYSTEM",
+            "separator": True,
+            "items": [
+                {"title": "Activity Logs", "icon": "history", "link": "/admin/admin/logentry/"},
+                {"title": "Django Administration", "icon": "settings", "link": "/admin/"},
+                {"title": "Reports and Exports", "icon": "download", "link": "/admin/reports/"},
+            ],
+        },
+        ],
+    },
+    "STYLES": [
+        "/static/admin/css/admissionteam-unfold.css",
+    ],
 }
 
 MIDDLEWARE = [
@@ -186,12 +223,11 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = 'config.urls'
-# APP_DIRS is off because loaders are set explicitly. The Jazzmin loader
-# rewrites one admin template reference that manifest storage cannot hash.
-# See config.staticfiles.JazzminAppDirectoriesLoader.
+# APP_DIRS is off because loaders are set explicitly for manifest-safe static
+# templates and custom AdmissionTeam admin overrides.
 _template_loaders = [
     "django.template.loaders.filesystem.Loader",
-    "config.staticfiles.JazzminAppDirectoriesLoader",
+    "django.template.loaders.app_directories.Loader",
 ]
 if not DEBUG:
     _template_loaders = [
@@ -272,7 +308,7 @@ _static_dir = BASE_DIR / 'static'
 STATICFILES_DIRS = [_static_dir] if _static_dir.is_dir() else []
 STATICFILES_FINDERS = [
     "django.contrib.staticfiles.finders.FileSystemFinder",
-    "config.staticfiles.JazzminAwareAppDirectoriesFinder",
+    "django.contrib.staticfiles.finders.AppDirectoriesFinder",
 ]
 
 # Accepts either the short R2_* names or the CLOUDFLARE_R2_* names.
@@ -439,7 +475,7 @@ if not DEBUG:
     # Preload is hard to undo, so it is opt-in
     SECURE_HSTS_PRELOAD = os.getenv("SECURE_HSTS_PRELOAD", "False").lower() == "true"
 
-# Jazzmin's related-object dialogs load admin forms in same-origin iframes.
+# Related-object dialogs load admin forms in same-origin iframes.
 X_FRAME_OPTIONS = "SAMEORIGIN"
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
@@ -600,6 +636,10 @@ OTP_EXPIRY_SECONDS = int(os.getenv("OTP_EXPIRY_SECONDS", "300"))
 OTP_RESEND_COOLDOWN = int(os.getenv("OTP_RESEND_COOLDOWN", "60"))
 OTP_MAX_ATTEMPTS = int(os.getenv("OTP_MAX_ATTEMPTS", "5"))
 OTP_BACKEND = os.getenv("OTP_BACKEND", "redis").strip().lower()
+OTP_DEV_DELIVERY = (
+    os.getenv("OTP_DEV_DELIVERY", "").strip().lower() in {"1", "true", "yes"}
+    or (DEBUG and os.getenv("OTP_DEV_DELIVERY", "").strip().lower() not in {"0", "false", "no"})
+)
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/")
 EMAIL_PROVIDER = os.getenv("EMAIL_PROVIDER", "resend").strip().lower()
 OTP_EMAIL_PROVIDER = os.getenv("OTP_EMAIL_PROVIDER", "auto").strip().lower()

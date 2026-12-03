@@ -5,6 +5,7 @@ from rest_framework.test import APIClient
 
 from apps.geography.models import City, Country, State
 from apps.schools.models import School, SchoolType
+from apps.schools.test_support import publish_school
 
 
 class SchoolSuggestionTests(TestCase):
@@ -26,7 +27,7 @@ class SchoolSuggestionTests(TestCase):
             city_name="Bengaluru",
             slug=f"bengaluru-{code.lower()}",
         )
-        return School.objects.create(
+        return publish_school(School.objects.create(
             school_code=code,
             school_name=name,
             slug=slug,
@@ -34,7 +35,7 @@ class SchoolSuggestionTests(TestCase):
             state=state,
             city=city,
             address="Bengaluru",
-        )
+        ))
 
     def test_suggestions_return_all_school_types_for_canonical_profile_urls(self):
         country = Country.objects.create(
@@ -54,7 +55,7 @@ class SchoolSuggestionTests(TestCase):
             city_name="Bengaluru",
             slug="bengaluru",
         )
-        school = School.objects.create(
+        school = publish_school(School.objects.create(
             school_code="SEARCH001",
             school_name="Boarding Search School",
             slug="boarding-search-school",
@@ -62,7 +63,7 @@ class SchoolSuggestionTests(TestCase):
             state=state,
             city=city,
             address="Bengaluru",
-        )
+        ))
         boarding_type, _ = SchoolType.objects.get_or_create(
             type_code="FULL-BOARDING",
             defaults={"type_name": "Full Boarding", "slug": "full-boarding"},

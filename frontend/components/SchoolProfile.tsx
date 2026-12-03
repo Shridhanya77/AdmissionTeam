@@ -51,7 +51,7 @@ import SchoolReviews from "./SchoolReviews";
 import SchoolTravelPanel from "./SchoolTravelPanel";
 import ReadMore from "./ReadMore";
 import type { SchoolSectionId } from "@/lib/school-sections";
-import { SITE_PHONE } from "@/lib/site";
+import { publicBrandText, SITE_PHONE } from "@/lib/site";
 
 async function loadReviewData(schoolId: string): Promise<{
   reviews: ReviewListItem[];
@@ -205,6 +205,8 @@ export default async function SchoolProfile({
 }) {
   const schoolImage = publicSchoolImageUrl(school.school_logo_url);
   const heroBackground = schoolCoverImageUrl(school);
+  const schoolAbout = publicBrandText(school.about?.trim() ?? "");
+  const schoolTagline = publicBrandText(school.tagline ?? "");
   const selectedBoard = school.boards_detail.length === 1
     ? school.boards_detail[0]
     : school.boards_detail.find((board) => board.board_id === selectedBoardId) ?? null;
@@ -372,11 +374,17 @@ export default async function SchoolProfile({
           <span>/</span><span aria-current="page">{school.school_name}</span>
         </nav>
 
-        <section
-          className="school-detail__hero school-hero-card"
-          style={{ backgroundImage: `url(${heroBackground || "/school-cover-fallback.svg"})` }}
-        >
-          <div className="school-hero-card__veil">
+        <section className="school-detail__hero school-detail__hero--split school-hero-card">
+          <div className="school-detail__cover">
+            <Image
+              src={heroBackground || "/school-cover-fallback.svg"}
+              alt={`${school.school_name} campus`}
+              fill
+              priority
+              sizes="(max-width: 700px) 100vw, 45vw"
+              unoptimized
+            />
+          </div>
           <div className="school-detail__intro">
             {schoolImage ? (
               <Image
@@ -420,7 +428,7 @@ export default async function SchoolProfile({
               </div>
             </div>
             <div className="school-detail__actions">
-              <a className="detail-button detail-button--primary" href={`tel:${SITE_PHONE}`} aria-label={`Call BoardingEdu about ${school.school_name}`}>
+              <a className="detail-button detail-button--primary" href={`tel:${SITE_PHONE}`} aria-label={`Call AdmissionTeam about ${school.school_name}`}>
                 <Phone size={16} /> Call
               </a>
               <SchoolEnquiryButton className="detail-button">
@@ -429,7 +437,6 @@ export default async function SchoolProfile({
               <SchoolProfileActions school={school} />
             </div>
           </div>
-          </div>
         </section>
 
         <SchoolProfileNavigation
@@ -437,12 +444,12 @@ export default async function SchoolProfile({
           schoolName={school.school_name}
           city={cityName}
           overviewDescription={(
-            (school.tagline || school.about?.replace(/\s+/g, " ").trim())
+            (schoolTagline || schoolAbout.replace(/\s+/g, " ").trim())
               ? `${school.school_name} is a ${
                   school.school_types_detail.length
                     ? school.school_types_detail.map((type) => schoolTypeLabel(type.type_code, type.slug, type.type_name).toLowerCase()).join(" and ")
                     : "school"
-                } in ${cityName}, ${stateName}. ${school.tagline || school.about?.replace(/\s+/g, " ").trim()}`
+                } in ${cityName}, ${stateName}. ${schoolTagline || schoolAbout.replace(/\s+/g, " ").trim()}`
               : `Explore ${school.school_name}, a ${
                   school.school_types_detail.length
                     ? school.school_types_detail.map((type) => schoolTypeLabel(type.type_code, type.slug, type.type_name).toLowerCase()).join(" and ")
@@ -464,7 +471,7 @@ export default async function SchoolProfile({
               </div>
               <ReadMore
                 text={
-                  school.about?.trim()
+                  schoolAbout
                     || `${school.school_name} is a ${
                       school.school_types_detail.length
                         ? school.school_types_detail.map((type) => schoolTypeLabel(type.type_code, type.slug, type.type_name).toLowerCase()).join(" and ")
@@ -683,7 +690,7 @@ export default async function SchoolProfile({
                   <p>The details families check first.</p>
                 </div>
               </div>
-              {school.tagline && <p className="school-detail__tagline">{school.tagline}</p>}
+              {schoolTagline && <p className="school-detail__tagline">{schoolTagline}</p>}
               <dl className="school-quick-stats school-quick-stats--side">
                 {quickStats.map(({ label, value, icon: Icon }) => (
                   <div className="school-quick-stat" key={label}>
@@ -753,7 +760,7 @@ export default async function SchoolProfile({
                 </Link>
               </section>
             )}
-            <p className="school-detail__disclaimer">BoardingEdu shares directory information for discovery. Please verify fees, admission requirements, and facilities with the school.</p>
+            <p className="school-detail__disclaimer">AdmissionTeam shares directory information for discovery. Please verify fees, admission requirements, and facilities with the school.</p>
           </aside>
         </div>
 
@@ -849,7 +856,7 @@ export default async function SchoolProfile({
         <a
           className="school-sticky-cta__call"
           href={`tel:${SITE_PHONE}`}
-          aria-label={`Call BoardingEdu about ${school.school_name}`}
+          aria-label={`Call AdmissionTeam about ${school.school_name}`}
         >
           <Phone size={17} aria-hidden /> Call
         </a>

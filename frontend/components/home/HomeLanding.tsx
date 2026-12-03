@@ -122,7 +122,7 @@ export default function HomeLanding({
         <div className="home-section__heading home-section__heading--centered">
           <div>
             <div className="section-eyebrow">SIMPLE PROCESS</div>
-            <h2>How BoardingEdu Works</h2>
+            <h2>How AdmissionTeam Works</h2>
             <p className="home-lead">
               From first search to confirmed admission — a streamlined journey built entirely for
               parents.
@@ -185,7 +185,7 @@ export default function HomeLanding({
         <div className="home-section__heading home-section__heading--centered">
           <div>
             <div className="section-eyebrow">WHY US</div>
-            <h2>Why Parents Across Globally Trust BoardingEdu</h2>
+            <h2>Why Parents Across Globally Trust AdmissionTeam</h2>
             <p className="home-lead">
               A unique blend of verified data, technology, and personalised human support — making
               us World&apos;s most trusted platform.
@@ -238,7 +238,7 @@ export default function HomeLanding({
             <h2>Are You a School?</h2>
             <p>
               Showcase your school, connect with parents, and manage admission enquiries through
-              BoardingEdu.
+              AdmissionTeam.
             </p>
           </div>
           <div className="school-cta__actions">

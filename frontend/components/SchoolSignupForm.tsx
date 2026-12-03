@@ -45,6 +45,11 @@ type FormState = {
   password_confirm: string;
 };
 
+type InstitutionCategory =
+  | "BOARDING_SCHOOL"
+  | "ENGINEERING_COLLEGE"
+  | "MANAGEMENT_COLLEGE";
+
 const EMPTY: FormState = {
   school_name: "",
   city: "",
@@ -76,6 +81,8 @@ export default function SchoolSignupForm() {
   const { registerSchool, clearError } = useAuth();
 
   const [form, setForm] = useState<FormState>(EMPTY);
+  const [institutionCategory, setInstitutionCategory] =
+    useState<InstitutionCategory>("BOARDING_SCHOOL");
   const [boards, setBoards] = useState<BoardListItem[]>([]);
   const [schoolTypes, setSchoolTypes] = useState<SchoolTypeListItem[]>([]);
   const [cities, setCities] = useState<CityListItem[]>([]);
@@ -88,6 +95,14 @@ export default function SchoolSignupForm() {
   const [turnstileToken, setTurnstileToken] = useState("");
 
   useEffect(() => {
+    const requestedType = new URLSearchParams(window.location.search).get("type");
+    if (
+      requestedType === "ENGINEERING_COLLEGE" ||
+      requestedType === "MANAGEMENT_COLLEGE"
+    ) {
+      setInstitutionCategory(requestedType);
+    }
+
     let cancelled = false;
     Promise.all([
       schools.boards().then((page) => fetchAllPages(page)),
@@ -115,6 +130,13 @@ export default function SchoolSignupForm() {
       cancelled = true;
     };
   }, []);
+
+  const isBoardingSchool = institutionCategory === "BOARDING_SCHOOL";
+  const institutionLabel = isBoardingSchool
+    ? "school"
+    : institutionCategory === "ENGINEERING_COLLEGE"
+      ? "engineering college"
+      : "management college";
 
   const citiesByState = useMemo(() => {
     const groups = new Map<string, CityListItem[]>();
@@ -145,22 +167,22 @@ export default function SchoolSignupForm() {
     clearError?.();
 
     if (!form.school_name.trim() || !form.city || !form.address.trim()) {
-      setFormError("School name, city and address are required.");
+      setFormError("Institution name, city and address are required.");
       return;
     }
     if (!form.contact_full_name.trim()) {
-      setFormError("Please add the name of the person we should verify the school with.");
+      setFormError("Please add the administrator contact we should verify the institution with.");
       return;
     }
     if (!form.username.trim() || !form.email.trim() || !form.phone.trim()) {
-      setFormError("Username, email and phone are required for the school login.");
+      setFormError("Username, email and phone are required for the administrator login.");
       return;
     }
     if (
       !isValidEmailAddress(form.email) ||
       (form.school_email.trim() && !isValidEmailAddress(form.school_email))
     ) {
-      setFormError("Enter a valid email address for the school account and contact.");
+      setFormError("Enter a valid email address for the administrator account and institution contact.");
       return;
     }
     const normalizedPhone = normalizePhoneNumber(form.phone);
@@ -169,7 +191,7 @@ export default function SchoolSignupForm() {
       return;
     }
     if (form.school_phone.trim() && !normalizePhoneNumber(form.school_phone)) {
-      setFormError("Enter the school country code followed by exactly 10 phone number digits.");
+      setFormError("Enter the institution country code followed by exactly 10 phone number digits.");
       return;
     }
     if (form.password.length < 8) {
@@ -180,10 +202,15 @@ export default function SchoolSignupForm() {
       setFormError("Passwords do not match.");
       return;
     }
+    if (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() && !turnstileToken) {
+      setFormError("Complete the Cloudflare security verification before continuing.");
+      return;
+    }
 
     setSubmitting(true);
     try {
       await registerSchool({
+        institution_category: institutionCategory,
         school_name: form.school_name.trim(),
         city: form.city,
         address: form.address.trim(),
@@ -191,8 +218,8 @@ export default function SchoolSignupForm() {
         school_phone: form.school_phone.trim() || undefined,
         school_email: form.school_email.trim() || undefined,
         established_year: form.established_year ? Number(form.established_year) : null,
-        boards: selectedBoards,
-        school_types: selectedTypes,
+        boards: isBoardingSchool ? selectedBoards : [],
+        school_types: isBoardingSchool ? selectedTypes : [],
         contact_full_name: form.contact_full_name.trim(),
         designation: form.designation.trim() || undefined,
         username: form.username.trim(),
@@ -218,15 +245,15 @@ export default function SchoolSignupForm() {
   return (
     <main className="account-page">
       <Link className="account-page__back" href="/">
-        <ArrowLeft size={16} /> Back to BoardingEdu
+        <ArrowLeft size={16} /> Back to AdmissionTeam
       </Link>
 
       <section className="account-card account-card--wide">
-        <span className="section-eyebrow">REGISTER YOUR SCHOOL</span>
-        <h1>List your school on BoardingEdu.</h1>
+        <span className="section-eyebrow">REGISTER YOUR INSTITUTION</span>
+        <h1>List your {institutionLabel} on AdmissionTeam.</h1>
         <p className="account-card__intro">
-          Create your school profile and login. An admin verifies the school before the
-          dashboard becomes available.
+          Share your institution and administrator details. Our team verifies each
+          profile before it becomes publicly listed.
         </p>
 
         <form className="account-form account-form--grid" onSubmit={onSubmit} noValidate>
@@ -237,15 +264,38 @@ export default function SchoolSignupForm() {
             </div>
           )}
 
+          <fieldset className="school-signup__choices">
+            <legend>Institution type</legend>
+            <div className="school-signup__chips">
+              {([
+                ["BOARDING_SCHOOL", "Boarding school"],
+                ["ENGINEERING_COLLEGE", "Engineering college"],
+                ["MANAGEMENT_COLLEGE", "Management college"],
+              ] as const).map(([category, label]) => (
+                <label className="school-signup__chip" key={category}>
+                  <input
+                    type="radio"
+                    name="institution_category"
+                    value={category}
+                    checked={institutionCategory === category}
+                    onChange={() => setInstitutionCategory(category)}
+                    disabled={submitting}
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
           <label className="field">
-            <span className="field__label">School name <em>*</em></span>
+            <span className="field__label">{isBoardingSchool ? "School" : "College"} name <em>*</em></span>
             <span className="field__wrap">
               <Building2 size={18} className="field__icon" aria-hidden />
               <input
                 type="text"
                 value={form.school_name}
                 onChange={(event) => setField("school_name", event.target.value)}
-                placeholder="e.g. Doon Public School"
+                placeholder={isBoardingSchool ? "e.g. Doon Public School" : "e.g. National Institute of Technology"}
                 disabled={submitting}
                 required
               />
@@ -264,7 +314,7 @@ export default function SchoolSignupForm() {
                 disabled={submitting}
                 required
               >
-                <option value="">Select the school city</option>
+                <option value="">Select the institution city</option>
                 {citiesByState.map(([stateName, stateCities]) => (
                   <optgroup key={stateName} label={stateName}>
                     {stateCities.map((city) => (
@@ -315,7 +365,7 @@ export default function SchoolSignupForm() {
 
           <div className="row-2">
             <label className="field">
-              <span className="field__label">School phone</span>
+              <span className="field__label">{isBoardingSchool ? "School" : "College"} phone</span>
               <span className="field__wrap">
                 <Phone size={18} className="field__icon" aria-hidden />
                 <input
@@ -328,7 +378,7 @@ export default function SchoolSignupForm() {
               </span>
             </label>
             <label className="field">
-              <span className="field__label">School email</span>
+              <span className="field__label">{isBoardingSchool ? "School" : "College"} email</span>
               <span className="field__wrap">
                 <Mail size={18} className="field__icon" aria-hidden />
                 <input
@@ -358,7 +408,7 @@ export default function SchoolSignupForm() {
             </span>
           </label>
 
-          <fieldset className="school-signup__choices">
+          {isBoardingSchool && <fieldset className="school-signup__choices">
             <legend>Education boards offered</legend>
             <div className="school-signup__chips">
               {boards.map((board) => (
@@ -376,9 +426,9 @@ export default function SchoolSignupForm() {
               ))}
               {boards.length === 0 && <p className="empty-state">Boards could not be loaded.</p>}
             </div>
-          </fieldset>
+          </fieldset>}
 
-          <fieldset className="school-signup__choices">
+          {isBoardingSchool && <fieldset className="school-signup__choices">
             <legend>School types</legend>
             <div className="school-signup__chips">
               {schoolTypes.map((type) => (
@@ -398,13 +448,13 @@ export default function SchoolSignupForm() {
                 <p className="empty-state">School types could not be loaded.</p>
               )}
             </div>
-          </fieldset>
+          </fieldset>}
 
           <hr className="school-signup__divider" />
 
           <div className="row-2">
             <label className="field">
-              <span className="field__label">Contact person <em>*</em></span>
+              <span className="field__label">Administrator contact <em>*</em></span>
               <span className="field__wrap">
                 <UserRound size={18} className="field__icon" aria-hidden />
                 <input
@@ -536,11 +586,11 @@ export default function SchoolSignupForm() {
 
           <button type="submit" className="primary-button" disabled={submitting}>
             <ShieldCheck size={16} />
-            {submitting ? "Submitting registration…" : "Register school for verification"}
+            {submitting ? "Submitting registration…" : `Register ${institutionLabel} for verification`}
           </button>
 
           <p className="account-card__hint">
-            Already verified? <Link href="/login">Log in to your dashboard</Link>.
+            Already registered? <Link href="/login">Log in to your dashboard</Link>.
             Looking for a parent account? <Link href="/signup">Sign up as a parent</Link>.
           </p>
         </form>

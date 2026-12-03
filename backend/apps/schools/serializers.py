@@ -1,7 +1,11 @@
+import uuid
+
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.utils.text import slugify
 from rest_framework import serializers
 
+from apps.colleges.models import College, CollegeCategory, CollegeCategoryAssignment
 from apps.contact_validation import normalize_phone_number
 from apps.turnstile import verify_turnstile
 from apps.geography.models import City
@@ -27,6 +31,18 @@ from .models import (
     SchoolFAQ,
     FeaturedPromotion,
 )
+
+
+def captured_source_fee_text(note):
+    """Return the amount quoted by an import note, or the note itself."""
+    prefix = "CollegeDekho lists "
+    text = note or ""
+    if text.startswith(prefix) and text[len(prefix):].startswith("'"):
+        quoted = text[len(prefix) + 1:]
+        end = quoted.find("';")
+        if end > 0:
+            return quoted[:end]
+    return text
 
 
 def featured_promotion_payload(school, request):
@@ -236,7 +252,28 @@ class FacilityDetailSerializer(serializers.ModelSerializer):
 # SCHOOL — LIST
 # ======================================================================
 
-class SchoolListSerializer(SchoolMediaUrlMixin, serializers.ModelSerializer):
+class SchoolInstitutionCategoryFieldsMixin:
+    def get_institution_categories(self, obj):
+        categories = {link.category for link in obj.category_links.all()}
+        if obj.institution_category:
+            categories.add(obj.institution_category)
+        return [
+            category
+            for category, _label in School.INSTITUTION_CATEGORY_CHOICES
+            if category in categories
+        ]
+
+    def get_institution_category_display(self, obj):
+        labels = dict(School.INSTITUTION_CATEGORY_CHOICES)
+        categories = self.get_institution_categories(obj)
+        return ", ".join(labels[category] for category in categories) or ""
+
+
+class SchoolListSerializer(
+    SchoolInstitutionCategoryFieldsMixin,
+    SchoolMediaUrlMixin,
+    serializers.ModelSerializer,
+):
     country_id = serializers.UUIDField(
         source='country.country_id',
         read_only=True,
@@ -307,6 +344,12 @@ class SchoolListSerializer(SchoolMediaUrlMixin, serializers.ModelSerializer):
         source='get_gender_display',
         read_only=True,
     )
+    ownership_type = serializers.CharField(read_only=True, allow_blank=True)
+    ownership_type_display = serializers.CharField(
+        source='get_ownership_type_display',
+        read_only=True,
+        allow_blank=True,
+    )
     verification_status = serializers.CharField(
         source='get_verification_status_display',
         read_only=True,
@@ -323,16 +366,15 @@ class SchoolListSerializer(SchoolMediaUrlMixin, serializers.ModelSerializer):
     communication_rating = serializers.FloatField(read_only=True, allow_null=True)
     grades_range = serializers.SerializerMethodField()
     promotion = serializers.SerializerMethodField()
-    institution_category_display = serializers.CharField(
-        source='get_institution_category_display',
-        read_only=True,
-    )
+    institution_categories = serializers.SerializerMethodField()
+    institution_category_display = serializers.SerializerMethodField()
 
     class Meta:
         model = School
         fields = [
             'school_id',
             'institution_category',
+            'institution_categories',
             'institution_category_display',
             'school_code',
             'school_name',
@@ -376,6 +418,8 @@ class SchoolListSerializer(SchoolMediaUrlMixin, serializers.ModelSerializer):
             'annual_fee',
 
             'gender',
+            'ownership_type',
+            'ownership_type_display',
             'verification_status',
 
             'pincode',
@@ -520,7 +564,11 @@ class SchoolVideoListSerializer(SchoolMediaUrlMixin, serializers.ModelSerializer
 # SCHOOL — DETAIL
 # ======================================================================
 
-class SchoolDetailSerializer(SchoolMediaUrlMixin, serializers.ModelSerializer):
+class SchoolDetailSerializer(
+    SchoolInstitutionCategoryFieldsMixin,
+    SchoolMediaUrlMixin,
+    serializers.ModelSerializer,
+):
     is_featured = serializers.BooleanField(read_only=True)
 
     country_detail = CountryListSerializer(
@@ -562,6 +610,12 @@ class SchoolDetailSerializer(SchoolMediaUrlMixin, serializers.ModelSerializer):
     board_detail = serializers.SerializerMethodField()
     school_type = serializers.SerializerMethodField()
     school_type_detail = serializers.SerializerMethodField()
+    ownership_type = serializers.CharField(read_only=True, allow_blank=True)
+    ownership_type_display = serializers.CharField(
+        source='get_ownership_type_display',
+        read_only=True,
+        allow_blank=True,
+    )
 
     grades_offered_detail = serializers.SerializerMethodField()
     school_image_url = serializers.SerializerMethodField()
@@ -573,19 +627,16 @@ class SchoolDetailSerializer(SchoolMediaUrlMixin, serializers.ModelSerializer):
     review_count = serializers.SerializerMethodField()
     seo_keywords = serializers.SerializerMethodField()
     promotion = serializers.SerializerMethodField()
-    institution_category_display = serializers.CharField(
-        source='get_institution_category_display',
-        read_only=True,
-    )
-    college_detail = serializers.SerializerMethodField()
-    college_programs = serializers.SerializerMethodField()
-    college_placements = serializers.SerializerMethodField()
+    institution_categories = serializers.SerializerMethodField()
+    institution_category_display = serializers.SerializerMethodField()
+    boarding_profile = serializers.SerializerMethodField()
 
     class Meta:
         model = School
         fields = [
             'school_id',
             'institution_category',
+            'institution_categories',
             'institution_category_display',
             'school_code',
             'school_name',
@@ -615,6 +666,8 @@ class SchoolDetailSerializer(SchoolMediaUrlMixin, serializers.ModelSerializer):
             'school_type_detail',
 
             'gender',
+            'ownership_type',
+            'ownership_type_display',
             'established_year',
             'student_teacher_ratio',
             'pincode',
@@ -645,9 +698,7 @@ class SchoolDetailSerializer(SchoolMediaUrlMixin, serializers.ModelSerializer):
             'admission_resources_detail',
             'photos_detail',
             'videos_detail',
-            'college_detail',
-            'college_programs',
-            'college_placements',
+            'boarding_profile',
         ]
 
         read_only_fields = [
@@ -831,35 +882,37 @@ class SchoolDetailSerializer(SchoolMediaUrlMixin, serializers.ModelSerializer):
             )
         return SchoolVideoListSerializer(videos, many=True, context=self.context).data
 
-    def get_college_detail(self, obj):
+    def get_boarding_profile(self, obj):
+        if obj.institution_category != School.CATEGORY_BOARDING_SCHOOL:
+            return None
         try:
-            detail = getattr(obj, 'college_detail', None)
-            if detail is None:
-                return None
-            from apps.colleges.serializers import CollegeDetailSerializer
-            return CollegeDetailSerializer(detail).data
+            profile = obj.boarding_profile
         except Exception:
             return None
-
-    def get_college_programs(self, obj):
-        if obj.institution_category == School.CATEGORY_BOARDING_SCHOOL:
-            return []
-        try:
-            programs = obj.college_programs.filter(is_active=True)
-            from apps.colleges.serializers import CollegeProgramSerializer
-            return CollegeProgramSerializer(programs, many=True).data
-        except Exception:
-            return []
-
-    def get_college_placements(self, obj):
-        if obj.institution_category == School.CATEGORY_BOARDING_SCHOOL:
-            return []
-        try:
-            placements = obj.college_placements.all()
-            from apps.colleges.serializers import CollegePlacementSerializer
-            return CollegePlacementSerializer(placements, many=True).data
-        except Exception:
-            return []
+        source = getattr(profile, "fact_source", None)
+        if source is None or source.verification_status != "VERIFIED":
+            return None
+        payload = {
+            "boarding_pattern": profile.get_boarding_pattern_display() if profile.boarding_pattern else "",
+            "hostel_available": profile.hostel_available,
+            "hostel_capacity": profile.hostel_capacity,
+            "accommodation_notes": profile.accommodation_notes,
+            "meals_provided": profile.meals_provided,
+            "meals_notes": profile.meals_notes,
+            "medical_support_available": profile.medical_support_available,
+            "safety_notes": profile.safety_notes,
+        }
+        has_fact = any([
+            payload["boarding_pattern"],
+            payload["hostel_capacity"],
+            payload["accommodation_notes"],
+            payload["meals_notes"],
+            payload["safety_notes"],
+            payload["hostel_available"] is not None,
+            payload["meals_provided"] is not None,
+            payload["medical_support_available"] is not None,
+        ])
+        return payload if has_fact else None
 
     def get_average_rating(self, obj):
         value = getattr(obj, 'average_rating', None)
@@ -1045,15 +1098,21 @@ def next_school_code() -> str:
 
 
 class SchoolRegistrationSerializer(serializers.Serializer):
-    """Public school sign-up → pending School + pending SCHOOL_ADMIN user."""
+    """Public institution sign-up → pending institution + SCHOOL_ADMIN user."""
 
-    # ---- School profile ----
+    # ---- Institution profile ----
+    institution_category = serializers.ChoiceField(
+        choices=[choice[0] for choice in School.INSTITUTION_CATEGORY_CHOICES],
+        required=False,
+        default=School.CATEGORY_BOARDING_SCHOOL,
+    )
     school_name = serializers.CharField(max_length=255)
     city = serializers.UUIDField()
     address = serializers.CharField(max_length=500)
     pincode = serializers.CharField(max_length=20, required=False, allow_blank=True)
     school_phone = serializers.CharField(max_length=50, required=False, allow_blank=True)
     school_email = serializers.EmailField(required=False, allow_blank=True)
+    website = serializers.URLField(required=False, allow_blank=True)
     established_year = serializers.IntegerField(required=False, allow_null=True)
     gender = serializers.ChoiceField(
         choices=[choice[0] for choice in School.GENDER_CHOICES],
@@ -1147,26 +1206,68 @@ class SchoolRegistrationSerializer(serializers.Serializer):
         city = validated_data['city']
         contact_name = validated_data['contact_full_name'].strip()
         first_name, _, last_name = contact_name.partition(' ')
-
-        school = School.objects.create(
-            school_code=next_school_code(),
-            school_name=validated_data['school_name'].strip(),
-            country=city.state.country,
-            state=city.state,
-            city=city,
-            address=validated_data['address'].strip(),
-            pincode=validated_data.get('pincode', ''),
-            phone=validated_data.get('school_phone', ''),
-            email=validated_data.get('school_email', ''),
-            established_year=validated_data.get('established_year'),
-            gender=validated_data.get('gender', 'COED'),
-            principal_name=contact_name[:100],
-            # Not publicly visible until an admin verifies the school.
-            status=False,
-            verification_status='PENDING',
+        category = validated_data.get(
+            'institution_category',
+            School.CATEGORY_BOARDING_SCHOOL,
         )
-        school.boards.set(validated_data['_boards'])
-        school.school_types.set(validated_data['_school_types'])
+        school = None
+        college = None
+
+        if category == School.CATEGORY_BOARDING_SCHOOL:
+            school = School.objects.create(
+                school_code=next_school_code(),
+                school_name=validated_data['school_name'].strip(),
+                country=city.state.country,
+                state=city.state,
+                city=city,
+                address=validated_data['address'].strip(),
+                pincode=validated_data.get('pincode', ''),
+                phone=validated_data.get('school_phone', ''),
+                email=validated_data.get('school_email', ''),
+                established_year=validated_data.get('established_year'),
+                gender=validated_data.get('gender', 'COED'),
+                principal_name=contact_name[:100],
+                institution_category=category,
+                status=False,
+                verification_status='PENDING',
+            )
+            school.boards.set(validated_data['_boards'])
+            school.school_types.set(validated_data['_school_types'])
+        else:
+            college_category = (
+                College.CATEGORY_ENGINEERING
+                if category == School.CATEGORY_ENGINEERING_COLLEGE
+                else College.CATEGORY_MANAGEMENT
+            )
+            name = validated_data['school_name'].strip()
+            base_slug = slugify(name)[:280] or "college"
+            slug = base_slug
+            if College.objects.filter(slug=slug).exists():
+                slug = f"{base_slug}-{uuid.uuid4().hex[:12]}"
+            college = College.objects.create(
+                college_code=f"ADM{uuid.uuid4().hex[:16].upper()}",
+                college_name=name,
+                slug=slug,
+                country=city.state.country,
+                state=city.state,
+                city=city,
+                address=validated_data['address'].strip(),
+                pincode=validated_data.get('pincode', ''),
+                phone=validated_data.get('school_phone', ''),
+                email=validated_data.get('school_email', ''),
+                website=validated_data.get('website', ''),
+                established_year=validated_data.get('established_year'),
+                source_name="AdmissionTeam registration",
+                status=False,
+                verification_status='PENDING',
+            )
+            college_category_record, _ = CollegeCategory.objects.get_or_create(
+                category=college_category,
+            )
+            CollegeCategoryAssignment.objects.create(
+                college=college,
+                category=college_category_record,
+            )
 
         user = User.objects.create_user(
             username=validated_data['username'],
@@ -1181,9 +1282,10 @@ class SchoolRegistrationSerializer(serializers.Serializer):
         SchoolAdminProfile.objects.create(
             user=user,
             school=school,
+            college=college,
             designation=validated_data.get('designation', ''),
         )
-        return school
+        return school or college
 
 
 class SchoolPortalSerializer(SchoolMediaUrlMixin, serializers.ModelSerializer):

@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import CounsellingSection from "@/components/home/CounsellingSection";
 
 export const metadata: Metadata = {
-  title: "Free admission counselling | BoardingEdu",
-  description: "Request free school admission counselling from BoardingEdu.",
+  title: "Free admission counselling | AdmissionTeam",
+  description: "Request free school admission counselling from AdmissionTeam.",
 };
 
 export default function CounsellingPage() {

@@ -1,6 +1,7 @@
 "use client";
 
 import { ClipboardList, MessageSquare, Star } from "lucide-react";
+import Link from "next/link";
 import { dashboards } from "@/lib/api";
 import {
   DashboardPanel,
@@ -33,9 +34,9 @@ export default function StaffAdminDashboardPage() {
               accent="orange"
             />
             <StatCard
-              label="Schools pending"
+              label="Schools awaiting verification"
               value={data.queues.schools_pending}
-              hint="Awaiting verification"
+              hint="Unreviewed records and pending applications"
               accent="blue"
             />
             <StatCard label="New enquiries" value={data.queues.enquiries_new} />
@@ -141,7 +142,11 @@ export default function StaffAdminDashboardPage() {
             </div>
           </DashboardPanel>
 
-          <DashboardPanel title="Schools pending verification" subtitle="Same queue as the admin dashboard.">
+          <DashboardPanel
+            title="Schools awaiting verification"
+            subtitle="Unreviewed imports and pending applications. Publishing requires verified source facts."
+            action={<Link className="dash-action dash-action--approve" href="/dashboard/admin/">Open verification controls</Link>}
+          >
             <div className="dash-table-wrap">
               <table className="dash-table">
                 <thead>
@@ -149,20 +154,26 @@ export default function StaffAdminDashboardPage() {
                     <th>School</th>
                     <th>Code</th>
                     <th>Location</th>
-                    <th>Registered</th>
+                    <th>Status</th>
+                    <th>Added</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.pending_schools.length === 0 && (
-                    <EmptyTableRow colSpan={4} message="Nothing pending." />
+                    <EmptyTableRow colSpan={5} message="Nothing to review." />
                   )}
                   {data.pending_schools.map((school) => (
                     <tr key={school.school_id}>
-                      <td>{school.school_name}</td>
+                      <td>
+                        <Link href={`/dashboard/admin/schools/${school.school_id}/`}>
+                          {school.school_name}
+                        </Link>
+                      </td>
                       <td>{school.school_code}</td>
                       <td>
                         {[school.city_name, school.state_name].filter(Boolean).join(", ")}
                       </td>
+                      <td>{school.verification_status === "UNVERIFIED" ? "Unverified" : "Pending"}</td>
                       <td>{new Date(school.created_at).toLocaleDateString("en-IN")}</td>
                     </tr>
                   ))}

@@ -31,10 +31,10 @@ export function organizationJsonLd(): JsonLd {
     telephone: SITE_PHONE,
     logo: {
       "@type": "ImageObject",
-      url: `${SITE_URL}/BoardingEdu_LOGO.jpeg`,
+      url: `${SITE_URL}/branding/admissionteam-logo.png`,
     },
     description:
-      "A school discovery platform helping families explore day and boarding schools, compare options, and request admission counselling.",
+      "AdmissionTeam.com helps families discover, compare, and enquire about boarding schools, management colleges, and engineering colleges across India.",
   };
 }
 
@@ -91,7 +91,7 @@ export function blogPostingJsonLd(article: {
       url: SITE_URL,
       logo: {
         "@type": "ImageObject",
-        url: `${SITE_URL}/BoardingEdu_LOGO.jpeg`,
+        url: `${SITE_URL}/branding/admissionteam-logo.png`,
       },
     },
   };

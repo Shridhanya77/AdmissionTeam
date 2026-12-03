@@ -1,0 +1,11 @@
+:root {
+  --admissionteam-forest: #1f6b45;
+  --admissionteam-gold: #a67c26;
+  --admissionteam-ivory: #fbfaf6;
+  --admissionteam-charcoal: #252a27;
+}
+
+body {
+  background: var(--admissionteam-ivory);
+  color: var(--admissionteam-charcoal);
+}

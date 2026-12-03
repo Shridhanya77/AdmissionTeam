@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BadgeCheck, Loader2, ShieldX } from "lucide-react";
 import { dashboards, reviews as reviewApi, setSchoolVerification, type ReviewListItem } from "@/lib/api";
@@ -75,7 +76,7 @@ export default function AdminDashboardPage() {
       roles={["SUPER_ADMIN", "STAFF_ADMIN"]}
       eyebrow="ADMIN DASHBOARD"
       title="Platform overview"
-      subtitle="Schools, users, enquiries and reviews across BoardingEdu."
+      subtitle="Schools, users, enquiries and reviews across AdmissionTeam."
     >
       <DashboardState loading={loading} error={error} onRetry={reload} />
 
@@ -89,9 +90,9 @@ export default function AdminDashboardPage() {
               accent="blue"
             />
             <StatCard
-              label="Pending verification"
+              label="Awaiting verification"
               value={data.schools.pending_verification}
-              hint="Needs an admin decision"
+              hint="Unreviewed records and pending applications"
               accent="orange"
             />
             <StatCard label="Verified schools" value={data.schools.verified} accent="green" />
@@ -238,7 +239,7 @@ export default function AdminDashboardPage() {
 
           <DashboardPanel
             title="Schools awaiting verification"
-            subtitle="Approve a school to list it publicly. School admins can complete their profile before approval."
+            subtitle="Review unverified imports and pending applications. Publishing also requires verified source facts."
           >
             {actionError && (
               <p className="dash-state dash-state--error" role="alert">
@@ -252,21 +253,27 @@ export default function AdminDashboardPage() {
                     <th>School</th>
                     <th>Code</th>
                     <th>Location</th>
-                    <th>Registered</th>
+                    <th>Status</th>
+                    <th>Added</th>
                     <th>Decision</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.pending_schools.length === 0 && (
-                    <EmptyTableRow colSpan={5} message="Nothing pending — every school is reviewed." />
+                    <EmptyTableRow colSpan={6} message="Nothing to review." />
                   )}
                   {data.pending_schools.map((school) => (
                     <tr key={school.school_id}>
-                      <td>{school.school_name}</td>
+                      <td>
+                        <Link href={`/dashboard/admin/schools/${school.school_id}/`}>
+                          {school.school_name}
+                        </Link>
+                      </td>
                       <td>{school.school_code}</td>
                       <td>
                         {[school.city_name, school.state_name].filter(Boolean).join(", ")}
                       </td>
+                      <td>{school.verification_status === "UNVERIFIED" ? "Unverified" : "Pending"}</td>
                       <td>{new Date(school.created_at).toLocaleDateString("en-IN")}</td>
                       <td className="dash-table__actions">
                         <button
@@ -280,17 +287,19 @@ export default function AdminDashboardPage() {
                           ) : (
                             <BadgeCheck size={14} aria-hidden />
                           )}
-                          Approve
+                          {school.verification_status === "UNVERIFIED" ? "Verify" : "Approve"}
                         </button>
-                        <button
-                          className="dash-action dash-action--reject"
-                          type="button"
-                          disabled={busySchool === school.school_id}
-                          onClick={() => decide(school.school_id, school.school_name, false)}
-                        >
-                          <ShieldX size={14} aria-hidden />
-                          Reject
-                        </button>
+                        {school.verification_status === "PENDING" && (
+                          <button
+                            className="dash-action dash-action--reject"
+                            type="button"
+                            disabled={busySchool === school.school_id}
+                            onClick={() => decide(school.school_id, school.school_name, false)}
+                          >
+                            <ShieldX size={14} aria-hidden />
+                            Reject
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}

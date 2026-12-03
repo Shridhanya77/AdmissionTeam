@@ -298,7 +298,18 @@ export type UserDetail = {
   created_at: string;
   updated_at: string;
   parent_profile: { address: string; occupation: string; preferred_contact_method: "EMAIL" | "PHONE" | "WHATSAPP" } | null;
-  school_admin_profile: { school_id: string | null; school_code: string | null; school_name: string | null; school_slug?: string | null; school_verification_status?: "UNVERIFIED" | "PENDING" | "VERIFIED" | null; designation: string } | null;
+  school_admin_profile: {
+    school_id: string | null;
+    school_code: string | null;
+    school_name: string | null;
+    school_slug?: string | null;
+    school_verification_status?: "UNVERIFIED" | "PENDING" | "VERIFIED" | null;
+    college_id?: string | null;
+    college_name?: string | null;
+    college_slug?: string | null;
+    college_verification_status?: "UNVERIFIED" | "PENDING" | "VERIFIED" | null;
+    designation: string;
+  } | null;
   staff_admin_profile: { designation: string; department: string } | null;
 };
 export type RegisterInput = {
@@ -351,6 +362,9 @@ export type SchoolPromotion = {
 
 export type SchoolListItem = {
   school_id: string;                  // UUID
+  institution_category?: string;
+  institution_categories?: string[];
+  institution_category_display?: string;
   school_code: string;
   school_name: string;
   short_name: string;
@@ -371,6 +385,8 @@ export type SchoolListItem = {
   board_id: string | null; board_name: string | null;
   school_type_id: string | null; school_type_name: string | null;
   gender: string;                              // "Co-Ed" etc (display, NOT raw enum)
+  ownership_type?: string;
+  ownership_type_display?: string;
   verification_status: string;                 // "Verified" etc
   pincode: string | null; address: string | null;
   lat: number | string | null; lng: number | string | null;
@@ -423,6 +439,11 @@ export type StateListItem = {
   country_name: string;
   state_code: string;
   state_name: string;
+  schools_count?: number;
+  boarding_schools_count?: number;
+  colleges_count?: number;
+  engineering_colleges_count?: number;
+  management_colleges_count?: number;
   slug: string;
   status: boolean;
   created_at: string;
@@ -441,7 +462,11 @@ export type CityListItem = {
   city_code: string;
   city_name: string;
   schools_count?: number;
+  boarding_schools_count?: number;
   featured_schools_count?: number;
+  colleges_count?: number;
+  engineering_colleges_count?: number;
+  management_colleges_count?: number;
   slug: string;
   status: boolean;
   created_at: string;
@@ -481,6 +506,12 @@ export type SchoolFilters = {
   gender?: "COED" | "BOYS" | "GIRLS";
   status?: boolean;
   is_featured?: boolean;
+  institution_category?: "BOARDING_SCHOOL" | "MANAGEMENT_COLLEGE" | "ENGINEERING_COLLEGE";
+  degree_type?: string;
+  specialization?: string;
+  entrance_exam?: string;
+  accreditation_body?: string;
+  boarding_required?: boolean;
   page?: number;
   page_size?: number;
   ordering?:
@@ -635,6 +666,231 @@ export type SchoolDetail = Omit<
     sort_order: number;
   }[];
   videos_detail: SchoolVideoListItem[];
+  college_detail?: {
+    approval_bodies?: string;
+    naac_grade?: string;
+    naac_grade_display?: string;
+    nba_accredited?: boolean | null;
+    nirf_ranking?: number | null;
+    university_affiliation?: string;
+    ownership_type?: string;
+    ownership_type_display?: string;
+    campus_size_acres?: string | number | null;
+    hostel_available?: boolean | null;
+  } | null;
+  college_programs?: {
+    program_id: string;
+    degree_type: string;
+    degree_type_display: string;
+    program_name: string;
+    specialization?: string;
+    specializations?: string[];
+    degree_level?: string | null;
+    degree_level_display?: string | null;
+    duration_years?: number | null;
+    seats_available?: number | null;
+    annual_tuition_fee?: string | null;
+    total_course_fee?: string | null;
+    eligibility_criteria?: string;
+    accepted_exams?: string;
+    entrance_exams?: string[];
+    source_fee_text?: string;
+    cutoffs?: {
+      exam_name: string;
+      academic_year_code?: string;
+      quota?: string;
+      category?: string;
+      round_number?: number | null;
+      opening_rank?: number | null;
+      closing_rank?: number | null;
+      percentile_score?: string | null;
+    }[];
+  }[];
+  college_placements?: {
+    academic_year_code?: string;
+    highest_package_lpa?: string | null;
+    average_package_lpa?: string | null;
+    median_package_lpa?: string | null;
+    placement_percentage?: string | null;
+    total_offers?: number | null;
+    total_recruiters?: number | null;
+    top_recruiters?: string;
+  }[];
+  boarding_profile?: {
+    boarding_pattern?: string;
+    hostel_available?: boolean | null;
+    hostel_capacity?: number | null;
+    accommodation_notes?: string;
+    meals_provided?: boolean | null;
+    meals_notes?: string;
+    medical_support_available?: boolean | null;
+    safety_notes?: string;
+  } | null;
+  accreditations?: {
+    accreditation_id: string;
+    body: string;
+    kind: string;
+    grade_or_status: string;
+    scope_label: string;
+    valid_from: string | null;
+    valid_to: string | null;
+    rank_year: number | null;
+    rank_category: string;
+    rank_value: number | null;
+    rank_band: string;
+    program_name: string;
+  }[];
+};
+
+export type CollegeListItem = {
+  college_id: string;
+  college_code: string;
+  college_name: string;
+  slug: string;
+  categories: ("ENGINEERING" | "MANAGEMENT")[];
+  country_id: string;
+  country_name: string;
+  state_id: string;
+  state_name: string;
+  city_id: string;
+  city_name: string;
+  address: string;
+  phone?: string;
+  email?: string;
+  website: string;
+  ownership_display?: string;
+  logo_url: string;
+  cover_image_url: string;
+  established_year: number | null;
+  verification_status: string;
+  average_rating: number | null;
+  review_count: number;
+};
+
+export type CollegeDirectorySpecialization = {
+  name: string;
+  college_count: number;
+};
+
+export type CollegeDirectoryCourse = {
+  degree_type: string;
+  degree_type_display: string;
+  college_count: number;
+  specializations: CollegeDirectorySpecialization[];
+};
+
+export type CollegeDetail = CollegeListItem & {
+  locality: string;
+  pincode: string;
+  phone: string;
+  email: string;
+  about: string;
+  ownership: string;
+  institution_type: string;
+  source_name: string;
+  source_url: string;
+  detail: {
+    approval_bodies: string;
+    naac_grade: string;
+    naac_grade_display: string;
+    nba_accredited: boolean | null;
+    nirf_ranking: number | null;
+    university_affiliation: string;
+    ownership_type: string;
+    ownership_type_display: string;
+    campus_size_acres: string | null;
+    hostel_available: boolean | null;
+  } | null;
+  photos: {
+    image_url: string;
+    source_url: string;
+    category: string;
+    caption: string;
+    alt_text: string;
+    sort_order: number;
+  }[];
+  facilities: {
+    facility_name: string;
+    category: string;
+    available: boolean;
+    quantity_or_capacity: number | null;
+    description: string;
+  }[];
+  source_facilities: string[];
+  placements: {
+    academic_year_code: string;
+    highest_package_lpa: string | null;
+    average_package_lpa: string | null;
+    median_package_lpa: string | null;
+    placement_percentage: string | null;
+    total_offers: number | null;
+    total_recruiters: number | null;
+    top_recruiters: string[];
+  }[];
+  accreditations: {
+    body: string;
+    body_display: string;
+    kind: string;
+    kind_display: string;
+    grade_or_status: string;
+    scope_label: string;
+    rank_year: number | null;
+    rank_category: string;
+    rank_value: number | null;
+    rank_band: string;
+    source_url: string | null;
+  }[];
+  source_details: {
+    dataset: string;
+    source_name: string;
+    source_url: string;
+    collected_on: string | null;
+    section_name: string;
+    section_type: string;
+    record_type: string;
+    heading: string;
+    page_title: string;
+    field: string;
+    value: string;
+    payload: unknown;
+  }[];
+  profile_details: {
+    source_name: string;
+    source_url: string;
+    collected_at: string;
+    details: Record<string, unknown>;
+  } | null;
+  programs: {
+    program_id: string;
+    degree_type: string;
+    degree_type_display: string;
+    program_name: string;
+    specialization: string;
+    specializations: string[];
+    degree_level: string | null;
+    degree_level_display: string | null;
+    duration_years: number | null;
+    seats_available: number | null;
+    annual_tuition_fee: string | null;
+    total_course_fee: string | null;
+    fee_source_text: string;
+    fee_source_url: string;
+    source_url: string;
+    eligibility_source_url: string;
+    entrance_exams_source_url: string;
+    eligibility_criteria: string;
+    entrance_exams: string[];
+    cutoffs: {
+      exam_name: string;
+      academic_year_code: string;
+      quota: string;
+      category: string;
+      round_number: number | null;
+      opening_rank: number | null;
+      closing_rank: number | null;
+      percentile_score: string | null;
+    }[];
+  }[];
 };
 
 export const schools = {
@@ -690,6 +946,8 @@ export const schools = {
     return request<SchoolFAQListItem[]>(`/schools/faqs/${query ? `?${query}` : ""}`);
   },
   retrieve: (uuid: string) => request<SchoolDetail>(`/schools/schools/${uuid}/`),
+  adminPreview: (schoolId: string) =>
+    authRequest<SchoolDetail>(`/schools/schools/${encodeURIComponent(schoolId)}/`),
   /**
    * Direct slug lookup via the dedicated backend by-slug endpoint.
    * One DB hit, one HTTP round-trip (no more list+search+loop).
@@ -702,6 +960,80 @@ export const schools = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+};
+
+export const colleges = {
+  list: (filters: {
+    category: "ENGINEERING" | "MANAGEMENT";
+    state?: string;
+    city?: string;
+    search?: string;
+    course?: string;
+    specialization?: string;
+    ownership?: string;
+    affiliation?: string;
+    accreditation?: string;
+    entrance_exam?: string;
+    min_fee?: string;
+    max_fee?: string;
+    ordering?: string;
+    page?: number;
+    page_size?: number;
+  }) => {
+    const params = new URLSearchParams();
+    params.set("category_assignments__category__category", filters.category);
+    for (const key of [
+      "state",
+      "city",
+      "search",
+      "course",
+      "specialization",
+      "ownership",
+      "affiliation",
+      "accreditation",
+      "entrance_exam",
+      "min_fee",
+      "max_fee",
+      "ordering",
+      "page",
+      "page_size",
+    ] as const) {
+      const value = filters[key];
+      if (value !== undefined && value !== "") params.set(key, String(value));
+    }
+    return request<PaginatedResponse<CollegeListItem>>(
+      `/colleges/institutions/?${params.toString()}`,
+    );
+  },
+  directoryFacets: (category: "ENGINEERING" | "MANAGEMENT") =>
+    request<{
+      results: CollegeDirectorySpecialization[];
+      courses: CollegeDirectoryCourse[];
+    }>(
+      `/colleges/institutions/directory-facets/?category=${category}`,
+    ),
+  bySlug: (slug: string) =>
+    request<CollegeDetail>(`/colleges/institutions/by-slug/${encodeURIComponent(slug)}/`),
+  programs: (filters: {
+    institution?: string;
+    category?: "ENGINEERING" | "MANAGEMENT";
+    page?: number;
+    page_size?: number;
+  } = {}) => {
+    const params = new URLSearchParams();
+    if (filters.institution) params.set("institution", filters.institution);
+    if (filters.category) params.set("institution__categories__category", filters.category);
+    if (filters.page) params.set("page", String(filters.page));
+    if (filters.page_size) params.set("page_size", String(filters.page_size));
+    const query = params.toString();
+    return request<PaginatedResponse<CollegeProgram>>(
+      `/colleges/programs/${query ? `?${query}` : ""}`,
+    );
+  },
+  placements: (institutionId?: string) =>
+    request<CollegePlacement[]>(`/colleges/placements/${institutionId ?? ""}`),
+  cutoffs: (programId?: string) =>
+    request<CollegeCutoff[]>(`/colleges/cutoffs/${programId ?? ""}`),
 };
 
 // ---------- Geography (cascading dropdowns) ----------
@@ -792,8 +1124,7 @@ export type ApplicationStatus =
   | "WITHDRAWN";
 export type EnquiryPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
 
-export type NewEnquiryInput = {
-  school: string;
+type NewEnquiryFields = {
   child?: string;
   academic_year?: string;
   applying_for_grade?: string;
@@ -804,11 +1135,16 @@ export type NewEnquiryInput = {
   child_name?: string;
   child_dob?: string;
   child_gender?: "BOY" | "GIRL" | "MALE" | "FEMALE" | "OTHER";
+  college_program?: string;
   parent_email?: string;
   parent_phone?: string;
   parent_full_name?: string;
   cf_turnstile_token?: string;
 };
+export type NewEnquiryInput = NewEnquiryFields & (
+  | { school: string; college?: never }
+  | { college: string; school?: never }
+);
 
 export type EnquiryListItem = {
   enquiry_id: string;
@@ -817,9 +1153,13 @@ export type EnquiryListItem = {
   priority: EnquiryPriority;
   created_at: string;
   message: string | null;
-  school: string;
-  school_id: string;
-  school_name: string;
+  school: string | null;
+  school_id: string | null;
+  school_name: string | null;
+  college: string | null;
+  college_id: string | null;
+  college_name: string | null;
+  college_program_id: string | null;
   academic_year_code: string | null;
   applying_for_grade_display: string | null;
   child_display_name: string | null;
@@ -1135,6 +1475,10 @@ export type ReviewListItem = {
   school_id: string;
   school_name: string;
   school_slug: string;
+  college_id: string | null;
+  college_name: string | null;
+  college_slug: string | null;
+  institution_type: "SCHOOL" | "COLLEGE";
   school_image_url?: string;
   school_logo_url?: string;
   school_country_slug?: string;
@@ -1147,6 +1491,7 @@ export type ReviewListItem = {
   school_type_names?: string[];
   user: number | null;
   author_name: string;
+  reviewer_role: "PARENT" | "STUDENT" | "ALUMNI";
   rating: number;
   academics_rating: number | null;
   facilities_rating: number | null;
@@ -1164,8 +1509,10 @@ export type ReviewListItem = {
 };
 
 export type SchoolRatingSummary = {
-  school_id: string;
-  school_name: string;
+  school_id?: string;
+  school_name?: string;
+  college_id?: string;
+  college_name?: string;
   average_rating: number | null;
   review_count: number;
   distribution: Record<string, number>;
@@ -1181,9 +1528,9 @@ export type PublicRatingSummary = {
   distribution: Record<string, number>;
 };
 
-export type ReviewInput = {
-  school: string;
+type ReviewInputFields = {
   rating: number;
+  reviewer_role: "PARENT" | "STUDENT" | "ALUMNI";
   academics_rating?: number;
   facilities_rating?: number;
   safety_rating?: number;
@@ -1193,6 +1540,10 @@ export type ReviewInput = {
   author_name?: string;
   cf_turnstile_token?: string;
 };
+export type ReviewInput = ReviewInputFields & (
+  | { school: string; college?: never }
+  | { college: string; school?: never }
+);
 
 export type ReviewFilters = {
   country?: string;
@@ -1207,6 +1558,11 @@ export const reviews = {
   forSchool: (schoolId: string) =>
     request<PaginatedResponse<ReviewListItem>>(
       `/reviews/?school=${encodeURIComponent(schoolId)}&ordering=-created_at`,
+    ),
+  /** Published reviews for a college (public). */
+  forCollege: (collegeId: string) =>
+    request<PaginatedResponse<ReviewListItem>>(
+      `/reviews/?college=${encodeURIComponent(collegeId)}&ordering=-created_at`,
     ),
   /** Most recent published reviews across the whole directory (public). */
   latest: (schoolTypes: string[] = [], filters: ReviewFilters = {}) => {
@@ -1234,6 +1590,10 @@ export const reviews = {
   summary: (schoolId: string) =>
     request<SchoolRatingSummary>(
       `/reviews/summary/?school=${encodeURIComponent(schoolId)}`,
+    ),
+  collegeSummary: (collegeId: string) =>
+    request<SchoolRatingSummary>(
+      `/reviews/summary/?college=${encodeURIComponent(collegeId)}`,
     ),
   /** Aggregate rating across all published directory reviews (public). */
   publicSummary: (schoolTypes: string[] = [], filters: ReviewFilters = {}) => {
@@ -1313,12 +1673,14 @@ export function schoolDetailToListItem(school: SchoolDetail): SchoolListItem {
 // ---------- School self-registration & verification ----------
 
 export type SchoolRegistrationInput = {
+  institution_category?: "BOARDING_SCHOOL" | "ENGINEERING_COLLEGE" | "MANAGEMENT_COLLEGE";
   school_name: string;
   city: string;
   address: string;
   pincode?: string;
   school_phone?: string;
   school_email?: string;
+  website?: string;
   established_year?: number | null;
   gender?: "COED" | "BOYS" | "GIRLS";
   boards?: string[];
@@ -1346,7 +1708,7 @@ export async function registerSchool(
   });
 }
 
-/** Pending-verification schools, for the admin review queue. */
+/** Unreviewed and pending schools, for the staff verification review queue. */
 export async function fetchVerificationQueue(): Promise<PaginatedResponse<SchoolListItem>> {
   return authRequest<PaginatedResponse<SchoolListItem>>(
     "/schools/schools/verification-queue/",
@@ -1424,6 +1786,7 @@ export type PendingSchool = {
   school_code: string;
   city_name: string;
   state_name: string;
+  verification_status: VerificationStatus;
   created_at: string;
 };
 
@@ -2170,4 +2533,44 @@ export const parentApplications = {
       method: "PATCH",
       body: payload instanceof FormData ? payload : JSON.stringify(payload),
     }),
+};
+
+// ---------------------------------------------------------------------------
+// College API utilities – added for AdmissionTeam platform
+// ---------------------------------------------------------------------------
+
+/** College endpoint methods are merged into the `colleges` object above. */
+
+// Types for College API
+export type CollegeProgram = {
+  program_id: string;
+  institution: string;
+  degree_type: string;
+  degree_type_display: string;
+  program_name: string;
+  specialization: string;
+  specializations: string[];
+  degree_level: string | null;
+  duration_years: number | null;
+  seats_available: number | null;
+  annual_tuition_fee: string | null;
+  total_course_fee: string | null;
+};
+
+export type CollegePlacement = {
+  id: number;
+  college: number;
+  year: number;
+  highest_ctc: string;
+  average_ctc: string;
+  median_ctc: string;
+  // additional metrics as needed
+};
+
+export type CollegeCutoff = {
+  id: number;
+  program: number;
+  exam: string;
+  cutoff_rank: number;
+  // other fields if needed
 };

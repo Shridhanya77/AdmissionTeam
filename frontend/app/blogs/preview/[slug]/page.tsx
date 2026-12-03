@@ -3,8 +3,8 @@ import BlogPreview from "@/components/blogs/BlogPreview";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Article preview | BoardingEdu",
-  description: "Private preview of a BoardingEdu article.",
+  title: "Article preview | AdmissionTeam",
+  description: "Private preview of a AdmissionTeam article.",
   path: "/blogs/preview",
   index: false,
 });

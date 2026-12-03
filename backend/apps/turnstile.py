@@ -12,7 +12,7 @@ TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverif
 
 
 def verify_turnstile(request) -> None:
-    if getattr(settings, "DEBUG", False) or "test" in sys.argv:
+    if "test" in sys.argv:
         return
 
     secret_key = getattr(settings, "TURNSTILE_SECRET_KEY", "")

@@ -1,8 +1,10 @@
 from rest_framework import serializers
 from django.db import transaction
+from django.db.models import Q
 
 from apps.contact_validation import normalize_phone_number
 from apps.turnstile import verify_turnstile
+from apps.colleges.models import College, CollegeProgram
 from apps.fees.models import AcademicYear
 from apps.geography.models import City, Country, State
 from apps.schools.models import Board, Grade, School, SchoolType
@@ -71,9 +73,35 @@ class AdmissionEnquirySerializer(serializers.ModelSerializer):
     child_id = serializers.UUIDField(source='child.child_id', read_only=True, allow_null=True)
     child_name = serializers.CharField(required=False, allow_blank=True, write_only=True)
     child_display_name = serializers.SerializerMethodField()
-    school_id = serializers.UUIDField(source='school.school_id', read_only=True)
-    school_code = serializers.CharField(source='school.school_code', read_only=True)
-    school_name = serializers.CharField(source='school.school_name', read_only=True)
+    school = serializers.PrimaryKeyRelatedField(
+        queryset=School.objects.all(),
+        required=False,
+        allow_null=True,
+    )
+    college = serializers.PrimaryKeyRelatedField(
+        queryset=College.objects.filter(status=True, verification_status="VERIFIED"),
+        required=False,
+        allow_null=True,
+    )
+    college_program = serializers.PrimaryKeyRelatedField(
+        queryset=CollegeProgram.objects.filter(
+            is_active=True,
+            institution__status=True,
+            institution__verification_status="VERIFIED",
+        ),
+        required=False,
+        allow_null=True,
+    )
+    school_id = serializers.SerializerMethodField()
+    school_code = serializers.SerializerMethodField()
+    school_name = serializers.SerializerMethodField()
+    college_id = serializers.UUIDField(source="college.college_id", read_only=True, allow_null=True)
+    college_name = serializers.CharField(source="college.college_name", read_only=True, allow_null=True)
+    college_program_id = serializers.UUIDField(
+        source="college_program.program_id",
+        read_only=True,
+        allow_null=True,
+    )
     academic_year = serializers.PrimaryKeyRelatedField(
         queryset=AcademicYear.objects.all(),
         required=False,
@@ -104,6 +132,8 @@ class AdmissionEnquirySerializer(serializers.ModelSerializer):
             'parent_profile', 'parent_profile_id', 'parent_username',
             'child', 'child_id', 'child_name', 'child_display_name',
             'school', 'school_id', 'school_code', 'school_name',
+            'college', 'college_id', 'college_name',
+            'college_program', 'college_program_id',
             'academic_year', 'academic_year_id', 'academic_year_code',
             'applying_for_grade', 'applying_for_grade_id',
             'applying_for_grade_name', 'applying_for_grade_display',
@@ -130,6 +160,15 @@ class AdmissionEnquirySerializer(serializers.ModelSerializer):
             except Exception:
                 return None
         return obj.guest_child_name or None
+
+    def get_school_id(self, obj):
+        return obj.school_id
+
+    def get_school_code(self, obj):
+        return obj.school.school_code if obj.school_id else None
+
+    def get_school_name(self, obj):
+        return obj.school.school_name if obj.school_id else None
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -171,6 +210,26 @@ class AdmissionEnquirySerializer(serializers.ModelSerializer):
             user and user.is_authenticated and getattr(user, 'role', None) == 'PARENT'
         )
         child = attrs.get('child')
+        school = attrs.get("school", self.instance.school if self.instance else None)
+        college = attrs.get("college", self.instance.college if self.instance else None)
+        if self.instance is None and bool(school) == bool(college):
+            raise serializers.ValidationError(
+                {"non_field_errors": ["Choose exactly one school or college for this enquiry."]}
+            )
+        if child is not None and college is not None:
+            raise serializers.ValidationError(
+                {"child": "Child profiles are only used for school enquiries."}
+            )
+        college_program = attrs.get(
+            "college_program",
+            self.instance.college_program if self.instance else None,
+        )
+        if college_program and (
+            college is None or college_program.institution_id != college.pk
+        ):
+            raise serializers.ValidationError(
+                {"college_program": "Choose a program offered by the selected college."}
+            )
         if child is not None:
             parent_profile_id = (
                 ParentProfile.objects.filter(user=user).values_list('pk', flat=True).first()
@@ -254,12 +313,16 @@ class AdmissionEnquirySerializer(serializers.ModelSerializer):
 
         from .tracking import find_open_duplicate
 
-        existing = find_open_duplicate(
-            parent_profile,
-            validated_data.get("school"),
-            validated_data.get("academic_year"),
-            validated_data.get("applying_for_grade"),
-            validated_data.get("child"),
+        existing = (
+            find_open_duplicate(
+                parent_profile,
+                validated_data.get("school"),
+                validated_data.get("academic_year"),
+                validated_data.get("applying_for_grade"),
+                validated_data.get("child"),
+            )
+            if validated_data.get("school")
+            else None
         )
         if existing is not None:
             existing._duplicate_of_existing = True
@@ -271,22 +334,26 @@ class AdmissionEnquirySerializer(serializers.ModelSerializer):
             if enquiry.parent_profile_id
             else enquiry.guest_email
         )
-        school_email = enquiry.school.email
+        institution = enquiry.school if enquiry.school_id else enquiry.college
+        institution_name = institution.school_name if enquiry.school_id else institution.college_name
+        institution_email = institution.email
         if parent_email:
             from apps.notifications.services import send_admission_enquiry_confirmation
 
             transaction.on_commit(
                 lambda: send_admission_enquiry_confirmation(
                     parent_email,
-                    enquiry.school.school_name,
+                    institution_name,
                     enquiry.enquiry_code,
                 )
             )
-        school_admin_emails = SchoolAdminProfile.objects.filter(
-            school_id=enquiry.school_id,
+        institution_admin_emails = SchoolAdminProfile.objects.filter(
+            Q(school_id=enquiry.school_id) | Q(college_id=enquiry.college_id),
             user__is_active=True,
         ).exclude(user__email="").values_list("user__email", flat=True)
-        school_recipients = _unique_emails([school_email, *school_admin_emails])
+        institution_recipients = _unique_emails(
+            [institution_email, *institution_admin_emails]
+        )
         platform_admin_emails = User.objects.filter(
             is_active=True,
             role__in=(User.ROLE_STAFF_ADMIN, User.ROLE_SUPER_ADMIN),
@@ -300,11 +367,11 @@ class AdmissionEnquirySerializer(serializers.ModelSerializer):
         )
 
         transaction.on_commit(lambda: notify_admin_panel_of_enquiry(enquiry))
-        for recipient in school_recipients:
+        for recipient in institution_recipients:
             transaction.on_commit(
                 lambda recipient=recipient: send_school_enquiry_notification(
                     recipient,
-                    enquiry.school.school_name,
+                    institution_name,
                     enquiry.enquiry_code,
                 )
             )
@@ -312,7 +379,7 @@ class AdmissionEnquirySerializer(serializers.ModelSerializer):
             transaction.on_commit(
                 lambda recipient=recipient: send_platform_enquiry_notification(
                     recipient,
-                    enquiry.school.school_name,
+                    institution_name,
                     enquiry.enquiry_code,
                 )
             )
@@ -322,7 +389,15 @@ class AdmissionEnquirySerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         role = getattr(getattr(request, "user", None), "role", None)
         if role == "PARENT":
-            for field in ("status", "priority", "assigned_to", "application_status", "school"):
+            for field in (
+                "status",
+                "priority",
+                "assigned_to",
+                "application_status",
+                "school",
+                "college",
+                "college_program",
+            ):
                 validated_data.pop(field, None)
         return super().update(instance, validated_data)
 

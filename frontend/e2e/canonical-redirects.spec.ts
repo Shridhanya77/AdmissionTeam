@@ -19,13 +19,13 @@ test.describe("canonical host", () => {
   test("permanently redirects the apex host to www", async ({ playwright, baseURL }) => {
     const context = await playwright.request.newContext({
       baseURL,
-      extraHTTPHeaders: { host: "boardingedu.com" },
+      extraHTTPHeaders: { host: "admissionteam.com" },
     });
 
     try {
       const response = await context.get("/about/", { maxRedirects: 0 });
       expect(response.status()).toBe(308);
-      expect(response.headers()["location"]).toBe("https://www.boardingedu.com/about/");
+      expect(response.headers()["location"]).toBe("https://www.admissionteam.com/about/");
     } finally {
       await context.dispose();
     }

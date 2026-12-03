@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { ApiError, fetchAllPages, geography, schools } from "@/lib/api";
+import { ApiError, colleges, fetchAllPages, geography, schools } from "@/lib/api";
 import type { BoardListItem, CityListItem, CountryListItem, LocationListItem, SchoolDetail, SchoolTypeListItem, StateListItem } from "@/lib/api";
 import {
   homeSchoolCategoryFromValue,
@@ -12,6 +12,8 @@ import {
   type HomeSchoolCategory,
 } from "@/lib/seo-slugs";
 import SchoolProfile, { schoolProfilePath } from "@/components/SchoolProfile";
+import CategoryInstitutionProfile from "@/components/category/CategoryInstitutionProfile";
+import CollegeProfile from "@/components/category/CollegeProfile";
 import SchoolDiscovery from "@/components/SchoolDiscovery";
 import { listingCopy, pageMetadata } from "@/lib/seo";
 import { boardListingPath, indiaRegionBoardListingPath, indiaRegionListingPath, schoolDirectoryPath, schoolSearchPath, withCategorySegment } from "@/lib/school-urls";
@@ -319,6 +321,34 @@ async function loadSchoolProfileForRequest(
  * trailing empty segment, so it must be slashed before comparing against a canonical
  * path — otherwise every school request would redirect onto itself.
  */
+function renderInstitutionProfile(
+  school: SchoolDetail,
+  options: { initialSection?: SchoolSectionId; initialEnquiryOpen?: boolean; selectedBoardId?: string } = {},
+) {
+  if (
+    school.institution_category === "BOARDING_SCHOOL"
+    || school.institution_category === "MANAGEMENT_COLLEGE"
+    || school.institution_category === "ENGINEERING_COLLEGE"
+  ) {
+    return (
+      <CategoryInstitutionProfile
+        key={school.school_id}
+        school={school}
+        initialEnquiryOpen={Boolean(options.initialEnquiryOpen)}
+      />
+    );
+  }
+  return (
+    <SchoolProfile
+      key={school.school_id}
+      school={school}
+      initialSection={options.initialSection ?? "overview"}
+      initialEnquiryOpen={Boolean(options.initialEnquiryOpen)}
+      selectedBoardId={options.selectedBoardId}
+    />
+  );
+}
+
 function requestedSchoolPath(segments: string[]): string {
   return withTrailingSlash(`/${segments.join("/")}`);
 }
@@ -363,15 +393,48 @@ function unavailableMetadata(title: string): Metadata {
   return { title, robots: { index: false, follow: true } };
 }
 
+function collegeCategoryFromSegment(
+  segment?: string,
+): "ENGINEERING" | "MANAGEMENT" | "BOTH" | null {
+  if (segment === "engineering-colleges") return "ENGINEERING";
+  if (segment === "management-colleges") return "MANAGEMENT";
+  if (segment === "colleges") return "BOTH";
+  return null;
+}
+
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const segments = params.segments ?? [];
   const enquiryRoute = segments[segments.length - 1]?.toLowerCase() === "enquiry";
   if (segments[segments.length - 1]?.toLowerCase() === "sitemap.xml") {
-    return { title: "Sitemap | BoardingEdu", robots: { index: false, follow: true } };
+    return { title: "Sitemap | AdmissionTeam", robots: { index: false, follow: true } };
+  }
+  const collegeCategory = collegeCategoryFromSegment(segments[0]);
+  if (collegeCategory && segments.length === 2) {
+    try {
+      const college = await colleges.bySlug(segments[1]!);
+      if (collegeCategory === "BOTH" && (
+        !college.categories.includes("ENGINEERING") || !college.categories.includes("MANAGEMENT")
+      )) {
+        return unavailableMetadata("College profile | AdmissionTeam");
+      }
+      const canonicalSegments = college.categories.includes("ENGINEERING") && college.categories.includes("MANAGEMENT")
+        ? ["colleges", segments[1]!]
+        : segments;
+      return pageMetadata({
+        title: `${college.college_name} | AdmissionTeam`,
+        description: college.about || `Explore programs and details for ${college.college_name}.`,
+        path: `/${canonicalSegments.join("/")}/`,
+        image: college.cover_image_url || undefined,
+        keywords: college.categories,
+      });
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) throw error;
+      return unavailableMetadata("College profile | AdmissionTeam");
+    }
   }
   if (segments[0] === "schools" && segments[1] === "search" && segments.length === 3) {
     return {
-      title: `School search: ${segments[2]?.replace(/-/g, " ")} | BoardingEdu`,
+      title: `School search: ${segments[2]?.replace(/-/g, " ")} | AdmissionTeam`,
       description: "Search schools by name, location, board, and other details.",
       robots: { index: false, follow: true },
       alternates: { canonical: `/schools/search/${toSeoSlug(segments[2] ?? "")}/` },
@@ -390,7 +453,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
           : "Schools";
       const boardNames = boards.map((board) => board.board_name).join(", ");
       return pageMetadata({
-        title: `${boardNames} ${categoryLabel} | BoardingEdu`,
+        title: `${boardNames} ${categoryLabel} | AdmissionTeam`,
         description: `Explore ${boardNames} ${categoryLabel.toLowerCase()} and compare school details.`,
         path: `/${segments.join("/")}`,
         keywords: boards.map((board) => `${board.board_name} schools`),
@@ -417,9 +480,9 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
         });
       }
     } catch {
-      return unavailableMetadata("School directory | BoardingEdu");
+      return unavailableMetadata("School directory | AdmissionTeam");
     }
-    return unavailableMetadata("Education board not found | BoardingEdu");
+    return unavailableMetadata("Education board not found | AdmissionTeam");
   }
   const oldBoardSegment = segments.length === 1 ? segments[0] : undefined;
   const oldBoardSlug = oldBoardSegment
@@ -444,15 +507,15 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
         });
       }
     } catch {
-      return unavailableMetadata("School directory | BoardingEdu");
+      return unavailableMetadata("School directory | AdmissionTeam");
     }
     if (legacyBoardSlug(oldBoardSegment)) {
-      return unavailableMetadata("Education board not found | BoardingEdu");
+      return unavailableMetadata("Education board not found | AdmissionTeam");
     }
   }
   if (segments[0] === "schools" && segments.length === 1) {
     return pageMetadata({
-      title: "School directory | BoardingEdu",
+      title: "School directory | AdmissionTeam",
       description: "Explore and compare schools by location, education board, school type, and annual fees.",
       path: "/schools",
       keywords: ["school directory", "schools in India", "boarding schools", "day schools"],
@@ -491,7 +554,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
       : [];
     const matchedBoards = await Promise.all(boardSlugs.map(findActiveBoard));
     if (matchedBoards.some((board) => !board)) {
-      return unavailableMetadata("School discovery | BoardingEdu");
+      return unavailableMetadata("School discovery | AdmissionTeam");
     }
     const boards = matchedBoards.filter((board): board is BoardListItem => Boolean(board));
     const categoryIndex = metadataRegionBoardRoute ? 4 : 2;
@@ -499,7 +562,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
       ? homeSchoolCategoryFromValue(segments[categoryIndex]?.toLowerCase())
       : null;
     if (segments.length > categoryIndex && !category) {
-      return unavailableMetadata("School discovery | BoardingEdu");
+      return unavailableMetadata("School discovery | AdmissionTeam");
     }
     const label = category === "day-school"
       ? "Day School"
@@ -518,7 +581,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     ].filter(Boolean).join(" ");
     return pageMetadata({
       title: copy.title,
-      description: `Browse ${regionSubject} across ${metadataRegion.label}. Compare fees, education boards, facilities, and admission information on BoardingEdu.`,
+      description: `Browse ${regionSubject} across ${metadataRegion.label}. Compare fees, education boards, facilities, and admission information on AdmissionTeam.`,
       path: boards.length
         ? indiaRegionBoardListingPath(metadataRegion.id, boards.map((board) => board.slug), category)
         : indiaRegionListingPath(metadataRegion.id, category),
@@ -533,7 +596,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
       return schoolPageMetadata(await schools.bySlug(profileSlug), schoolSection);
     } catch (error) {
       if (!(error instanceof ApiError && error.status === 404)) {
-        return unavailableMetadata("School profile | BoardingEdu");
+        return unavailableMetadata("School profile | AdmissionTeam");
       }
     }
   }
@@ -541,7 +604,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     try {
       return schoolPageMetadata(await schools.bySlug(schoolSegments[3]!), schoolSection);
     } catch {
-      return unavailableMetadata("School profile | BoardingEdu");
+      return unavailableMetadata("School profile | AdmissionTeam");
     }
   }
   const isDayBoardingListing = isDayBoardingSegment(segments[segments.length - 1]);
@@ -568,13 +631,13 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
         keywords: [copy.heading, location, label],
       });
     } catch {
-      return unavailableMetadata("School discovery | BoardingEdu");
+      return unavailableMetadata("School discovery | AdmissionTeam");
     }
   }
   const isHomePrefix = segments[0] === "home";
   const isLegacyTypePrefix = ["day-school", "residential-school"].includes(segments[0] ?? "");
   const slugs = isHomePrefix ? segments.slice(1) : isLegacyTypePrefix ? segments.slice(1, 5) : segments.slice(0, 4);
-  if (!slugs.length) return { title: "BoardingEdu" };
+  if (!slugs.length) return { title: "AdmissionTeam" };
   try {
     const place = await resolvePlace(slugs);
     const location = [place.location?.location_name, place.city?.city_name, place.state?.state_name, place.country.country_name].filter(Boolean).join(", ");
@@ -600,7 +663,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
       keywords: [copy.heading, location, label],
     });
   } catch {
-    return unavailableMetadata("School discovery | BoardingEdu");
+    return unavailableMetadata("School discovery | AdmissionTeam");
   }
 }
 
@@ -609,6 +672,33 @@ export default async function LocationRoute({ params, searchParams }: Props) {
   const enquiryRoute = segments[segments.length - 1]?.toLowerCase() === "enquiry";
   if (segments[segments.length - 1]?.toLowerCase() === "sitemap.xml") {
     redirect("/sitemap.xml");
+  }
+  const collegeCategory = collegeCategoryFromSegment(segments[0]);
+  if (collegeCategory && segments.length === 2) {
+    try {
+      const college = await colleges.bySlug(segments[1]!);
+      if (collegeCategory === "BOTH") {
+        if (!college.categories.includes("ENGINEERING") || !college.categories.includes("MANAGEMENT")) notFound();
+      } else if (!college.categories.includes(collegeCategory)) {
+        notFound();
+      }
+      if (
+        college.categories.includes("ENGINEERING")
+        && college.categories.includes("MANAGEMENT")
+        && segments[0] !== "colleges"
+      ) {
+        redirect(`/colleges/${college.slug}/`);
+      }
+      return (
+        <CollegeProfile
+          college={college}
+          categoryPath={`/${segments[0]}`}
+        />
+      );
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) notFound();
+      throw error;
+    }
   }
   const schoolRouteSegments = enquiryRoute ? segments.slice(0, -1) : segments;
   const { schoolSegments, section: schoolSection } = splitSchoolSection(schoolRouteSegments);
@@ -700,13 +790,11 @@ export default async function LocationRoute({ params, searchParams }: Props) {
     );
     if (school) {
       return (
-        <SchoolProfile
-          key={school.school_id}
-          school={school}
-          initialSection={schoolSection ?? "overview"}
-          initialEnquiryOpen={enquiryRoute}
-          selectedBoardId={singleSearchParam(searchParams?.board)}
-        />
+        renderInstitutionProfile(school, {
+          initialSection: schoolSection ?? "overview",
+          initialEnquiryOpen: enquiryRoute,
+          selectedBoardId: singleSearchParam(searchParams?.board),
+        })
       );
     }
   }
@@ -943,13 +1031,11 @@ export default async function LocationRoute({ params, searchParams }: Props) {
         redirect(expectedPath);
       }
       return (
-        <SchoolProfile
-          key={school.school_id}
-          school={school}
-          initialSection={schoolSection ?? "overview"}
-          initialEnquiryOpen={enquiryRoute}
-          selectedBoardId={singleSearchParam(searchParams?.board)}
-        />
+        renderInstitutionProfile(school, {
+          initialSection: schoolSection ?? "overview",
+          initialEnquiryOpen: enquiryRoute,
+          selectedBoardId: singleSearchParam(searchParams?.board),
+        })
       );
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) notFound();
@@ -967,15 +1053,11 @@ export default async function LocationRoute({ params, searchParams }: Props) {
         if (requestedSchoolPath(segments) !== expectedPath) {
           redirect(expectedPath);
         }
-        return (
-          <SchoolProfile
-            key={school.school_id}
-            school={school}
-            initialSection={schoolSection ?? "overview"}
-            initialEnquiryOpen={enquiryRoute}
-            selectedBoardId={singleSearchParam(searchParams?.board)}
-          />
-        );
+        return renderInstitutionProfile(school, {
+          initialSection: schoolSection ?? "overview",
+          initialEnquiryOpen: enquiryRoute,
+          selectedBoardId: singleSearchParam(searchParams?.board),
+        });
       } catch (error) {
         if (!(error instanceof ApiError && error.status === 404)) throw error;
       }

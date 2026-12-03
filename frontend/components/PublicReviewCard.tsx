@@ -7,6 +7,9 @@ import type { ReviewListItem } from "@/lib/api";
 import { schoolProfilePathFromSlugs } from "@/lib/seo-slugs";
 
 function schoolHref(review: ReviewListItem) {
+  if (review.college_id && review.college_slug) {
+    return `/colleges/${review.college_slug}/`;
+  }
   if (
     review.school_country_slug &&
     review.school_state_slug &&
@@ -43,7 +46,7 @@ export default function PublicReviewCard({ review }: { review: ReviewListItem })
         </span>
         <span className="home-review-card__identity">
           <strong>{review.author_name}</strong>
-          <small>{date}{date ? " · " : ""}Published review</small>
+          <small>{date}{date ? " · " : ""}{review.reviewer_role.toLowerCase()} review</small>
         </span>
         {review.is_verified && <span className="home-review-card__verified">Verified</span>}
       </div>
@@ -85,7 +88,7 @@ export default function PublicReviewCard({ review }: { review: ReviewListItem })
           <small>
             {[review.school_city_name, review.school_state_name]
               .filter(Boolean)
-              .join(", ") || "View school profile"}
+              .join(", ") || "View institution profile"}
           </small>
         </span>
         <ArrowRight size={15} aria-hidden />

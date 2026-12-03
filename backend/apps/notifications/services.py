@@ -13,7 +13,16 @@ from .models import AdminPanelNotification, EmailDelivery
 logger = logging.getLogger(__name__)
 
 
-def _create_admin_panel_notifications(*, title, body, url, school_id=None, school_url=""):
+def _create_admin_panel_notifications(
+    *,
+    title,
+    body,
+    url,
+    school_id=None,
+    college_id=None,
+    school_url="",
+    college_url="",
+):
     from apps.users.models import User
 
     platform_admins = User.objects.filter(is_active=True).filter(
@@ -28,6 +37,13 @@ def _create_admin_panel_notifications(*, title, body, url, school_id=None, schoo
             school_admin_profile__school_id=school_id,
         )
         recipients.update({user.pk: user for user in school_admins})
+    if college_id is not None:
+        college_admins = User.objects.filter(
+            is_active=True,
+            role=User.ROLE_SCHOOL_ADMIN,
+            school_admin_profile__college_id=college_id,
+        )
+        recipients.update({user.pk: user for user in college_admins})
 
     notices = []
     for user in recipients.values():
@@ -43,9 +59,18 @@ def _create_admin_panel_notifications(*, title, body, url, school_id=None, schoo
                     if user.role == User.ROLE_SCHOOL_ADMIN and not is_platform_admin
                     else None
                 ),
+                college_id=(
+                    college_id
+                    if user.role == User.ROLE_SCHOOL_ADMIN and not is_platform_admin
+                    else None
+                ),
                 title=title,
                 body=body,
-                url=url if is_platform_admin else school_url,
+                url=(
+                    url
+                    if is_platform_admin
+                    else college_url if college_id is not None else school_url
+                ),
             )
         )
     return AdminPanelNotification.objects.bulk_create(notices)
@@ -56,12 +81,19 @@ def notify_admin_panel_of_enquiry(enquiry):
         "admin:admissions_admissionenquiry_change",
         args=[enquiry.pk],
     )
+    institution_name = (
+        enquiry.school.school_name
+        if enquiry.school_id
+        else enquiry.college.college_name
+    )
     return _create_admin_panel_notifications(
         school_id=enquiry.school_id,
+        college_id=enquiry.college_id,
         title="New admission enquiry",
-        body=f"{enquiry.school.school_name} received enquiry {enquiry.enquiry_code}.",
+        body=f"{institution_name} received enquiry {enquiry.enquiry_code}.",
         url=detail_url,
         school_url=detail_url,
+        college_url=detail_url,
     )
 
 
@@ -90,7 +122,7 @@ def _render_and_send(delivery, *, heading, body, action_label="", action_url="",
         "action_label": action_label,
         "action_url": action_url,
         "unsubscribe_url": unsubscribe_url,
-        "logo_url": f"{settings.FRONTEND_URL}/BoardingEdu_LOGO.jpeg",
+        "logo_url": f"{settings.FRONTEND_URL}/branding/admissionteam-logo.png",
         "frontend_url": settings.FRONTEND_URL,
     }
     try:
@@ -241,7 +273,7 @@ def send_school_enquiry_notification(recipient, school_name, enquiry_code):
 def send_platform_enquiry_notification(recipient, school_name, enquiry_code):
     return queue_email(
         recipient=recipient,
-        subject=f"New school enquiry requires review: {school_name}",
+        subject=f"New admission enquiry requires review: {school_name}",
         notification_type="platform_admission_enquiry",
         heading="A new admission enquiry was received",
         body=(

@@ -1,0 +1,536 @@
+{
+  "generated_on": "2026-11-24",
+  "database_written": false,
+  "institution_rows": 0,
+  "sources": {
+    "country": {
+      "name": "Census of India 2011 Location Code Directory",
+      "url": "https://censusindia.gov.in/nada/index.php/catalog/42648",
+      "note": "India is listed there as location code 00. ISO 3166-1 alpha-2 code is IN."
+    },
+    "states": {
+      "name": "Local Government Directory",
+      "origin": "https://lgdirectory.gov.in/downloadDirectory.do",
+      "file": "https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet",
+      "observed_on": "2026-11-23",
+      "rows": 36,
+      "sha256": "3a760944dab3b3ff8f22daf8c2e0ee40812bb75e3120daa12d00b9935d3567fa",
+      "columns": [
+        "state_code",
+        "state_version",
+        "state_name",
+        "state_name_local",
+        "state_census_2001_code",
+        "state_census_2011_code",
+        "state_or_ut"
+      ]
+    },
+    "districts": {
+      "name": "Local Government Directory",
+      "origin": "https://lgdirectory.gov.in/downloadDirectory.do",
+      "file": "https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet",
+      "observed_on": "2026-11-23",
+      "rows": 790,
+      "sha256": "8edd1bf95e5bfeec468c23075cc60360cab2b55d955a60e2e330462cfe84b97f",
+      "columns": [
+        "district_code",
+        "district_name",
+        "state_code",
+        "state_name",
+        "district_census_2001_code",
+        "district_census_2011_code"
+      ]
+    },
+    "cities": {
+      "name": "Local Government Directory",
+      "origin": "https://lgdirectory.gov.in/downloadDirectory.do",
+      "dataset": "urban_local_bodies",
+      "file": "https://ramseraph.github.io/opendata/lgd/data/urban_local_bodies.ce4fcfa4f0f55e4a.parquet",
+      "observed_on": "2026-11-23",
+      "rows": 5050,
+      "sha256": "ce4fcfa4f0f55e4a42e7f00f3b09fa1356ee999c7baef3a9422d3b7cb179ab69",
+      "columns": [
+        "local_body_code",
+        "local_body_version",
+        "local_body_name",
+        "local_body_name_local",
+        "local_body_type_code",
+        "local_body_census_2011_code",
+        "state_code",
+        "state_name"
+      ],
+      "note": "Urban local bodies are the city and town records in this preview. The file has no district column, so district_code is blank."
+    },
+    "not_used": {
+      "subdistricts": {
+        "rows": 7112,
+        "observed_on": "2026-11-23",
+        "reason": "Sub-districts are tehsils, talukas, or mandals. They are not cities and not localities, so they were not placed in either table."
+      },
+      "villages": {
+        "rows": 677671,
+        "observed_on": "2026-11-23",
+        "reason": "LGD villages are real, but each village belongs to a sub-district, not to an urban local body. The location table requires a city parent. Linking a village to a city would invent that relationship, so no locality rows were created."
+      }
+    }
+  },
+  "counts": {
+    "countries": 1,
+    "states_and_union_territories": 36,
+    "districts": 790,
+    "cities_and_towns": 5050,
+    "localities": 0,
+    "institutions": 0
+  },
+  "missing_fields": {
+    "states_missing_kind": 0,
+    "states_missing_census_2011_code": 3,
+    "states_missing_name_or_code": 0,
+    "districts_missing_census_2011_code": 152,
+    "districts_missing_name_or_code": 0,
+    "cities_missing_district": 5050,
+    "cities_missing_census_2011_code": 1192,
+    "cities_missing_kind": 0,
+    "cities_missing_name_or_code": 0
+  },
+  "foreign_keys": {
+    "districts_with_unknown_state": [],
+    "cities_with_unknown_state": [],
+    "cities_with_district": 0,
+    "locations_with_unknown_city": []
+  },
+  "duplicates": {
+    "state_code": [],
+    "state_slug": [],
+    "district_code_within_state": [],
+    "district_slug_within_state": [],
+    "city_code_within_state": [],
+    "city_slug_within_state": [],
+    "city_name_within_state": [
+      {
+        "key": {
+          "state_code": "9",
+          "city_name": "Bilaspur"
+        },
+        "csv_rows": [
+          712,
+          757
+        ]
+      },
+      {
+        "key": {
+          "state_code": "9",
+          "city_name": "Akbarpur"
+        },
+        "csv_rows": [
+          1016,
+          1121
+        ]
+      },
+      {
+        "key": {
+          "state_code": "9",
+          "city_name": "Banda"
+        },
+        "csv_rows": [
+          1063,
+          4411
+        ]
+      },
+      {
+        "key": {
+          "state_code": "10",
+          "city_name": "Mirganj"
+        },
+        "csv_rows": [
+          1289,
+          4600
+        ]
+      },
+      {
+        "key": {
+          "state_code": "12",
+          "city_name": "Itanagar"
+        },
+        "csv_rows": [
+          1369,
+          4115
+        ]
+      },
+      {
+        "key": {
+          "state_code": "12",
+          "city_name": "Pasighat"
+        },
+        "csv_rows": [
+          1375,
+          4116
+        ]
+      },
+      {
+        "key": {
+          "state_code": "23",
+          "city_name": "Rajgarh"
+        },
+        "csv_rows": [
+          2009,
+          2051
+        ]
+      },
+      {
+        "key": {
+          "state_code": "27",
+          "city_name": "Malkapur"
+        },
+        "csv_rows": [
+          2295,
+          2307
+        ]
+      },
+      {
+        "key": {
+          "state_code": "27",
+          "city_name": "Malegaon"
+        },
+        "csv_rows": [
+          2397,
+          3933
+        ]
+      },
+      {
+        "key": {
+          "state_code": "27",
+          "city_name": "Karjat"
+        },
+        "csv_rows": [
+          2423,
+          3891
+        ]
+      },
+      {
+        "key": {
+          "state_code": "29",
+          "city_name": "Vijayapura"
+        },
+        "csv_rows": [
+          2629,
+          2764
+        ]
+      },
+      {
+        "key": {
+          "state_code": "33",
+          "city_name": "Arani"
+        },
+        "csv_rows": [
+          2882,
+          2963
+        ]
+      },
+      {
+        "key": {
+          "state_code": "33",
+          "city_name": "Ammapettai"
+        },
+        "csv_rows": [
+          3061,
+          3298
+        ]
+      },
+      {
+        "key": {
+          "state_code": "33",
+          "city_name": "Pallapalayam"
+        },
+        "csv_rows": [
+          3080,
+          3141
+        ]
+      },
+      {
+        "key": {
+          "state_code": "33",
+          "city_name": "Vadugapatti"
+        },
+        "csv_rows": [
+          3095,
+          3357
+        ]
+      },
+      {
+        "key": {
+          "state_code": "33",
+          "city_name": "Sivagiri"
+        },
+        "csv_rows": [
+          3098,
+          3420
+        ]
+      },
+      {
+        "key": {
+          "state_code": "33",
+          "city_name": "Kannivadi"
+        },
+        "csv_rows": [
+          3107,
+          3193
+        ]
+      },
+      {
+        "key": {
+          "state_code": "33",
+          "city_name": "Gudalur"
+        },
+        "csv_rows": [
+          3114,
+          3145
+        ]
+      },
+      {
+        "key": {
+          "state_code": "33",
+          "city_name": "Mettupalayam"
+        },
+        "csv_rows": [
+          3128,
+          3218
+        ]
+      },
+      {
+        "key": {
+          "state_code": "33",
+          "city_name": "Thenkarai"
+        },
+        "csv_rows": [
+          3154,
+          3356
+        ]
+      },
+      {
+        "key": {
+          "state_code": "33",
+          "city_name": "Keeranur"
+        },
+        "csv_rows": [
+          3178,
+          3312
+        ]
+      },
+      {
+        "key": {
+          "state_code": "33",
+          "city_name": "Thirupuvanam"
+        },
+        "csv_rows": [
+          3289,
+          3332
+        ]
+      },
+      {
+        "key": {
+          "state_code": "33",
+          "city_name": "Athur"
+        },
+        "csv_rows": [
+          3412,
+          3483
+        ]
+      },
+      {
+        "key": {
+          "state_code": "22",
+          "city_name": "Bhatgaon"
+        },
+        "csv_rows": [
+          3536,
+          3596
+        ]
+      },
+      {
+        "key": {
+          "state_code": "22",
+          "city_name": "Kusmi"
+        },
+        "csv_rows": [
+          3540,
+          4878
+        ]
+      },
+      {
+        "key": {
+          "state_code": "22",
+          "city_name": "Nawagarh"
+        },
+        "csv_rows": [
+          3567,
+          3671
+        ]
+      },
+      {
+        "key": {
+          "state_code": "18",
+          "city_name": "Sonai"
+        },
+        "csv_rows": [
+          4160,
+          4214
+        ]
+      },
+      {
+        "key": {
+          "state_code": "18",
+          "city_name": "Chapar Tc"
+        },
+        "csv_rows": [
+          4730,
+          4731
+        ]
+      }
+    ]
+  },
+  "length_violations": {
+    "states": [],
+    "districts": [],
+    "cities": []
+  },
+  "kind_values": {
+    "states": {
+      "UNION_TERRITORY": 8,
+      "STATE": 28
+    },
+    "cities": {
+      "6": 168,
+      "5": 2005,
+      "7": 2416,
+      "4": 276,
+      "24": 66,
+      "25": 118,
+      "21": 1
+    }
+  },
+  "samples": {
+    "states": [
+      {
+        "country_code": "IN",
+        "state_code": "1",
+        "state_name": "Jammu And Kashmir",
+        "slug": "jammu-and-kashmir",
+        "kind": "UNION_TERRITORY",
+        "census_2011_code": "1",
+        "official_code": "1",
+        "source_name": "Local Government Directory",
+        "source_url": "https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet",
+        "collected_on": "2026-11-23"
+      },
+      {
+        "country_code": "IN",
+        "state_code": "10",
+        "state_name": "Bihar",
+        "slug": "bihar",
+        "kind": "STATE",
+        "census_2011_code": "10",
+        "official_code": "10",
+        "source_name": "Local Government Directory",
+        "source_url": "https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet",
+        "collected_on": "2026-11-23"
+      },
+      {
+        "country_code": "IN",
+        "state_code": "11",
+        "state_name": "Sikkim",
+        "slug": "sikkim",
+        "kind": "STATE",
+        "census_2011_code": "11",
+        "official_code": "11",
+        "source_name": "Local Government Directory",
+        "source_url": "https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet",
+        "collected_on": "2026-11-23"
+      }
+    ],
+    "districts": [
+      {
+        "country_code": "IN",
+        "state_code": "1",
+        "district_code": "1",
+        "district_name": "Anantnag",
+        "slug": "anantnag",
+        "census_2011_code": "14",
+        "official_code": "1",
+        "source_name": "Local Government Directory",
+        "source_url": "https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet",
+        "collected_on": "2026-11-23"
+      },
+      {
+        "country_code": "IN",
+        "state_code": "1",
+        "district_code": "10",
+        "district_name": "Poonch",
+        "slug": "poonch",
+        "census_2011_code": "5",
+        "official_code": "10",
+        "source_name": "Local Government Directory",
+        "source_url": "https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet",
+        "collected_on": "2026-11-23"
+      },
+      {
+        "country_code": "IN",
+        "state_code": "8",
+        "district_code": "100",
+        "district_name": "Ganganagar",
+        "slug": "ganganagar",
+        "census_2011_code": "99",
+        "official_code": "100",
+        "source_name": "Local Government Directory",
+        "source_url": "https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet",
+        "collected_on": "2026-11-23"
+      }
+    ],
+    "cities": [
+      {
+        "country_code": "IN",
+        "state_code": "1",
+        "district_code": "",
+        "city_code": "248034",
+        "city_name": "Municipal Council Kupwara",
+        "slug": "municipal-council-kupwara",
+        "kind": "6",
+        "census_2011_code": "800001",
+        "official_code": "248034",
+        "source_name": "Local Government Directory",
+        "source_url": "https://ramseraph.github.io/opendata/lgd/data/urban_local_bodies.ce4fcfa4f0f55e4a.parquet",
+        "collected_on": "2026-11-23"
+      },
+      {
+        "country_code": "IN",
+        "state_code": "1",
+        "district_code": "",
+        "city_code": "248035",
+        "city_name": "Municipal Committee Handwara",
+        "slug": "municipal-committee-handwara",
+        "kind": "5",
+        "census_2011_code": "800002",
+        "official_code": "248035",
+        "source_name": "Local Government Directory",
+        "source_url": "https://ramseraph.github.io/opendata/lgd/data/urban_local_bodies.ce4fcfa4f0f55e4a.parquet",
+        "collected_on": "2026-11-23"
+      },
+      {
+        "country_code": "IN",
+        "state_code": "1",
+        "district_code": "",
+        "city_code": "248036",
+        "city_name": "Municipal Committee Banihal",
+        "slug": "municipal-committee-banihal",
+        "kind": "5",
+        "census_2011_code": "800051",
+        "official_code": "248036",
+        "source_name": "Local Government Directory",
+        "source_url": "https://ramseraph.github.io/opendata/lgd/data/urban_local_bodies.ce4fcfa4f0f55e4a.parquet",
+        "collected_on": "2026-11-23"
+      }
+    ]
+  },
+  "blocking": [],
+  "ready_for_import_approval": true
+}

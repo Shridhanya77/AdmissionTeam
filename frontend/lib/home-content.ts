@@ -50,12 +50,12 @@ export const faqItems = [
       "Browse by education board or use the school directory filters to narrow results by board, location, and school type.",
   },
   {
-    question: "Can I compare boarding schools and day schools on BoardingEdu?",
+    question: "Can I compare boarding schools and colleges on AdmissionTeam?",
     answer:
-      "Yes. Use the comparison feature to review selected schools side-by-side, and filter the directory by Day School, Day Boarding School, or Boarding School.",
+      "Yes. Use the comparison feature to review selected schools side-by-side, and filter the directory by Day School or Boarding School.",
   },
   {
-    question: "Is BoardingEdu counselling free for parents?",
+    question: "Is AdmissionTeam counselling free for parents?",
     answer:
       "Parents can submit the counselling form on this page to request guidance with their school search.",
   },

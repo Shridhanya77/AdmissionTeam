@@ -3,6 +3,7 @@ import re
 from django import forms
 from django.contrib import admin
 from django.forms.models import BaseInlineFormSet
+from unfold.admin import ModelAdmin, TabularInline
 
 from apps.users.school_admin_scope import (
     AssignedSchoolAdminMixin,
@@ -104,7 +105,7 @@ class FeeStructureAdminForm(forms.ModelForm):
         return cleaned_data
 
 
-class FeeItemInline(admin.TabularInline):
+class FeeItemInline(TabularInline):
     """Allows entering several grade-specific fee rows in one save."""
 
     model = FeeItem
@@ -145,7 +146,7 @@ class FeeItemInline(admin.TabularInline):
 
 
 @admin.register(AcademicYear)
-class AcademicYearAdmin(CatalogVisibleToSchoolAdminMixin, admin.ModelAdmin):
+class AcademicYearAdmin(CatalogVisibleToSchoolAdminMixin, ModelAdmin):
     list_display = (
         "year_code",
         "year_name",
@@ -169,7 +170,7 @@ class AcademicYearAdmin(CatalogVisibleToSchoolAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(FeeTerm)
-class FeeTermAdmin(CatalogVisibleToSchoolAdminMixin, admin.ModelAdmin):
+class FeeTermAdmin(CatalogVisibleToSchoolAdminMixin, ModelAdmin):
     list_display = (
         "term_code",
         "term_name",
@@ -188,7 +189,7 @@ class FeeTermAdmin(CatalogVisibleToSchoolAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(FeeStructure)
-class FeeStructureAdmin(AssignedSchoolAdminMixin, admin.ModelAdmin):
+class FeeStructureAdmin(AssignedSchoolAdminMixin, ModelAdmin):
     school_admin_can_add = False
     school_admin_can_change = False
     school_admin_can_delete = False
@@ -241,7 +242,7 @@ class FeeStructureAdmin(AssignedSchoolAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(FeeItem)
-class FeeItemAdmin(AssignedSchoolAdminMixin, admin.ModelAdmin):
+class FeeItemAdmin(AssignedSchoolAdminMixin, ModelAdmin):
     school_admin_can_add = False
     school_admin_can_change = False
     school_admin_can_delete = False

@@ -7,7 +7,7 @@ import { ArrowLeftRight, ArrowRight, Bookmark, Check, Share2 } from "lucide-reac
 import { useRouter } from "next/navigation";
 import { apiErrorMessage, dashboards, schoolDetailToListItem, type SchoolDetail } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { useSearchExperience } from "@/lib/search-experience";
+import { MAX_COMPARED_SCHOOLS, useSearchExperience } from "@/lib/search-experience";
 import { trackSearchEvent } from "@/lib/search-analytics";
 import { useSchoolEnquiry } from "./SchoolEnquiryDialog";
 
@@ -83,8 +83,8 @@ export default function SchoolProfileActions({ school }: { school: SchoolDetail 
   }
 
   function toggleCompare() {
-    if (!compared && comparedSchools.length >= 3) {
-      setMessage("You can compare up to three schools. Remove one from your comparison first.");
+    if (!compared && comparedSchools.length >= MAX_COMPARED_SCHOOLS) {
+      setMessage(`You can compare up to ${MAX_COMPARED_SCHOOLS} institutions. Remove one from your comparison first.`);
       return;
     }
     toggleSchool(schoolDetailToListItem(school));
@@ -95,7 +95,7 @@ export default function SchoolProfileActions({ school }: { school: SchoolDetail 
   async function shareProfile() {
     const shareData = {
       title: school.school_name,
-      text: `Explore ${school.school_name} on BoardingEdu.`,
+      text: `Explore ${school.school_name} on AdmissionTeam.`,
       url: window.location.href,
     };
     try {

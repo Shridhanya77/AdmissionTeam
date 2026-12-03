@@ -52,6 +52,15 @@ class SchoolSubscription(models.Model):
         "schools.School",
         on_delete=models.CASCADE,
         related_name="lead_subscriptions",
+        null=True,
+        blank=True,
+    )
+    college = models.ForeignKey(
+        "colleges.College",
+        on_delete=models.CASCADE,
+        related_name="lead_subscriptions",
+        null=True,
+        blank=True,
     )
     plan = models.ForeignKey(
         SubscriptionPlan,
@@ -67,9 +76,18 @@ class SchoolSubscription(models.Model):
     class Meta:
         db_table = "school_subscriptions"
         ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(school__isnull=False, college__isnull=True)
+                    | models.Q(school__isnull=True, college__isnull=False)
+                ),
+                name="ck_subscription_one_institution",
+            ),
+        ]
 
     def __str__(self):
-        return f"{self.school_id} {self.plan_id} {self.status}"
+        return f"{self.school_id or self.college_id} {self.plan_id} {self.status}"
 
 
 class SubscriptionPayment(models.Model):
@@ -89,6 +107,15 @@ class SubscriptionPayment(models.Model):
         "schools.School",
         on_delete=models.CASCADE,
         related_name="subscription_payments",
+        null=True,
+        blank=True,
+    )
+    college = models.ForeignKey(
+        "colleges.College",
+        on_delete=models.CASCADE,
+        related_name="subscription_payments",
+        null=True,
+        blank=True,
     )
     plan = models.ForeignKey(
         SubscriptionPlan,
@@ -114,6 +141,15 @@ class SubscriptionPayment(models.Model):
     class Meta:
         db_table = "subscription_payments"
         ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(school__isnull=False, college__isnull=True)
+                    | models.Q(school__isnull=True, college__isnull=False)
+                ),
+                name="ck_payment_one_institution",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.provider_order_id} {self.status}"

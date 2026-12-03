@@ -32,7 +32,7 @@ export default function BlogNewsletter() {
       const result = await blogs.subscribe(normalized, true, turnstileToken);
       setMessage(
         result.already_subscribed
-          ? "This email is already subscribed to BoardingEdu updates."
+          ? "This email is already subscribed to AdmissionTeam updates."
           : "You are subscribed. We will send occasional education updates.",
       );
       setEmail("");
@@ -76,7 +76,7 @@ export default function BlogNewsletter() {
             checked={consent}
             onChange={(event) => setConsent(event.target.checked)}
           />
-          <span>I agree to receive education updates from BoardingEdu. I can unsubscribe later.</span>
+          <span>I agree to receive education updates from AdmissionTeam. I can unsubscribe later.</span>
         </label>
         <TurnstileWidget onToken={setTurnstileToken} />
         <button type="submit" disabled={pending}>

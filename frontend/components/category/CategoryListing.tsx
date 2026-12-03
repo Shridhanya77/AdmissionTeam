@@ -1,0 +1,788 @@
+"use client";
+
+import Link from "next/link";
+import Image from "next/image";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import SchoolShortlistButton from "@/components/SchoolShortlistButton";
+import { useToast } from "@/components/ui/Toast";
+import DirectoryPagination from "@/components/category/DirectoryPagination";
+import {
+  apiErrorMessage,
+  fetchAllPages,
+  geography,
+  schools,
+} from "@/lib/api";
+import type {
+  BoardListItem,
+  CityListItem,
+  GradeListItem,
+  SchoolListItem,
+  SchoolTypeListItem,
+  StateListItem,
+} from "@/lib/api";
+import { schoolEnquiryPath, schoolListPath } from "@/lib/school-urls";
+import { MAX_COMPARED_SCHOOLS, useSearchExperience } from "@/lib/search-experience";
+import { publicSchoolImageUrl } from "@/lib/school-media";
+
+export type InstitutionCategory = "BOARDING_SCHOOL" | "MANAGEMENT_COLLEGE" | "ENGINEERING_COLLEGE";
+
+type DegreeOption = { value: string; label: string };
+
+type ListingFilters = {
+  gender?: boolean;
+  board?: boolean;
+  classes?: boolean;
+  boarding?: boolean;
+  degrees?: DegreeOption[];
+  specializationLabel?: string;
+  exam?: boolean;
+  accreditation?: boolean;
+  fees?: boolean;
+};
+
+export type CategoryListingProps = {
+  category: InstitutionCategory;
+  title: string;
+  intro: string;
+  emptyLabel: string;
+  image: string;
+  filters: ListingFilters;
+};
+
+type AppliedFilters = {
+  stateId: string;
+  cityId: string;
+  gender: "" | "COED" | "BOYS" | "GIRLS";
+  boardId: string;
+  gradeId: string;
+  schoolTypeId: string;
+  degreeType: string;
+  specialization: string;
+  entranceExam: string;
+  accreditation: string;
+  minFee: string;
+  maxFee: string;
+  query: string;
+  ordering: "school_name" | "-school_name" | "annual_fee" | "-annual_fee" | "average_rating" | "-average_rating" | "established_year" | "-established_year" | "-created_at";
+  page: number;
+};
+
+const ACCREDITATION = [
+  { value: "AICTE", label: "AICTE" },
+  { value: "UGC", label: "UGC" },
+  { value: "NAAC", label: "NAAC" },
+  { value: "NBA", label: "NBA" },
+  { value: "NIRF", label: "NIRF" },
+  { value: "UNIVERSITY", label: "University" },
+];
+
+function readApplied(params: { get(name: string): string | null }): AppliedFilters {
+  const gender = params.get("gender");
+  const ordering = params.get("sort");
+  const page = Number(params.get("page") || "1");
+  return {
+    stateId: params.get("state") || "",
+    cityId: params.get("city") || "",
+    gender: gender === "COED" || gender === "BOYS" || gender === "GIRLS" ? gender : "",
+    boardId: params.get("board") || "",
+    gradeId: params.get("grade") || "",
+    schoolTypeId: params.get("boarding") || "",
+    degreeType: params.get("degree") || "",
+    specialization: params.get("specialization") || "",
+    entranceExam: params.get("exam") || "",
+    accreditation: params.get("accreditation") || "",
+    minFee: params.get("min_fee") || "",
+    maxFee: params.get("max_fee") || "",
+    query: (params.get("q") || "").trim(),
+    ordering: ordering === "-school_name" || ordering === "annual_fee" || ordering === "-annual_fee" || ordering === "average_rating" || ordering === "-average_rating" || ordering === "established_year" || ordering === "-established_year" || ordering === "-created_at"
+      ? ordering
+      : "school_name",
+    page: Number.isFinite(page) && page > 0 ? page : 1,
+  };
+}
+
+function feeAmount(value: string | null | undefined) {
+  if (!value) return null;
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+function stateInstitutionCount(state: StateListItem, category: InstitutionCategory) {
+  if (category === "BOARDING_SCHOOL") return state.boarding_schools_count ?? 0;
+  if (category === "ENGINEERING_COLLEGE") return state.engineering_colleges_count ?? 0;
+  return state.management_colleges_count ?? 0;
+}
+
+function cityInstitutionCount(city: CityListItem, category: InstitutionCategory) {
+  if (category === "BOARDING_SCHOOL") return city.boarding_schools_count ?? 0;
+  if (category === "ENGINEERING_COLLEGE") return city.engineering_colleges_count ?? 0;
+  return city.management_colleges_count ?? 0;
+}
+
+export default function CategoryListing({
+  category,
+  title,
+  intro,
+  emptyLabel,
+  image,
+  filters,
+}: CategoryListingProps) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const initial = useMemo(() => readApplied(searchParams), [searchParams]);
+  const [applied, setApplied] = useState(initial);
+  const [query, setQuery] = useState(initial.query);
+  const [specialization, setSpecialization] = useState(initial.specialization);
+  const [entranceExam, setEntranceExam] = useState(initial.entranceExam);
+  const [minFee, setMinFee] = useState(initial.minFee);
+  const [maxFee, setMaxFee] = useState(initial.maxFee);
+  const [view, setView] = useState<"grid" | "list">("grid");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [sidebarScrolled, setSidebarScrolled] = useState(false);
+  const [states, setStates] = useState<StateListItem[]>([]);
+  const [cities, setCities] = useState<CityListItem[]>([]);
+  const [boards, setBoards] = useState<BoardListItem[]>([]);
+  const [grades, setGrades] = useState<GradeListItem[]>([]);
+  const [schoolTypes, setSchoolTypes] = useState<SchoolTypeListItem[]>([]);
+  const [rows, setRows] = useState<SchoolListItem[]>([]);
+  const [total, setTotal] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const wroteUrl = useRef(false);
+
+  useEffect(() => {
+    const updateScrollState = () => setSidebarScrolled(window.scrollY > 180);
+    updateScrollState();
+    window.addEventListener("scroll", updateScrollState, { passive: true });
+    return () => window.removeEventListener("scroll", updateScrollState);
+  }, []);
+
+  useEffect(() => {
+    if (!wroteUrl.current) {
+      wroteUrl.current = true;
+      return;
+    }
+    const params = new URLSearchParams();
+    if (applied.stateId) params.set("state", applied.stateId);
+    if (applied.cityId) params.set("city", applied.cityId);
+    if (applied.gender) params.set("gender", applied.gender);
+    if (applied.boardId) params.set("board", applied.boardId);
+    if (applied.gradeId) params.set("grade", applied.gradeId);
+    if (applied.schoolTypeId) params.set("boarding", applied.schoolTypeId);
+    if (applied.degreeType) params.set("degree", applied.degreeType);
+    if (applied.specialization) params.set("specialization", applied.specialization);
+    if (applied.entranceExam) params.set("exam", applied.entranceExam);
+    if (applied.accreditation) params.set("accreditation", applied.accreditation);
+    if (applied.minFee) params.set("min_fee", applied.minFee);
+    if (applied.maxFee) params.set("max_fee", applied.maxFee);
+    if (applied.query) params.set("q", applied.query);
+    if (applied.ordering !== "school_name") params.set("sort", applied.ordering);
+    if (applied.page > 1) params.set("page", String(applied.page));
+    const queryString = params.toString();
+    router.replace(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false });
+  }, [applied, pathname, router]);
+
+  useEffect(() => {
+    let cancelled = false;
+    geography.states()
+      .then((page) => fetchAllPages(page, 500))
+      .then((items) => {
+        if (!cancelled) {
+          setStates(items
+            .filter((state) => state.status && stateInstitutionCount(state, category) > 0)
+            .sort((a, b) => a.state_name.localeCompare(b.state_name)));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setStates([]);
+      });
+    if (filters.board) {
+      schools.boards()
+        .then((page) => fetchAllPages(page, 20))
+        .then((items) => {
+          if (!cancelled) setBoards(items.filter((board) => board.status));
+        })
+        .catch(() => {
+          if (!cancelled) setBoards([]);
+        });
+    }
+    if (filters.classes) {
+      schools.grades()
+        .then((page) => fetchAllPages(page, 20))
+        .then((items) => {
+          if (!cancelled) setGrades(items.filter((grade) => grade.status).sort((a, b) => a.sort_order - b.sort_order));
+        })
+        .catch(() => {
+          if (!cancelled) setGrades([]);
+        });
+    }
+    if (filters.boarding) {
+      schools.types()
+        .then((page) => fetchAllPages(page, 20))
+        .then((items) => {
+          if (!cancelled) setSchoolTypes(items.filter((item) => item.status));
+        })
+        .catch(() => {
+          if (!cancelled) setSchoolTypes([]);
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [category, filters.board, filters.boarding, filters.classes]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!applied.stateId) {
+      setCities([]);
+      return;
+    }
+    geography.citiesOf(applied.stateId)
+      .then((page) => fetchAllPages(page, 500))
+      .then((items) => {
+        if (!cancelled) {
+          setCities(items
+            .filter((city) => city.status && cityInstitutionCount(city, category) > 0)
+            .sort((a, b) => a.city_name.localeCompare(b.city_name)));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setCities([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [applied.stateId, category]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    const min = Number(applied.minFee);
+    const max = Number(applied.maxFee);
+    schools.list({
+      institution_category: category,
+      status: true,
+      state: applied.stateId || undefined,
+      city: applied.cityId || undefined,
+      gender: applied.gender || undefined,
+      board: applied.boardId || undefined,
+      grade: applied.gradeId || undefined,
+      school_type: applied.schoolTypeId || undefined,
+      degree_type: applied.degreeType || undefined,
+      specialization: applied.specialization || undefined,
+      entrance_exam: applied.entranceExam || undefined,
+      accreditation_body: applied.accreditation || undefined,
+      min_fee: Number.isFinite(min) && applied.minFee ? min : undefined,
+      max_fee: Number.isFinite(max) && applied.maxFee ? max : undefined,
+      search: applied.query || undefined,
+      ordering: applied.ordering,
+      page: applied.page,
+      page_size: 12,
+    })
+      .then((page) => {
+        if (cancelled) return;
+        setRows(page.results);
+        setTotal(typeof page.count === "number" ? page.count : page.results.length);
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) {
+          setRows([]);
+          setTotal(null);
+          setError(apiErrorMessage(reason));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [applied, category]);
+
+  function change(partial: Partial<AppliedFilters>) {
+    setApplied((current) => ({
+      ...current,
+      ...partial,
+      page: partial.page ?? 1,
+    }));
+  }
+
+  function onSearch(event: FormEvent) {
+    event.preventDefault();
+    change({
+      query: query.trim(),
+      specialization: specialization.trim(),
+      entranceExam: entranceExam.trim(),
+      minFee: minFee.trim(),
+      maxFee: maxFee.trim(),
+    });
+    setFiltersOpen(false);
+  }
+
+  function clearFilters() {
+    setQuery("");
+    setSpecialization("");
+    setEntranceExam("");
+    setMinFee("");
+    setMaxFee("");
+    setApplied({
+      stateId: "",
+      cityId: "",
+      gender: "",
+      boardId: "",
+      gradeId: "",
+      schoolTypeId: "",
+      degreeType: "",
+      specialization: "",
+      entranceExam: "",
+      accreditation: "",
+      minFee: "",
+      maxFee: "",
+      query: "",
+      ordering: "school_name",
+      page: 1,
+    });
+  }
+
+  const boardingTypes = schoolTypes.filter((item) => /board/i.test(`${item.type_name} ${item.type_code}`));
+  const facilityOptions = boardingTypes.length > 0 ? boardingTypes : schoolTypes;
+  const pageCount = total === null ? 1 : Math.max(1, Math.ceil(total / 12));
+  const stateName = states.find((state) => state.state_id === applied.stateId)?.state_name;
+
+  return (
+    <main className="at-listing">
+      <header className="at-listing__hero" style={{ backgroundImage: `url(${image})` }}>
+        <div className="at-listing__shade">
+          <nav className="at-crumbs" aria-label="Breadcrumb">
+            <Link href="/">Home</Link>
+            <span aria-hidden="true">/</span>
+            <span>{title}</span>
+          </nav>
+          <p className="at-kicker">Discover • Compare • Get Admitted</p>
+          <h1>{title}</h1>
+          <p>{intro}</p>
+        </div>
+      </header>
+
+      <div className="at-listing__layout">
+        {filtersOpen && (
+          <button
+            className="at-listing__filter-backdrop"
+            type="button"
+            aria-label="Close filters"
+            onClick={() => setFiltersOpen(false)}
+          />
+        )}
+        <form className={`at-listing__filters${filtersOpen ? " is-open" : ""}${sidebarScrolled ? " is-scrolled" : ""}`} onSubmit={onSearch}>
+          <div className="at-listing__filter-head">
+            <h2>Filters</h2>
+            <button type="button" onClick={clearFilters}>Clear</button>
+            {filtersOpen && <button type="button" onClick={() => setFiltersOpen(false)}>Close</button>}
+          </div>
+          <p className="at-listing__filter-count" aria-live="polite">
+            {loading ? "Updating results…" : `${(total ?? 0).toLocaleString("en-IN")} schools match`}
+          </p>
+          <label>
+            State
+            <select
+              value={applied.stateId}
+              onChange={(event) => change({ stateId: event.target.value, cityId: "" })}
+            >
+              <option value="">All published states</option>
+              {states.map((state) => (
+                <option key={state.state_id} value={state.state_id}>
+                  {state.state_name} ({stateInstitutionCount(state, category).toLocaleString("en-IN")})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            City
+            <select
+              value={applied.cityId}
+              onChange={(event) => change({ cityId: event.target.value })}
+              disabled={!applied.stateId}
+            >
+              <option value="">{applied.stateId ? "All cities in this state" : "Choose a state first"}</option>
+              {cities.map((city) => (
+                <option key={city.city_id} value={city.city_id}>
+                  {city.city_name} ({cityInstitutionCount(city, category).toLocaleString("en-IN")})
+                </option>
+              ))}
+            </select>
+          </label>
+          {filters.gender && (
+            <label>
+              Students
+              <select
+                value={applied.gender}
+                onChange={(event) => change({ gender: event.target.value as AppliedFilters["gender"] })}
+              >
+                <option value="">Any</option>
+                <option value="COED">Co-ed</option>
+                <option value="BOYS">Boys</option>
+                <option value="GIRLS">Girls</option>
+              </select>
+            </label>
+          )}
+          {filters.board && (
+            <label>
+              Education board
+              <select
+                value={applied.boardId}
+                onChange={(event) => change({ boardId: event.target.value })}
+                disabled={boards.length === 0}
+              >
+                <option value="">{boards.length ? "Any published board" : "No boards are published yet"}</option>
+                {boards.map((board) => (
+                  <option key={board.board_id} value={board.board_id}>{board.board_name}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {filters.classes && (
+            <label>
+              Classes
+              <select
+                value={applied.gradeId}
+                onChange={(event) => change({ gradeId: event.target.value })}
+                disabled={grades.length === 0}
+              >
+                <option value="">{grades.length ? "Any published class" : "No classes are published yet"}</option>
+                {grades.map((grade) => (
+                  <option key={grade.grade_id} value={grade.grade_id}>{grade.grade_name}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {filters.boarding && (
+            <label>
+              Boarding facilities
+              <select
+                value={applied.schoolTypeId}
+                onChange={(event) => change({ schoolTypeId: event.target.value })}
+                disabled={facilityOptions.length === 0}
+              >
+                <option value="">{facilityOptions.length ? "Any published facility" : "No boarding facilities are published yet"}</option>
+                {facilityOptions.map((item) => (
+                  <option key={item.school_type_id} value={item.school_type_id}>{item.type_name}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {filters.degrees && filters.degrees.length > 0 && (
+            <fieldset>
+              <legend>Degree</legend>
+              <div className="at-listing__chips">
+                {filters.degrees.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className={applied.degreeType === option.value ? "is-selected" : ""}
+                    aria-pressed={applied.degreeType === option.value}
+                    onClick={() => change({ degreeType: applied.degreeType === option.value ? "" : option.value })}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {filters.specializationLabel && (
+            <label>
+              {filters.specializationLabel}
+              <input
+                value={specialization}
+                onChange={(event) => setSpecialization(event.target.value)}
+                placeholder="Search a published name"
+                type="search"
+              />
+            </label>
+          )}
+          {filters.exam && (
+            <label>
+              Entrance examination
+              <input
+                value={entranceExam}
+                onChange={(event) => setEntranceExam(event.target.value)}
+                placeholder="Search a published exam"
+                type="search"
+              />
+            </label>
+          )}
+          {filters.accreditation && (
+            <label>
+              Accreditation
+              <select
+                value={applied.accreditation}
+                onChange={(event) => change({ accreditation: event.target.value })}
+              >
+                <option value="">Any published accreditation</option>
+                {ACCREDITATION.map((item) => (
+                  <option key={item.value} value={item.value}>{item.label}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {filters.fees && (
+            <fieldset>
+              <legend>Annual fee</legend>
+              <div className="at-listing__fees">
+                <input
+                  value={minFee}
+                  onChange={(event) => setMinFee(event.target.value.replace(/[^\d]/g, ""))}
+                  inputMode="numeric"
+                  placeholder="Minimum"
+                  aria-label="Minimum annual fee"
+                />
+                <input
+                  value={maxFee}
+                  onChange={(event) => setMaxFee(event.target.value.replace(/[^\d]/g, ""))}
+                  inputMode="numeric"
+                  placeholder="Maximum"
+                  aria-label="Maximum annual fee"
+                />
+              </div>
+            </fieldset>
+          )}
+          <label>
+            Name
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search by institution name"
+              type="search"
+            />
+          </label>
+          <button type="submit">Apply search</button>
+        </form>
+
+        <section id="institution-results" className="at-listing__results" aria-live="polite">
+          <div className="at-listing__toolbar">
+            <button
+              className="at-listing__drawer"
+              type="button"
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((open) => !open)}
+            >
+              {filtersOpen ? "Hide filters" : "Show filters"}
+            </button>
+            <p>
+              {loading && "Loading published institutions…"}
+              {!loading && error && "Results could not be loaded."}
+              {!loading && !error && total === 0 && "No published institutions match these filters."}
+              {!loading && !error && total !== null && total > 0 && (
+                <>{total} published {total === 1 ? "institution" : "institutions"}{stateName ? ` in ${stateName}` : ""}</>
+              )}
+            </p>
+            <label>
+              Sort
+              <select
+                value={applied.ordering}
+                onChange={(event) => change({ ordering: event.target.value as AppliedFilters["ordering"] })}
+              >
+                <option value="school_name">Name, A to Z</option>
+                <option value="-school_name">Name, Z to A</option>
+                <option value="-created_at">Recently added</option>
+                <option value="-established_year">Established, newest</option>
+                <option value="established_year">Established, oldest</option>
+                <option value="annual_fee">Fee, low to high</option>
+                <option value="-annual_fee">Fee, high to low</option>
+                <option value="-average_rating">Rating, high to low</option>
+              </select>
+            </label>
+            <div className="at-listing__view" role="group" aria-label="Result layout">
+              <button type="button" className={view === "grid" ? "is-selected" : ""} onClick={() => setView("grid")} aria-pressed={view === "grid"}>Grid</button>
+              <button type="button" className={view === "list" ? "is-selected" : ""} onClick={() => setView("list")} aria-pressed={view === "list"}>List</button>
+            </div>
+          </div>
+          <ActiveFilters
+            applied={applied}
+            states={states}
+            cities={cities}
+            boards={boards}
+            onClear={clearFilters}
+            onRemove={(partial) => {
+              if ("query" in partial) setQuery(partial.query ?? "");
+              if ("specialization" in partial) setSpecialization(partial.specialization ?? "");
+              change(partial);
+            }}
+          />
+          {error && <p className="at-empty" role="alert">{error}</p>}
+          {!loading && !error && rows.length === 0 && <p className="at-empty">{emptyLabel}</p>}
+          <div className={view === "list" ? "at-listing__grid is-list" : "at-listing__grid"}>
+            {rows.map((school) => (
+              <InstitutionCard
+                key={school.school_id}
+                school={school}
+              />
+            ))}
+          </div>
+          {!loading && !error && total !== null && total > 12 && (
+            <DirectoryPagination
+              currentPage={applied.page}
+              pageCount={pageCount}
+              onPageChange={(page) => change({ page })}
+            />
+          )}
+        </section>
+      </div>
+      <div className="at-directory-blocks">
+        {states.some((state) => state.status) && (
+          <section aria-labelledby="school-states-heading">
+            <p className="at-kicker">Explore by location</p>
+            <h2 id="school-states-heading">
+              Browse {category === "BOARDING_SCHOOL" ? "boarding schools" : "schools"} by state
+            </h2>
+            <div className="at-directory-blocks__links">
+              {[...states]
+                .filter((state) => state.status && stateInstitutionCount(state, category) > 0)
+                .sort((left, right) => left.state_name.localeCompare(right.state_name))
+                .map((state) => (
+                  <Link
+                    key={state.state_id}
+                    href={`${pathname}?state=${encodeURIComponent(state.state_id)}`}
+                  >
+                    <span>{state.state_name}</span>
+                    <small className="at-directory-blocks__count">
+                      {stateInstitutionCount(state, category).toLocaleString("en-IN")} schools
+                    </small>
+                  </Link>
+                ))}
+            </div>
+          </section>
+        )}
+        <section aria-labelledby="institution-directories-heading">
+          <p className="at-kicker">Discover more</p>
+          <h2 id="institution-directories-heading">Explore institution directories</h2>
+          <div className="at-directory-blocks__links">
+            <Link href="/boarding-schools/">Boarding schools</Link>
+            <Link href="/engineering-colleges/">Engineering colleges</Link>
+            <Link href="/management-colleges/">Management colleges</Link>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function ActiveFilters({
+  applied,
+  states,
+  cities,
+  boards,
+  onClear,
+  onRemove,
+}: {
+  applied: AppliedFilters;
+  states: StateListItem[];
+  cities: CityListItem[];
+  boards: BoardListItem[];
+  onClear: () => void;
+  onRemove: (partial: Partial<AppliedFilters>) => void;
+}) {
+  const chips: { key: string; label: string; clear: Partial<AppliedFilters> }[] = [];
+  const stateName = states.find((state) => state.state_id === applied.stateId)?.state_name;
+  const cityName = cities.find((city) => city.city_id === applied.cityId)?.city_name;
+  const boardName = boards.find((board) => board.board_id === applied.boardId)?.board_name;
+  if (stateName) chips.push({ key: "state", label: stateName, clear: { stateId: "", cityId: "" } });
+  if (cityName) chips.push({ key: "city", label: cityName, clear: { cityId: "" } });
+  if (applied.gender) chips.push({ key: "gender", label: applied.gender, clear: { gender: "" } });
+  if (boardName) chips.push({ key: "board", label: boardName, clear: { boardId: "" } });
+  if (applied.degreeType) chips.push({ key: "degree", label: applied.degreeType, clear: { degreeType: "" } });
+  if (applied.specialization) chips.push({ key: "specialization", label: applied.specialization, clear: { specialization: "" } });
+  if (applied.accreditation) chips.push({ key: "accreditation", label: applied.accreditation, clear: { accreditation: "" } });
+  if (applied.query) chips.push({ key: "query", label: applied.query, clear: { query: "" } });
+  if (chips.length === 0) return null;
+  return (
+    <div className="at-listing__chips" aria-label="Active filters">
+      {chips.map((chip) => (
+        <button key={chip.key} type="button" onClick={() => onRemove(chip.clear)}>
+          {chip.label} ×
+        </button>
+      ))}
+      <button type="button" onClick={onClear}>Clear all</button>
+    </div>
+  );
+}
+
+function InstitutionCard({
+  school,
+}: {
+  school: SchoolListItem;
+}) {
+  const { toast } = useToast();
+  const { comparedSchools, toggleSchool } = useSearchExperience();
+  const compared = comparedSchools.some((item) => item.school_id === school.school_id);
+  const place = [school.city_name, school.state_name].filter(Boolean).join(", ");
+  const fee = feeAmount(school.annual_fee);
+  const initial = (school.short_name || school.school_name || "A").trim().charAt(0).toUpperCase();
+  const logo = publicSchoolImageUrl(school.school_logo_url);
+  const rating = school.average_rating != null && school.review_count > 0
+    ? `${Number(school.average_rating).toFixed(1)} from ${school.review_count} review${school.review_count === 1 ? "" : "s"}`
+    : null;
+
+  return (
+    <article className="at-listing__card">
+      <div className="at-listing__media">
+        {logo ? (
+          <Image
+            className="at-listing__institution-logo"
+            src={logo}
+            alt=""
+            width={160}
+            height={160}
+            unoptimized
+          />
+        ) : (
+          <span className="at-listing__monogram">{initial}</span>
+        )}
+        {school.verification_status === "Verified" && <span className="at-badge">Verified</span>}
+        {school.is_featured && <span className="at-badge at-badge--gold">Featured</span>}
+      </div>
+      <div className="at-listing__body">
+        <div className="at-listing__title">
+          <div>
+            <p className="at-kicker">{school.institution_category_display || "Institution"}</p>
+            <h2>{school.school_name}</h2>
+          </div>
+        </div>
+        {place && <p className="at-listing__place">{place}</p>}
+        {school.tagline && <p className="at-listing__tagline">{school.tagline}</p>}
+        <ul>
+          {school.board_name && <li>{school.board_name}</li>}
+          {school.gender && <li>{school.gender}</li>}
+          {school.established_year ? <li>Established {school.established_year}</li> : null}
+          {school.ownership_type_display && <li>{school.ownership_type_display}</li>}
+          {fee && <li>Annual fee {fee}</li>}
+          {rating && <li>{rating}</li>}
+        </ul>
+        <div className="at-card__actions">
+          <button
+            type="button"
+            onClick={() => {
+              if (!compared && comparedSchools.length >= MAX_COMPARED_SCHOOLS) {
+                toast(`You can compare up to ${MAX_COMPARED_SCHOOLS} institutions.`, "warn");
+                return;
+              }
+              toggleSchool(school);
+            }}
+          >
+            {compared ? "In compare" : "Compare"}
+          </button>
+          <SchoolShortlistButton schoolId={school.school_id} schoolName={school.school_name} className="" label="Shortlist" />
+          <Link href={schoolEnquiryPath(school)}>Enquire now</Link>
+          <Link href={schoolListPath(school)}>View details</Link>
+        </div>
+      </div>
+    </article>
+  );
+}

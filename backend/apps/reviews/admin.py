@@ -4,6 +4,7 @@ from django.http import HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
 from django.urls import path, reverse
+from unfold.admin import ModelAdmin
 
 from apps.users.models import User
 from .models import Review
@@ -19,11 +20,13 @@ def _assigned_school_id(user):
 
 
 @admin.register(Review)
-class ReviewAdmin(admin.ModelAdmin):
+class ReviewAdmin(ModelAdmin):
     change_form_template = "admin/reviews/review/change_form.html"
     list_display = (
         "school",
+        "college",
         "rating",
+        "reviewer_role",
         "author_name",
         "status",
         "is_verified",
@@ -37,16 +40,19 @@ class ReviewAdmin(admin.ModelAdmin):
         "body",
         "author_name",
         "school__school_name",
+        "college__college_name",
         "user__username",
         "user__email",
     )
-    autocomplete_fields = ("school", "user")
+    autocomplete_fields = ("school", "college", "user")
     date_hierarchy = "created_at"
     readonly_fields = (
         "review_id",
         "school",
+        "college",
         "user",
         "author_name",
+        "reviewer_role",
         "rating",
         "academics_rating",
         "facilities_rating",

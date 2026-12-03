@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Parent Dashboard | BoardingEdu",
+  title: "Parent Dashboard | AdmissionTeam",
   description:
-    "Manage your school shortlist, enquiries, applications, and saved searches in your BoardingEdu parent dashboard.",
+    "Manage your shortlist, enquiries, applications, and saved searches in your AdmissionTeam parent dashboard.",
 };
 
 export default function ParentDashboardLayout({

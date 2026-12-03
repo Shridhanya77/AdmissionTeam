@@ -41,18 +41,18 @@ class EmailOrUsernameTokenObtainPairSerializer(TokenObtainPairSerializer):
         user = self.user
         if user.role == UserModel.ROLE_SCHOOL_ADMIN:
             try:
-                school = user.school_admin_profile.school
+                profile = user.school_admin_profile
             except (SchoolAdminProfile.DoesNotExist, AttributeError):
-                school = None
-            if school is None:
+                profile = None
+            if profile is None or not (profile.school_id or profile.college_id):
                 raise AuthenticationFailed(
-                    "This school administrator account is not assigned to a school."
+                    "This institution administrator account is not assigned to an institution."
                 )
-            from apps.users.school_admin_scope import school_admin_is_approved
+            from apps.users.school_admin_scope import institution_admin_is_approved
 
-            if not school_admin_is_approved(user):
+            if not institution_admin_is_approved(user):
                 raise AuthenticationFailed(
-                    "Your school application is awaiting admin approval."
+                    "Your institution application is awaiting admin approval."
                 )
 
         from apps.notifications.otp import OTP_ROLES, OtpError, issue_otp
@@ -247,8 +247,25 @@ class UserDetailSerializer(serializers.ModelSerializer):
                 "school_verification_status": school.verification_status,
             }
 
+        if profile.college_id:
+            college = profile.college
+            college_info = {
+                "college_id": str(college.college_id),
+                "college_name": college.college_name,
+                "college_slug": college.slug,
+                "college_verification_status": college.verification_status,
+            }
+        else:
+            college_info = {
+                "college_id": None,
+                "college_name": None,
+                "college_slug": None,
+                "college_verification_status": None,
+            }
+
         return {
             **school_info,
+            **college_info,
             "designation": profile.designation,
         }
 

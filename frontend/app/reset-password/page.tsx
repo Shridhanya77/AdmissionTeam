@@ -116,7 +116,7 @@ function ResetPasswordForm() {
           <h1>{confirming ? "A fresh start for your account." : "Let’s get you back in."}</h1>
           <p>
             {confirming
-              ? "Choose a new password to secure your BoardingEdu account."
+              ? "Choose a new password to secure your AdmissionTeam account."
               : "Follow a couple of simple steps to safely regain access to your account."}
           </p>
           <div className="password-reset__security-note">

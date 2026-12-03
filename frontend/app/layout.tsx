@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { DM_Sans, DM_Serif_Display, Manrope, Playfair_Display } from "next/font/google";
 import "./globals.css";
+import "./admission-home.css";
+import "./editorial.css";
+import "./college-profile.css";
+import "./college-experience.css";
 import NavBar from "@/components/NavBar";
 import JsonLd from "@/components/JsonLd";
 import { AuthProvider } from "@/lib/auth";
@@ -14,16 +18,35 @@ import { homeSeoKeywords } from "@/lib/home-content";
 import { organizationJsonLd, websiteJsonLd } from "@/lib/structured-data";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
-const inter = Inter({
+const manrope = Manrope({
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-inter",
+  variable: "--font-manrope",
+});
+
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-playfair",
+});
+
+const collegeSans = DM_Sans({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-college-sans",
+});
+
+const collegeDisplay = DM_Serif_Display({
+  subsets: ["latin"],
+  weight: "400",
+  display: "swap",
+  variable: "--font-college-display",
 });
 
 const googleSiteVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
 
 export const viewport: Viewport = {
-  themeColor: "#0f3d2e",
+  themeColor: "#173F35",
   colorScheme: "light",
   width: "device-width",
   initialScale: 1,
@@ -31,18 +54,21 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "Find the Right School for Your Child | BoardingEdu",
+  title: "Find the Institution That Shapes Your Future | AdmissionTeam",
   description:
-    "Explore day, day boarding, and boarding schools in India. Compare locations, boards, fees, and facilities, then contact schools directly.",
+    "Discover exceptional boarding schools and colleges. Explore programmes, compare institutions and make confident education decisions.",
   keywords: homeSeoKeywords,
   applicationName: SITE_NAME,
   authors: [{ name: SITE_NAME, url: SITE_URL }],
   creator: SITE_NAME,
   publisher: SITE_NAME,
   icons: {
-    icon: [{ url: "/BoardingEdu_LOGO.jpeg", type: "image/jpeg" }],
-    shortcut: [{ url: "/BoardingEdu_LOGO.jpeg", type: "image/jpeg" }],
-    apple: [{ url: "/BoardingEdu_LOGO.jpeg", type: "image/jpeg" }],
+    icon: [
+      { url: "/branding/favicon.svg", type: "image/svg+xml" },
+      { url: "/branding/admissionteam-icon.svg", type: "image/svg+xml" },
+    ],
+    shortcut: [{ url: "/branding/favicon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/branding/admissionteam-icon.svg", type: "image/svg+xml" }],
   },
   alternates: {
     canonical: "/",
@@ -61,16 +87,16 @@ export const metadata: Metadata = {
     type: "website",
     siteName: SITE_NAME,
     locale: "en_IN",
-    title: "Find the Right School for Your Child | BoardingEdu",
+    title: "Find the Institution That Shapes Your Future | AdmissionTeam",
     description:
-      "Explore day and boarding schools in India. Compare locations, education boards, fees, and facilities.",
+      "Discover exceptional boarding schools and colleges. Explore programmes, compare institutions and make confident education decisions.",
     url: SITE_URL,
-    images: [{ url: `${SITE_URL}/BoardingEdu_LOGO.jpeg` }],
+    images: [{ url: `${SITE_URL}/branding/hero-campus.jpg` }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Find the Right School for Your Child | BoardingEdu",
-    description: "Search, compare, and enquire with schools across India.",
+    title: "Find the Institution That Shapes Your Future | AdmissionTeam",
+    description: "Discover boarding schools, engineering colleges, and management colleges.",
   },
 };
 
@@ -80,7 +106,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={inter.variable}>
+    <html
+      lang="en"
+      className={`${manrope.variable} ${playfair.variable} ${collegeSans.variable} ${collegeDisplay.variable}`}
+    >
       <body>
         {/*
           AuthProvider wraps the whole site because:

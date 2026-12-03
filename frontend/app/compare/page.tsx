@@ -3,8 +3,8 @@ import ComparePage from "@/components/search/ComparePage";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Compare Schools | BoardingEdu",
-  description: "Compare selected day and boarding schools side by side, including boards, fees, and location details.",
+  title: "Compare Institutions | AdmissionTeam",
+  description: "Compare selected boarding schools and colleges side by side, using the fees, programmes, and locations published on each profile.",
   path: "/compare",
   keywords: ["compare schools", "school comparison"],
 });

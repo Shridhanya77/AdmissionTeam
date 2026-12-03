@@ -17,7 +17,7 @@ const guideApiOptions = { next: { revalidate: GUIDE_CONTENT_REVALIDATE_SECONDS }
 export const revalidate = GUIDE_CONTENT_REVALIDATE_SECONDS;
 
 export const metadata: Metadata = pageMetadata({
-  title: "School Admission Guides | BoardingEdu",
+  title: "School Admission Guides | AdmissionTeam",
   description: guidesIndexDescription,
   path: "/guides",
   keywords: [

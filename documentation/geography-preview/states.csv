@@ -1,0 +1,37 @@
+country_code,state_code,state_name,slug,kind,census_2011_code,official_code,source_name,source_url,collected_on
+IN,1,Jammu And Kashmir,jammu-and-kashmir,UNION_TERRITORY,1,1,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,10,Bihar,bihar,STATE,10,10,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,11,Sikkim,sikkim,STATE,11,11,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,12,Arunachal Pradesh,arunachal-pradesh,STATE,12,12,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,13,Nagaland,nagaland,STATE,13,13,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,14,Manipur,manipur,STATE,14,14,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,15,Mizoram,mizoram,STATE,15,15,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,16,Tripura,tripura,STATE,16,16,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,17,Meghalaya,meghalaya,STATE,17,17,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,18,Assam,assam,STATE,18,18,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,19,West Bengal,west-bengal,STATE,19,19,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,2,Himachal Pradesh,himachal-pradesh,STATE,2,2,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,20,Jharkhand,jharkhand,STATE,20,20,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,21,Odisha,odisha,STATE,21,21,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,22,Chhattisgarh,chhattisgarh,STATE,22,22,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,23,Madhya Pradesh,madhya-pradesh,STATE,23,23,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,24,Gujarat,gujarat,STATE,24,24,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,27,Maharashtra,maharashtra,STATE,27,27,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,28,Andhra Pradesh,andhra-pradesh,STATE,28,28,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,29,Karnataka,karnataka,STATE,29,29,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,3,Punjab,punjab,STATE,3,3,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,30,Goa,goa,STATE,30,30,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,31,Lakshadweep,lakshadweep,UNION_TERRITORY,31,31,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,32,Kerala,kerala,STATE,32,32,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,33,Tamil Nadu,tamil-nadu,STATE,33,33,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,34,Puducherry,puducherry,UNION_TERRITORY,34,34,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,35,Andaman And Nicobar Islands,andaman-and-nicobar-islands,UNION_TERRITORY,35,35,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,36,Telangana,telangana,STATE,,36,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,37,Ladakh,ladakh,UNION_TERRITORY,,37,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,38,The Dadra And Nagar Haveli And Daman And Diu,the-dadra-and-nagar-haveli-and-daman-and-diu,UNION_TERRITORY,,38,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,4,Chandigarh,chandigarh,UNION_TERRITORY,4,4,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,5,Uttarakhand,uttarakhand,STATE,5,5,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,6,Haryana,haryana,STATE,6,6,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,7,Delhi,delhi,UNION_TERRITORY,7,7,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,8,Rajasthan,rajasthan,STATE,8,8,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23
+IN,9,Uttar Pradesh,uttar-pradesh,STATE,9,9,Local Government Directory,https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet,2026-11-23

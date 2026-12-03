@@ -27,6 +27,7 @@ export default function SchoolProfileNavigation({
   initialSection?: SchoolSectionId;
 }) {
   const [activeSection, setActiveSection] = useState<SchoolSectionId>(initialSection);
+  const [isCompact, setIsCompact] = useState(false);
   const clickedSection = useRef<SchoolSectionId | null>(null);
 
   const applySectionHead = useCallback((section: SchoolSectionId) => {
@@ -49,10 +50,18 @@ export default function SchoolProfileNavigation({
   }, [activeSection, applySectionHead]);
 
   useEffect(() => {
+    const updateCompactState = () => setIsCompact(window.scrollY > 180);
+    updateCompactState();
+    window.addEventListener("scroll", updateCompactState, { passive: true });
+
+    return () => window.removeEventListener("scroll", updateCompactState);
+  }, []);
+
+  useEffect(() => {
     const targets = schoolSections
       .map(({ id }) => document.getElementById(id))
       .filter((target): target is HTMLElement => target !== null);
-    if (!targets.length) return;
+    if (!targets.length || typeof IntersectionObserver === "undefined") return;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -91,7 +100,7 @@ export default function SchoolProfileNavigation({
   }
 
   return (
-    <nav className="school-profile-nav" aria-label="School profile sections">
+    <nav className={`school-profile-nav${isCompact ? " is-compact" : ""}`} aria-label="School profile sections">
       <div className="school-profile-nav__inner">
         {schoolSections.map(({ id, label }) => (
           <button

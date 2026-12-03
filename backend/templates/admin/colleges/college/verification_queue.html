@@ -1,0 +1,107 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+  <div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">Home</a>
+    &rsaquo; <a href="{% url 'admin:colleges_college_changelist' %}">Colleges</a>
+    &rsaquo; Verification review
+  </div>
+{% endblock %}
+
+{% block content %}
+  <section class="be-verify-intro">
+    <span class="be-verify-kicker">COLLEGE DIRECTORY</span>
+    <h1>Colleges awaiting verification</h1>
+    <p>Review imported institution records and set only a supported status. Approval publishes the institution.</p>
+  </section>
+
+  {% if error_form %}
+    <div class="errornote be-verify-error">
+      {% for field, errors in error_form.errors.items %}
+        {% for error in errors %}<p>{{ error }}</p>{% endfor %}
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if colleges %}
+    <div class="be-verify-table-wrap">
+      <table class="be-verify-table">
+        <thead>
+          <tr>
+            <th>Institution</th>
+            <th>Category and location</th>
+            <th>Details and media</th>
+            <th>Current status</th>
+            <th>Decision</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for college in colleges %}
+            <tr>
+              <td>
+                {% if college.logo_url %}
+                  <img src="{{ college.logo_url }}" alt="" style="width:48px;height:48px;object-fit:contain;display:block;margin-bottom:6px">
+                {% endif %}
+                <a href="{% url 'admin:colleges_college_change' college.pk %}">
+                  <strong>{{ college.college_name }}</strong>
+                </a>
+                <br><small>{{ college.college_code }}</small>
+                {% if college.source_name %}<br><small>Source: {{ college.source_name }}</small>{% endif %}
+              </td>
+              <td>
+                {% for category in college.categories.all %}
+                  {{ category.get_category_display }}{% if not forloop.last %}, {% endif %}
+                {% empty %}Unclassified{% endfor %}
+                <br>{{ college.city.city_name }}, {{ college.state.state_name }}
+              </td>
+              <td>
+                {% if college.detail %}
+                  {% if college.detail.university_affiliation %}<div>Affiliation: {{ college.detail.university_affiliation }}</div>{% endif %}
+                  {% if college.detail.naac_grade %}<div>NAAC: {{ college.detail.naac_grade }}</div>{% endif %}
+                  {% if college.detail.nirf_ranking %}<div>NIRF: {{ college.detail.nirf_ranking }}</div>{% endif %}
+                {% endif %}
+                <div>{{ college.college_programs.count }} academic programs</div>
+                <div>{{ college.photos.count }} images</div>
+                <div>{{ college.accreditations.count }} accreditation records</div>
+              </td>
+              <td>
+                <span class="be-verify-status">{{ college.get_verification_status_display }}</span>
+              </td>
+              <td>
+                <form method="post" class="be-verify-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="college_id" value="{{ college.pk }}">
+                  <label>
+                    Decision
+                    <select name="status" required>
+                      <option value="">Choose status</option>
+                      {% for status, label in verification_statuses %}
+                        <option value="{{ status }}">{{ label }}</option>
+                      {% endfor %}
+                    </select>
+                  </label>
+                  <label>
+                    Review note
+                    <textarea name="note" rows="3" maxlength="1000" required placeholder="Describe the evidence reviewed or the action required."></textarea>
+                  </label>
+                  <button type="submit" class="button">Save decision</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+      <p class="paginator">
+        {% if page_obj.has_previous %}<a href="?p={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
+        Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+        {% if page_obj.has_next %}<a href="?p={{ page_obj.next_page_number }}">Next</a>{% endif %}
+      </p>
+    {% endif %}
+  {% else %}
+    <p>No colleges are waiting for review.</p>
+  {% endif %}
+{% endblock %}

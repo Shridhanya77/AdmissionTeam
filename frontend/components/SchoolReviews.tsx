@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Loader2, Send, Star } from "lucide-react";
 import { reviews, ApiError, type ReviewListItem, type SchoolRatingSummary } from "@/lib/api";
@@ -8,11 +8,13 @@ import ReviewSummaryPanel from "./ReviewSummaryPanel";
 import TurnstileWidget from "@/components/TurnstileWidget";
 
 type Props = {
-  schoolId: string;
   schoolName: string;
   initialReviews: ReviewListItem[];
   initialSummary: SchoolRatingSummary | null;
-};
+} & (
+  | { schoolId: string; collegeId?: never }
+  | { collegeId: string; schoolId?: never }
+);
 
 type RatingCategory =
   | "academics_rating"
@@ -42,12 +44,19 @@ function formatDate(value: string) {
   return date.toLocaleDateString("en-IN", { year: "numeric", month: "short", day: "numeric" });
 }
 
-export default function SchoolReviews({ schoolId, schoolName, initialReviews, initialSummary }: Props) {
+export default function SchoolReviews({
+  schoolId,
+  collegeId,
+  schoolName,
+  initialReviews,
+  initialSummary,
+}: Props) {
   const { status: authStatus } = useAuth();
-  const [summary] = useState<SchoolRatingSummary | null>(initialSummary);
+  const [summary, setSummary] = useState<SchoolRatingSummary | null>(initialSummary);
   const [list, setList] = useState<ReviewListItem[]>(initialReviews);
 
   const [rating, setRating] = useState(5);
+  const [reviewerRole, setReviewerRole] = useState<"PARENT" | "STUDENT" | "ALUMNI">("PARENT");
   const [categoryRatings, setCategoryRatings] = useState<
     Partial<Record<RatingCategory, number>>
   >({});
@@ -57,6 +66,26 @@ export default function SchoolReviews({ schoolId, schoolName, initialReviews, in
   const [turnstileToken, setTurnstileToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!collegeId) return;
+    let cancelled = false;
+    Promise.all([reviews.forCollege(collegeId), reviews.collegeSummary(collegeId)])
+      .then(([page, nextSummary]) => {
+        if (cancelled) return;
+        setList(page.results);
+        setSummary(nextSummary);
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) {
+          setLoadError(reason instanceof Error ? reason.message : "Reviews could not be loaded.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [collegeId]);
 
   const ratingCategories = [
     { field: "academics_rating", label: "Academics & teaching" },
@@ -76,11 +105,21 @@ export default function SchoolReviews({ schoolId, schoolName, initialReviews, in
       setError("Please choose a rating between 1 and 5 stars.");
       return;
     }
+    const reviewTarget = collegeId
+      ? { college: collegeId }
+      : schoolId
+        ? { school: schoolId }
+        : null;
+    if (!reviewTarget) {
+      setError("Choose a school or college before submitting a review.");
+      return;
+    }
     setSubmitting(true);
     try {
       const created = await reviews.create({
-        school: schoolId,
+        ...reviewTarget,
         rating,
+        reviewer_role: reviewerRole,
         ...categoryRatings,
         title,
         body,
@@ -91,12 +130,13 @@ export default function SchoolReviews({ schoolId, schoolName, initialReviews, in
       setTitle("");
       setBody("");
       setRating(5);
+      setReviewerRole("PARENT");
       setCategoryRatings({});
     } catch (err) {
       if (err instanceof ApiError) {
         setError(
           err.status === 400
-            ? "We couldn't submit your review. You may have already reviewed this school."
+            ? "We couldn't submit your review. You may have already reviewed this institution."
             : err.message,
         );
       } else {
@@ -121,6 +161,7 @@ export default function SchoolReviews({ schoolId, schoolName, initialReviews, in
         )}
 
         <div className="reviews-showcase__entries">
+          {loadError && <p className="form-error" role="alert">{loadError}</p>}
           {list.length === 0 ? (
             <p className="empty-state"><Star size={16} /> Be the first to review {schoolName}.</p>
           ) : (
@@ -133,7 +174,7 @@ export default function SchoolReviews({ schoolId, schoolName, initialReviews, in
                     </span>
                     <span className="review-card__author">
                       <strong>{review.author_name}</strong>
-                      <small>{formatDate(review.created_at)} · {review.status === "APPROVED" ? "Approved review" : review.status === "PENDING" ? "Awaiting moderation" : "Not published"}</small>
+                      <small>{formatDate(review.created_at)} · {review.reviewer_role.toLowerCase()} · {review.status === "APPROVED" ? "Approved review" : review.status === "PENDING" ? "Awaiting moderation" : "Not published"}</small>
                     </span>
                     {review.is_verified && <span className="review-card__verified"><CheckCircle2 size={13} /> Verified</span>}
                   </div>
@@ -166,7 +207,7 @@ export default function SchoolReviews({ schoolId, schoolName, initialReviews, in
                 <span>{label}</span>
                 <strong>{category?.average?.toFixed(1)} / 5</strong>
                 <small>
-                  {category?.count} parent rating{category?.count === 1 ? "" : "s"}
+                  {category?.count} rating{category?.count === 1 ? "" : "s"}
                 </small>
               </div>
             );
@@ -186,6 +227,29 @@ export default function SchoolReviews({ schoolId, schoolName, initialReviews, in
         ) : authStatus === "authenticated" ? (
           <form onSubmit={onSubmit} noValidate>
             {error && <div className="form-error" role="alert">{error}</div>}
+            <fieldset className="review-form__reviewer-role">
+              <legend>I am a…</legend>
+              {([
+                ["PARENT", "Parent"],
+                ["STUDENT", "Student (18+)"],
+                ["ALUMNI", "Alumnus / alumna"],
+              ] as const).map(([role, label]) => (
+                <label
+                  key={role}
+                  className={reviewerRole === role ? "is-selected" : ""}
+                >
+                  <input
+                    type="radio"
+                    name="reviewer-role"
+                    value={role}
+                    checked={reviewerRole === role}
+                    onChange={() => setReviewerRole(role)}
+                    disabled={submitting}
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </fieldset>
             <div className="review-form__rating" role="radiogroup" aria-label="Your rating">
               {[1, 2, 3, 4, 5].map((star) => (
                 <button

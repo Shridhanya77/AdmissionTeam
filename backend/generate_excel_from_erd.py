@@ -1,6 +1,6 @@
 """
-BoardEdu ER Diagram → Excel Workbook Generator
-- Creates ONE sheet per table from your 3 ER diagrams
+AdmissionTeam ER Diagram → Excel Workbook Generator
+- Creates ONE sheet per table from the boarding-school diagrams and college catalogue
 - Column headers: column_name, data_type, constraints, pk/fk info
 - Master tables (Roles, SchoolTypes, Boards, Countries, etc.) get 5-10 seed rows
 - Run:  python generate_excel_from_erd.py
@@ -477,9 +477,328 @@ TABLES.append(("SCHOOL_FACILITIES",
 ]))
 
 # ========================================================================
+# COLLEGES (CANONICAL COLLEGE MASTER CATALOGUE)
+# Colleges use their own master row in the same PostgreSQL database.
+# Programmes, fee structures, faculty evidence, and related facts point back
+# to this row; this is not a second database or a second School record.
+# ========================================================================
+
+TABLES.append(("COLLEGES",
+[
+    ("college_id", "UUID", "PK NN", ""),
+    ("college_code", "VARCHAR(64)", "UQ NN", "Stable catalogue identifier"),
+    ("college_name", "VARCHAR(255)", "NN", ""),
+    ("slug", "VARCHAR(300)", "UQ NN", "Public profile URL"),
+    ("country_id", "UUID", "FK NN", "→ COUNTRIES.country_id"),
+    ("state_id", "UUID", "FK NN", "→ STATES.state_id"),
+    ("city_id", "UUID", "FK NN", "→ CITIES.city_id"),
+    ("address", "VARCHAR(500)", "", ""),
+    ("locality", "VARCHAR(255)", "", ""),
+    ("pincode", "VARCHAR(20)", "", ""),
+    ("phone", "VARCHAR(50)", "", ""),
+    ("email", "VARCHAR(254)", "", ""),
+    ("website", "VARCHAR(500)", "", ""),
+    ("about", "TEXT", "", ""),
+    ("established_year", "SMALLINT", "", ""),
+    ("ownership", "VARCHAR(120)", "", "Only when stated by a source"),
+    ("institution_type", "VARCHAR(120)", "", ""),
+    ("logo_url", "VARCHAR(500)", "", ""),
+    ("cover_image_url", "VARCHAR(500)", "", ""),
+    ("source_name", "VARCHAR(160)", "", ""),
+    ("source_url", "VARCHAR(500)", "", ""),
+    ("status", "BOOLEAN", "NN DEFAULT TRUE", ""),
+    ("verification_status", "VARCHAR(20)", "NN DEFAULT UNVERIFIED", "UNVERIFIED / PENDING / VERIFIED"),
+    ("created_at", "TIMESTAMPTZ", "NN DEFAULT NOW()", ""),
+    ("updated_at", "TIMESTAMPTZ", "NN DEFAULT NOW()", ""),
+],
+[
+    ("D0000000-0000-0000-0000-000000000001","CLG-SAMPLE-001","Example Institute of Technology","example-institute-of-technology-bangalore",
+     "00000000-0000-0000-0000-000000000001","10000000-0000-0000-0000-000000000001","20000000-0000-0000-0000-000000000001",
+     "Technology Park Road, Bengaluru","Whitefield","560066","+91 80 0000 0000","admissions@example.edu","https://example.edu",
+     "Illustrative catalogue record.","1998","PRIVATE","Engineering College","","","Example Source","https://example.edu/about",
+     True,"UNVERIFIED","2026-01-01","2026-01-01"),
+]))
+
+TABLES.append(("COLLEGE_CATEGORIES",
+[
+    ("id", "BIGINT", "PK AI NN", ""),
+    ("category", "VARCHAR(20)", "UQ NN", "ENGINEERING or MANAGEMENT"),
+],
+[
+    (1,"ENGINEERING"),
+    (2,"MANAGEMENT"),
+]))
+
+TABLES.append(("COLLEGE_CATEGORY_ASSIGNMENTS",
+[
+    ("id", "BIGINT", "PK AI NN", ""),
+    ("college_id", "UUID", "FK NN", "→ COLLEGES.college_id"),
+    ("category_id", "BIGINT", "FK NN", "→ COLLEGE_CATEGORIES.id"),
+],
+[
+    (1,"D0000000-0000-0000-0000-000000000001",1),
+]))
+
+TABLES.append(("FEE_TERMS",
+[
+    ("fee_term_id", "UUID", "PK NN", ""),
+    ("academic_year_id", "UUID", "FK NN", "→ ACADEMIC_YEARS.academic_year_id"),
+    ("term_code", "VARCHAR(30)", "NN", ""),
+    ("term_name", "VARCHAR(100)", "NN", ""),
+    ("term_frequency", "VARCHAR(20)", "NN DEFAULT TERM", ""),
+    ("start_date", "DATE", "NN", ""),
+    ("end_date", "DATE", "NN", ""),
+    ("due_date", "DATE", "", ""),
+    ("status", "BOOLEAN", "NN DEFAULT TRUE", ""),
+    ("created_at", "TIMESTAMPTZ", "NN DEFAULT NOW()", ""),
+    ("updated_at", "TIMESTAMPTZ", "NN DEFAULT NOW()", ""),
+],
+[]))
+
+TABLES.append(("COLLEGE_DETAILS",
+[
+    ("college_id", "UUID", "PK FK NN", "→ COLLEGES.college_id (one-to-one)"),
+    ("approval_bodies", "VARCHAR(200)", "", ""),
+    ("naac_grade", "VARCHAR(10)", "", ""),
+    ("nba_accredited", "BOOLEAN", "", "NULL means unknown"),
+    ("nirf_ranking", "INTEGER", "", ""),
+    ("university_affiliation", "VARCHAR(250)", "", ""),
+    ("ownership_type", "VARCHAR(20)", "", ""),
+    ("campus_size_acres", "DECIMAL(6,2)", "", ""),
+    ("hostel_available", "BOOLEAN", "", "NULL means unknown"),
+    ("created_at", "TIMESTAMPTZ", "NN DEFAULT NOW()", ""),
+    ("updated_at", "TIMESTAMPTZ", "NN DEFAULT NOW()", ""),
+],
+[
+    ("D0000000-0000-0000-0000-000000000001","AICTE","",None,None,"Example State University","PRIVATE",25.00,True,"2026-01-01","2026-01-01"),
+]))
+
+TABLES.append(("COLLEGE_PROGRAMS",
+[
+    ("program_id", "UUID", "PK NN", ""),
+    ("college_id", "UUID", "FK NN", "→ COLLEGES.college_id"),
+    ("degree_type", "VARCHAR(20)", "NN", "BTECH / BE / MTECH / MBA / etc."),
+    ("program_name", "VARCHAR(200)", "NN", ""),
+    ("specialization", "VARCHAR(150)", "", "Legacy/display label; normalized rows are in COLLEGE_PROGRAM_SPECIALIZATIONS"),
+    ("degree_level", "VARCHAR(10)", "", "UG / PG / DIPLOMA / DOCTORAL"),
+    ("duration_years", "SMALLINT", "", ""),
+    ("seats_available", "INTEGER", "", ""),
+    ("annual_tuition_fee", "DECIMAL(12,2)", "", "Only when the source states an annual basis"),
+    ("total_course_fee", "DECIMAL(12,2)", "", "Only when the source states a total basis"),
+    ("eligibility_criteria", "TEXT", "", ""),
+    ("accepted_exams", "VARCHAR(300)", "", ""),
+    ("is_active", "BOOLEAN", "NN DEFAULT TRUE", ""),
+    ("sort_order", "SMALLINT", "NN DEFAULT 0", ""),
+    ("created_at", "TIMESTAMPTZ", "NN DEFAULT NOW()", ""),
+    ("updated_at", "TIMESTAMPTZ", "NN DEFAULT NOW()", ""),
+],
+[
+    ("E0000000-0000-0000-0000-000000000001","D0000000-0000-0000-0000-000000000001","BTECH",
+     "B.Tech in Computer Science","Computer Science","UG",4,120,None,None,
+     "10+2 with Physics, Chemistry and Mathematics","JEE Main",True,0,"2026-01-01","2026-01-01"),
+]))
+
+TABLES.append(("COLLEGE_PROGRAM_SPECIALIZATIONS",
+[
+    ("specialization_id", "UUID", "PK NN", ""),
+    ("program_id", "UUID", "FK NN", "→ COLLEGE_PROGRAMS.program_id"),
+    ("name", "VARCHAR(150)", "NN", ""),
+    ("sort_order", "SMALLINT", "NN DEFAULT 0", ""),
+    ("fact_source_id", "UUID", "FK", "→ COLLEGE_SOURCE_RECORDS.source_id"),
+    ("created_at", "TIMESTAMPTZ", "NN DEFAULT NOW()", ""),
+],
+[
+    ("F0000000-0000-0000-0000-000000000001","E0000000-0000-0000-0000-000000000001","Artificial Intelligence",0,None,"2026-01-01"),
+]))
+
+TABLES.append(("COLLEGE_PROGRAM_EXAMS",
+[
+    ("exam_id", "UUID", "PK NN", ""),
+    ("program_id", "UUID", "FK NN", "→ COLLEGE_PROGRAMS.program_id"),
+    ("exam_name", "VARCHAR(80)", "NN", ""),
+    ("exam_code", "VARCHAR(20)", "", ""),
+    ("sort_order", "SMALLINT", "NN DEFAULT 0", ""),
+    ("fact_source_id", "UUID", "FK", "→ COLLEGE_SOURCE_RECORDS.source_id"),
+],
+[
+    ("F1000000-0000-0000-0000-000000000001","E0000000-0000-0000-0000-000000000001","JEE Main","JEE",0,None),
+]))
+
+TABLES.append(("COLLEGE_SOURCE_RECORDS",
+[
+    ("source_id", "UUID", "PK NN", ""),
+    ("college_id", "UUID", "FK NN", "→ COLLEGES.college_id"),
+    ("fact_scope", "VARCHAR(32)", "", ""),
+    ("fact_key", "VARCHAR(80)", "", ""),
+    ("related_id", "UUID", "", "Optional ID of a related program or fact"),
+    ("dataset", "VARCHAR(40)", "NN", "Includes raw faculty rows until structured"),
+    ("source_name", "VARCHAR(160)", "NN", ""),
+    ("source_url", "VARCHAR(500)", "", ""),
+    ("collected_on", "DATE", "", ""),
+    ("academic_year_label", "VARCHAR(20)", "", ""),
+    ("section_name", "TEXT", "", "Scraped detail-row section"),
+    ("section_type", "VARCHAR(100)", "", ""),
+    ("record_type", "VARCHAR(100)", "", ""),
+    ("heading", "TEXT", "", ""),
+    ("page_title", "TEXT", "", ""),
+    ("field", "TEXT", "", "Scraped detail-row field label"),
+    ("value", "TEXT", "", "Scraped detail-row value"),
+    ("verification_status", "VARCHAR(24)", "NN DEFAULT SOURCE_CAPTURED", ""),
+    ("verification_notes", "TEXT", "", ""),
+    ("payload", "JSONB", "NN DEFAULT {}", "Complete original source row"),
+    ("payload_hash", "VARCHAR(64)", "NN", ""),
+    ("created_at", "TIMESTAMPTZ", "NN DEFAULT NOW()", ""),
+],
+[
+    ("D1000000-0000-0000-0000-000000000001","D0000000-0000-0000-0000-000000000001","FACULTY","faculty_profile",None,
+     "faculty","Example Source","https://example.edu/faculty","2026-01-01","","Faculty","TABLE","data",
+     "Faculty details","Example College Faculty","faculty_count","24","SOURCE_CAPTURED",
+     "Requires independent verification before publication.",
+     '{"section_name":"Faculty","section_type":"TABLE","record_type":"data","heading":"Faculty details","page_title":"Example College Faculty","field":"faculty_count","value":"24"}',
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","2026-01-01"),
+]))
+
+TABLES.append(("COLLEGE_PHOTOS",
+[
+    ("id", "BIGINT", "PK AI NN", ""),
+    ("college_id", "UUID", "FK NN", "→ COLLEGES.college_id"),
+    ("image_url", "VARCHAR(1000)", "NN", ""),
+    ("source_url", "VARCHAR(500)", "", ""),
+    ("category", "VARCHAR(20)", "", ""),
+    ("caption", "VARCHAR(160)", "", ""),
+    ("alt_text", "VARCHAR(160)", "", ""),
+    ("rights_note", "TEXT", "", ""),
+    ("collected_on", "DATE", "", ""),
+    ("status", "BOOLEAN", "NN DEFAULT TRUE", ""),
+    ("sort_order", "SMALLINT", "NN DEFAULT 0", ""),
+    ("created_at", "TIMESTAMPTZ", "NN DEFAULT NOW()", ""),
+],
+[]))
+
+TABLES.append(("COLLEGE_FACILITIES",
+[
+    ("id", "BIGINT", "PK AI NN", ""),
+    ("college_id", "UUID", "FK NN", "→ COLLEGES.college_id"),
+    ("facility_id", "UUID", "FK NN", "→ FACILITIES.facility_id"),
+    ("available", "BOOLEAN", "NN DEFAULT TRUE", ""),
+    ("quantity_or_capacity", "INTEGER", "", ""),
+    ("description", "TEXT", "", ""),
+],
+[]))
+
+TABLES.append(("COLLEGE_PLACEMENTS",
+[
+    ("placement_id", "UUID", "PK NN", ""),
+    ("college_id", "UUID", "FK NN", "→ COLLEGES.college_id"),
+    ("academic_year_id", "UUID", "FK NN", "→ ACADEMIC_YEARS.academic_year_id"),
+    ("highest_package_lpa", "DECIMAL(7,2)", "", ""),
+    ("average_package_lpa", "DECIMAL(7,2)", "", ""),
+    ("median_package_lpa", "DECIMAL(7,2)", "", ""),
+    ("placement_percentage", "DECIMAL(5,2)", "", ""),
+    ("total_offers", "INTEGER", "", ""),
+    ("total_recruiters", "INTEGER", "", ""),
+    ("top_recruiters", "JSONB", "NN DEFAULT []", ""),
+    ("created_at", "TIMESTAMPTZ", "NN DEFAULT NOW()", ""),
+    ("updated_at", "TIMESTAMPTZ", "NN DEFAULT NOW()", ""),
+],
+[]))
+
+TABLES.append(("COLLEGE_CUTOFFS",
+[
+    ("cutoff_id", "UUID", "PK NN", ""),
+    ("program_id", "UUID", "FK NN", "→ COLLEGE_PROGRAMS.program_id"),
+    ("academic_year_id", "UUID", "FK NN", "→ ACADEMIC_YEARS.academic_year_id"),
+    ("exam_name", "VARCHAR(80)", "NN", ""),
+    ("quota", "VARCHAR(20)", "", ""),
+    ("category", "VARCHAR(15)", "", ""),
+    ("round_number", "SMALLINT", "", ""),
+    ("opening_rank", "INTEGER", "", ""),
+    ("closing_rank", "INTEGER", "", ""),
+    ("percentile_score", "DECIMAL(6,3)", "", ""),
+    ("created_at", "TIMESTAMPTZ", "NN DEFAULT NOW()", ""),
+],
+[]))
+
+TABLES.append(("INSTITUTION_ACCREDITATIONS",
+[
+    ("accreditation_id", "UUID", "PK NN", ""),
+    ("college_id", "UUID", "FK NN", "→ COLLEGES.college_id"),
+    ("program_id", "UUID", "FK", "→ COLLEGE_PROGRAMS.program_id; NULL for institution-wide facts"),
+    ("body", "VARCHAR(20)", "NN", "AICTE / UGC / NAAC / NBA / NIRF / OTHER"),
+    ("kind", "VARCHAR(20)", "NN", "APPROVAL / RECOGNITION / ACCREDITATION / AFFILIATION / RANK"),
+    ("grade_or_status", "VARCHAR(80)", "", ""),
+    ("scope_label", "VARCHAR(200)", "", ""),
+    ("valid_from", "DATE", "", ""),
+    ("valid_to", "DATE", "", ""),
+    ("rank_year", "SMALLINT", "", ""),
+    ("rank_category", "VARCHAR(80)", "", ""),
+    ("rank_value", "INTEGER", "", ""),
+    ("rank_band", "VARCHAR(40)", "", "Preserve ranges such as 101-150"),
+    ("fact_source_id", "UUID", "FK", "→ COLLEGE_SOURCE_RECORDS.source_id"),
+    ("source_name", "VARCHAR(160)", "", ""),
+    ("source_url", "VARCHAR(500)", "", ""),
+    ("collected_on", "DATE", "", ""),
+    ("verification_notes", "TEXT", "", ""),
+],
+[]))
+
+# One shared fee structure table serves both Schools and Colleges. Exactly one
+# of school_id or college_id is set on each row.
+TABLES.append(("FEE_STRUCTURES",
+[
+    ("fee_structure_id", "UUID", "PK NN", ""),
+    ("structure_code", "VARCHAR(40)", "UQ NN", ""),
+    ("structure_name", "VARCHAR(200)", "NN", ""),
+    ("school_id", "UUID", "FK", "→ SCHOOLS.school_id; NULL for college structures"),
+    ("college_id", "UUID", "FK", "→ COLLEGES.college_id; NULL for school structures"),
+    ("academic_year_id", "UUID", "FK NN", "→ ACADEMIC_YEARS.academic_year_id"),
+    ("effective_from", "DATE", "NN", ""),
+    ("effective_to", "DATE", "", ""),
+    ("fee_term_id", "UUID", "FK", "→ FEE_TERMS.fee_term_id"),
+    ("description", "TEXT", "", ""),
+    ("status", "BOOLEAN", "NN DEFAULT TRUE", ""),
+    ("published", "BOOLEAN", "NN DEFAULT FALSE", ""),
+    ("published_at", "TIMESTAMPTZ", "", ""),
+    ("created_at", "TIMESTAMPTZ", "NN DEFAULT NOW()", ""),
+    ("updated_at", "TIMESTAMPTZ", "NN DEFAULT NOW()", ""),
+],
+[
+    ("F0000000-0000-0000-0000-000000000001","EXAMPLE-CLG-2026-27","Example Institute B.Tech Fees",
+     None,"D0000000-0000-0000-0000-000000000001","40000000-0000-0000-0000-000000000002",
+     "2026-04-01",None,None,"Illustrative college fee structure.",True,False,None,"2026-01-01","2026-01-01"),
+]))
+
+TABLES.append(("FEE_ITEMS",
+[
+    ("fee_item_id", "UUID", "PK NN", ""),
+    ("fee_structure_id", "UUID", "FK NN", "→ FEE_STRUCTURES.fee_structure_id"),
+    ("item_code", "VARCHAR(30)", "NN", ""),
+    ("item_name", "VARCHAR(200)", "NN", ""),
+    ("item_category", "VARCHAR(30)", "NN DEFAULT TUITION", ""),
+    ("payment_frequency", "VARCHAR(20)", "NN DEFAULT ANNUAL", ""),
+    ("grade_id", "UUID", "FK", "→ GRADES.grade_id; college fees usually leave this empty"),
+    ("school_type_id", "UUID", "FK", "→ SCHOOL_TYPES.school_type_id; college fees leave this empty"),
+    ("stream", "VARCHAR(20)", "NN DEFAULT ''", ""),
+    ("amount", "DECIMAL(12,2)", "", "NULL for dynamic or distance-based charges"),
+    ("is_refundable", "BOOLEAN", "NN DEFAULT FALSE", ""),
+    ("tax_rate_pct", "DECIMAL(5,2)", "NN DEFAULT 0", ""),
+    ("description", "VARCHAR(500)", "", ""),
+    ("sort_order", "SMALLINT", "NN DEFAULT 0", ""),
+    ("created_at", "TIMESTAMPTZ", "NN DEFAULT NOW()", ""),
+    ("updated_at", "TIMESTAMPTZ", "NN DEFAULT NOW()", ""),
+],
+[
+    ("F1000000-0000-0000-0000-000000000001","F0000000-0000-0000-0000-000000000001",
+     "BTECH-TUITION","B.Tech tuition","TUITION","ANNUAL",None,None,"",185000.00,
+     False,0.00,"Illustrative source-confirmed annual tuition.",0,"2026-01-01","2026-01-01"),
+]))
+
+# ========================================================================
 # FEES SECTION (Diagram 3 BROWN)
 # ========================================================================
 
+# Legacy school-fee diagram example. The current application schema is the
+# shared FEE_STRUCTURES / FEE_ITEMS table pair defined above.
 # 20. SCHOOL_FEES
 TABLES.append(("SCHOOL_FEES",
 [
@@ -932,10 +1251,10 @@ def build():
         ws.freeze_panes = "A4"
 
     wb.save(OUTPUT_FILE)
-    print(f"✅ Excel workbook saved successfully:\n   → {OUTPUT_FILE}")
-    print(f"📊 Total sheets: {len(TABLES)}")
+    print(f"Excel workbook saved successfully:\n   -> {OUTPUT_FILE}")
+    print(f"Total sheets: {len(TABLES)}")
     for sn, _, rd in TABLES:
-        print(f"   • {sn} → {len(rd)} seed rows")
+        print(f"   - {sn} -> {len(rd)} seed rows")
 
 if __name__ == "__main__":
     build()

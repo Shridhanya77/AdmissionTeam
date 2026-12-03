@@ -1,3 +1,5 @@
+from contextlib import contextmanager
+
 from django.db import transaction
 from django.db.models.signals import m2m_changed, post_delete, post_save
 from django.dispatch import receiver
@@ -65,3 +67,21 @@ def index_school_board_changes(sender, instance, action, pk_set, using, **kwargs
 @receiver(m2m_changed, sender=School.school_types.through)
 def index_school_type_changes(sender, instance, action, pk_set, using, **kwargs):
     _refresh_related_schools(instance, action, pk_set, using)
+
+
+@contextmanager
+def defer_school_search_indexing():
+    handlers = (
+        (post_save, index_saved_school, School),
+        (m2m_changed, index_school_board_changes, School.boards.through),
+        (m2m_changed, index_school_type_changes, School.school_types.through),
+    )
+    disconnected = []
+    for signal, receiver, sender in handlers:
+        if signal.disconnect(receiver, sender=sender):
+            disconnected.append((signal, receiver, sender))
+    try:
+        yield
+    finally:
+        for signal, receiver, sender in disconnected:
+            signal.connect(receiver, sender=sender)

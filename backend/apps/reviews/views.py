@@ -17,6 +17,8 @@ from django_filters.rest_framework import DjangoFilterBackend
 
 import django_filters
 
+from apps.colleges.models import College
+from apps.colleges.querysets import public_college_queryset
 from apps.geography.models import City, Country, Location, State
 from apps.schools.models import Board, School, SchoolType
 from apps.users.models import User
@@ -32,6 +34,9 @@ from .serializers import (
 
 
 class ReviewFilter(django_filters.FilterSet):
+    college = django_filters.ModelChoiceFilter(
+        queryset=College.objects.all(),
+    )
     school_type = django_filters.ModelMultipleChoiceFilter(
         field_name="school__school_types",
         queryset=SchoolType.objects.all(),
@@ -61,6 +66,7 @@ class ReviewFilter(django_filters.FilterSet):
         model = Review
         fields = [
             "school",
+            "college",
             "rating",
             "status",
             "is_verified",
@@ -72,7 +78,7 @@ class ReviewFilter(django_filters.FilterSet):
 
 
 class IsParentReviewer(BasePermission):
-    message = "Only parent accounts can submit school reviews."
+    message = "Sign in with a student / parent account to submit a review."
 
     def has_permission(self, request, view):
         return bool(
@@ -95,7 +101,7 @@ class IsSuperAdminReviewer(BasePermission):
 
 class ReviewViewSet(viewsets.ModelViewSet):
     """
-    School reviews & ratings.
+    School and college reviews & ratings.
 
     - Public read access to approved reviews.
     - Parents can submit one pending review per school.
@@ -114,16 +120,25 @@ class ReviewViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         qs = Review.objects.select_related(
             "school",
+            "college",
             "school__country",
             "school__city",
             "school__state",
             "school__location",
+            "college__country",
+            "college__city",
+            "college__state",
             "user",
         ).prefetch_related("school__school_types")
         user = getattr(self.request, "user", None)
 
         if user is None or not user.is_authenticated:
-            return qs.published()
+            from apps.schools.querysets import public_school_queryset
+
+            return qs.published().filter(
+                Q(school__in=public_school_queryset())
+                | Q(college__in=public_college_queryset())
+            )
 
         role = getattr(user, "role", None)
         if role in (User.ROLE_SUPER_ADMIN, User.ROLE_STAFF_ADMIN):
@@ -140,11 +155,25 @@ class ReviewViewSet(viewsets.ModelViewSet):
             return qs.filter(school_id=school_id)
 
         if role == User.ROLE_PARENT:
-            return qs.filter(
-                Q(status=Review.STATUS_APPROVED) | Q(user_id=user.pk)
-            )
+            from apps.schools.querysets import public_school_queryset
 
-        return qs.published()
+            return qs.filter(
+                Q(
+                    status=Review.STATUS_APPROVED,
+                    school__in=public_school_queryset(),
+                )
+                | Q(
+                    status=Review.STATUS_APPROVED,
+                    college__in=public_college_queryset(),
+                )
+                | Q(user_id=user.pk)
+            )
+        from apps.schools.querysets import public_school_queryset
+
+        return qs.published().filter(
+            Q(school__in=public_school_queryset())
+            | Q(college__in=public_college_queryset())
+        )
 
     def get_serializer_class(self):
         if self.action == "list":
@@ -237,15 +266,23 @@ class ReviewViewSet(viewsets.ModelViewSet):
         GET /api/reviews/summary/?school=<school_id>
         """
         school_id = request.query_params.get("school")
-        if not school_id:
+        college_id = request.query_params.get("college")
+        if bool(school_id) == bool(college_id):
             return Response(
-                {"detail": "Query parameter 'school' is required."},
+                {"detail": "Provide exactly one 'school' or 'college' query parameter."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        school = get_object_or_404(School, pk=school_id)
+        school = get_object_or_404(School, pk=school_id) if school_id else None
+        college = (
+            get_object_or_404(public_college_queryset(), pk=college_id)
+            if college_id
+            else None
+        )
         user = request.user
         if (
+            school
+            and
             user.is_authenticated
             and getattr(user, "role", None) == User.ROLE_SCHOOL_ADMIN
         ):
@@ -261,6 +298,9 @@ class ReviewViewSet(viewsets.ModelViewSet):
                 )
         published = Review.objects.filter(
             school=school,
+            status=Review.STATUS_APPROVED,
+        ) if school else Review.objects.filter(
+            college=college,
             status=Review.STATUS_APPROVED,
         )
         aggregate = published.aggregate(review_count=Count("review_id"))
@@ -289,8 +329,6 @@ class ReviewViewSet(viewsets.ModelViewSet):
             }
         )
         payload = {
-            "school_id": school.school_id,
-            "school_name": school.school_name,
             "average_rating": average,
             "review_count": aggregate["review_count"],
             "distribution": distribution,
@@ -306,6 +344,16 @@ class ReviewViewSet(viewsets.ModelViewSet):
                 for field in category_fields
             },
         }
+        if school:
+            payload.update(
+                school_id=school.school_id,
+                school_name=school.school_name,
+            )
+        else:
+            payload.update(
+                college_id=college.college_id,
+                college_name=college.college_name,
+            )
         return Response(SchoolRatingSummarySerializer(payload).data)
 
     @action(
@@ -316,7 +364,14 @@ class ReviewViewSet(viewsets.ModelViewSet):
     )
     def public_summary(self, request):
         """Aggregate rating across all published reviews."""
-        published = self.filter_queryset(Review.objects.published()).distinct()
+        from apps.schools.querysets import public_school_queryset
+
+        published = self.filter_queryset(
+            Review.objects.published().filter(
+                Q(school__in=public_school_queryset())
+                | Q(college__in=public_college_queryset())
+            )
+        ).distinct()
         aggregate = published.aggregate(
             average_rating=Avg("rating"),
             review_count=Count("review_id"),

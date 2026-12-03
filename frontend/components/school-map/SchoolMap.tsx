@@ -13,7 +13,7 @@ import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 
 const DEFAULT_CENTER: [number, number] = [21.146, 79.088];
 const DEFAULT_ZOOM = 5;
-type SchoolMapKind = "day" | "boarding" | "day-boarding" | "other";
+type SchoolMapKind = "day" | "boarding" | "other";
 
 function escapeHtml(value: string): string {
   return value
@@ -27,14 +27,11 @@ function schoolMapKind(school: SchoolListItem): SchoolMapKind {
   const categories = school.school_types_detail.map((type) =>
     schoolTypeCategory(type.type_code, type.slug, type.type_name),
   );
-  const hasDay = categories.some((category) =>
-    category === "day-school" || category === "day-boarding-school",
-  );
+  const hasDay = categories.includes("day-school");
   const hasBoarding = school.boarding_required || categories.some((category) =>
     category === "boarding-school" || category === "day-boarding-school",
   );
 
-  if (hasDay && hasBoarding) return "day-boarding";
   if (hasBoarding) return "boarding";
   if (hasDay) return "day";
   return "other";
@@ -99,7 +96,6 @@ export default function SchoolMap({ schools }: { schools: SchoolListItem[] }) {
   const groups: { key: SchoolMapKind; label: string; schools: SchoolListItem[] }[] = [
     { key: "day" as const, label: "Day schools", schools: schools.filter((school) => schoolMapKind(school) === "day") },
     { key: "boarding" as const, label: "Boarding schools", schools: schools.filter((school) => schoolMapKind(school) === "boarding") },
-    { key: "day-boarding" as const, label: "Day & boarding schools", schools: schools.filter((school) => schoolMapKind(school) === "day-boarding") },
     { key: "other" as const, label: "Other schools", schools: schools.filter((school) => schoolMapKind(school) === "other") },
   ].filter((group) => group.schools.length > 0);
 

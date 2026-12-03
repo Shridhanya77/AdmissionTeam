@@ -1,0 +1,44 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+  <div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">{% translate "Home" %}</a>
+    &rsaquo; <a href="{% url 'admin:schools_school_changelist' %}">Schools</a>
+    &rsaquo; <a href="{{ verification_queue_url }}">Verification review</a>
+    &rsaquo; Bulk School review
+  </div>
+{% endblock %}
+
+{% block content %}
+  <section class="be-verify-intro">
+    <span class="be-verify-kicker">SUPER ADMIN ACTION</span>
+    <h1>Verify and publish unverified Schools</h1>
+    <p>
+      This will verify and publish all {{ pending_count }} unverified School
+      record{{ pending_count|pluralize }} across every page of the directory.
+    </p>
+    <p>
+      The action records a system-generated audit entry for each School and refreshes
+      the search index after the database commit. BoardingEdu evidence is updated only
+      for matching BoardingEdu school records.
+    </p>
+  </section>
+
+  {% if pending_count %}
+    <form method="post">
+      {% csrf_token %}
+      <label>
+        <input type="checkbox" name="confirm_independent_review" value="yes" required>
+        I independently reviewed all {{ pending_count }} unverified School record{{ pending_count|pluralize }} and approve their publication.
+      </label>
+      <div class="submit-row">
+        <input type="submit" class="default" value="Verify and publish all">
+        <a href="{{ verification_queue_url }}">Cancel</a>
+      </div>
+    </form>
+  {% else %}
+    <p>No unverified Schools are waiting for bulk review.</p>
+    <a href="{{ verification_queue_url }}">Return to verification review</a>
+  {% endif %}
+{% endblock %}

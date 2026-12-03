@@ -143,6 +143,8 @@ class AdmissionEnquiryViewSet(viewsets.ModelViewSet):
         "child",
         "child__current_grade",
         "school",
+        "college",
+        "college_program",
         "academic_year",
         "applying_for_grade",
         "assigned_to",
@@ -175,6 +177,7 @@ class AdmissionEnquiryViewSet(viewsets.ModelViewSet):
 
     filterset_fields = [
         "school",
+        "college",
         "status",
         "priority",
         "source",
@@ -277,7 +280,7 @@ class AdmissionEnquiryViewSet(viewsets.ModelViewSet):
             status=status.HTTP_200_OK if reused else status.HTTP_201_CREATED,
             headers=headers,
         )
-        if not reused:
+        if not reused and serializer.instance.school_id:
             result = record_school_engagement(
                 serializer.instance.school,
                 SchoolEngagement.EVENT_ENQUIRY_SUBMIT,

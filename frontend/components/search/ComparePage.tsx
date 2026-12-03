@@ -26,7 +26,7 @@ import {
 import { FeaturedSchoolsSkeleton, PanelRowsSkeleton } from "@/components/ui/ContentSkeleton";
 import EmptyState from "@/components/ui/EmptyState";
 import { schoolProfilePathFromSlugs } from "@/lib/seo-slugs";
-import { useSearchExperience } from "@/lib/search-experience";
+import { MAX_COMPARED_SCHOOLS, useSearchExperience } from "@/lib/search-experience";
 import { schoolTypeLabel } from "@/lib/seo-slugs";
 import { publicSchoolImageUrl } from "@/lib/school-media";
 import { boardsAffiliatedLabel } from "@/lib/board-labels";
@@ -559,15 +559,15 @@ export default function ComparePage({
       </Link>
       <div className="compare-page__heading compare-page__heading--center">
         <div>
-          <div className="section-eyebrow">SCHOOL COMPARISON WORKSPACE</div>
-          <h1>{shortlistOnly ? "Compare your shortlisted schools." : "Find the right fit, side by side."}</h1>
+          <div className="section-eyebrow">Institution comparison</div>
+          <h1>{shortlistOnly ? "Compare your shortlisted institutions." : "Review institutions side by side."}</h1>
           <p>
             {shortlistOnly
-              ? "Choose only from schools saved in your parent dashboard."
-              : "Build a shortlist and explore the details that matter most to your family."}
+              ? "Choose from institutions saved in your account."
+              : "Compare published fees, programmes, facilities, and locations. Fields stay blank when a record does not include them."}
           </p>
           <div className="compare-page__trust">
-            <span><Building2 size={17} aria-hidden /> Compare up to three schools</span>
+            <span><Building2 size={17} aria-hidden /> Compare up to {MAX_COMPARED_SCHOOLS} institutions</span>
             <span><ShieldCheck size={17} aria-hidden /> Based on published details</span>
           </div>
         </div>

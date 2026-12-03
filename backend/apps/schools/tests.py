@@ -20,6 +20,12 @@ from rest_framework.test import APIClient
 from PIL import Image
 
 from apps.admissions.models import CounsellingRequest
+from apps.colleges.models import (
+    College,
+    CollegeProgram,
+    CollegeProgramExam,
+    CollegeProgramSpecialization,
+)
 from apps.fees.models import AcademicYear, FeeItem, FeeStructure
 from apps.fees.admin import FeeItemInline
 from apps.geography.models import City, Country, Location, State
@@ -43,6 +49,7 @@ from .models import (
     Facility,
     FeaturedPromotion,
     Grade,
+    InstitutionFactSource,
     School,
     SchoolAdmissionResource,
     SchoolContentChange,
@@ -66,6 +73,7 @@ from .serializers import (
 )
 from .seo import school_seo_keywords
 from .utils import unique_school_slug
+from .test_support import publish_school
 from .views import SchoolFilter, SchoolViewSet
 
 
@@ -252,7 +260,7 @@ class SchoolApplicationRegistrationTests(TestCase):
         admin_client = APIClient()
         admin_client.force_login(admin_user)
         dashboard = admin_client.get(reverse("admin:index"))
-        self.assertContains(dashboard, "New school applications need review")
+        self.assertContains(dashboard, "Schools need a verification decision")
         self.assertContains(
             dashboard,
             f'{reverse("admin:index")}?section=pending',
@@ -270,13 +278,65 @@ class SchoolApplicationRegistrationTests(TestCase):
             reverse("admin:index"),
             {"section": "pending"},
         )
-        self.assertContains(pending_section, "Pending school applications")
+        self.assertContains(pending_section, "Schools awaiting verification")
         self.assertContains(pending_section, school.school_name)
         self.assertContains(pending_section, "Save decision")
         queue = admin_client.get(
             reverse("admin:schools_school_verification_queue")
         )
         self.assertContains(queue, school.school_name)
+
+
+class CollegeRegistrationTests(TestCase):
+    def setUp(self):
+        country = Country.objects.create(
+            country_code="IN", country_name="India", slug="college-signup-india"
+        )
+        state = State.objects.create(
+            country=country,
+            state_code="KA",
+            state_name="Karnataka",
+            slug="college-signup-karnataka",
+        )
+        self.city = City.objects.create(
+            state=state,
+            city_code="BLR",
+            city_name="Bengaluru",
+            slug="college-signup-bengaluru",
+            status=True,
+        )
+
+    def test_engineering_college_registration_creates_pending_college_admin(self):
+        serializer = SchoolRegistrationSerializer(
+            data={
+                "institution_category": School.CATEGORY_ENGINEERING_COLLEGE,
+                "school_name": "Applicant Institute of Technology",
+                "city": str(self.city.pk),
+                "address": "Bengaluru",
+                "contact_full_name": "College Applicant",
+                "username": "college-applicant",
+                "email": "college-applicant@example.test",
+                "phone": "+91 98765 43210",
+                "password": "college-password-123",
+                "password_confirm": "college-password-123",
+            }
+        )
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+
+        college = serializer.save()
+        applicant = User.objects.get(username="college-applicant")
+        profile = SchoolAdminProfile.objects.get(user=applicant)
+
+        self.assertIsInstance(college, College)
+        self.assertEqual(college.verification_status, "PENDING")
+        self.assertFalse(college.status)
+        self.assertEqual(profile.college, college)
+        self.assertIsNone(profile.school)
+        self.assertTrue(
+            college.category_assignments.filter(
+                category__category=College.CATEGORY_ENGINEERING
+            ).exists()
+        )
 
 
 class SchoolBulkEntryAdminTests(SimpleTestCase):
@@ -602,6 +662,216 @@ class SchoolImageAdminTests(SimpleTestCase):
         self.assertNotIn("photo_upload", SchoolPhotoInline.fields)
 
 
+class SchoolAdminDeletePermissionTests(SimpleTestCase):
+    def setUp(self):
+        self.model_admin = SchoolAdmin(School, admin.site)
+
+    def test_super_admin_can_delete_schools(self):
+        user = SimpleNamespace(
+            is_authenticated=True,
+            is_superuser=False,
+            role=User.ROLE_SUPER_ADMIN,
+        )
+
+        self.assertTrue(self.model_admin.has_delete_permission(SimpleNamespace(user=user)))
+
+    def test_staff_admin_requires_explicit_delete_permission(self):
+        user = SimpleNamespace(
+            is_authenticated=True,
+            is_superuser=False,
+            role=User.ROLE_STAFF_ADMIN,
+            has_perm=lambda permission: False,
+        )
+
+        self.assertFalse(self.model_admin.has_delete_permission(SimpleNamespace(user=user)))
+
+    def test_school_admin_cannot_delete_assigned_school(self):
+        user = SimpleNamespace(
+            is_authenticated=True,
+            is_superuser=False,
+            role=User.ROLE_SCHOOL_ADMIN,
+            school_admin_profile=SimpleNamespace(school_id="school-id"),
+        )
+
+        self.assertFalse(self.model_admin.has_delete_permission(SimpleNamespace(user=user)))
+
+
+@override_settings(
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        },
+    },
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+)
+class BoardingEduBulkVerificationAdminTests(TestCase):
+    def setUp(self):
+        country = Country.objects.create(
+            country_code="IN",
+            country_name="India",
+            slug="india-bulk-review",
+        )
+        state = State.objects.create(
+            country=country,
+            state_code="KB",
+            state_name="Karnataka",
+            slug="karnataka-bulk-review",
+        )
+        city = City.objects.create(
+            state=state,
+            city_code="BLB",
+            city_name="Bengaluru",
+            slug="bengaluru-bulk-review",
+        )
+        self.school = School.objects.create(
+            school_code="BE-BULK-REVIEW",
+            school_name="BoardingEdu Bulk Review School",
+            slug="boardingedu-bulk-review-school",
+            country=country,
+            state=state,
+            city=city,
+            address="Bengaluru",
+            institution_category=School.CATEGORY_BOARDING_SCHOOL,
+            official_id_scheme="BOARDINGEDU",
+            official_id="bulk-review-source-id",
+            verification_status="UNVERIFIED",
+        )
+        self.evidence = InstitutionFactSource.objects.create(
+            school=self.school,
+            fact_scope=InstitutionFactSource.SCOPE_INSTITUTION,
+            fact_key="institution_profile",
+            source_name="BoardingEdu",
+            source_url="https://boardingedu.com/",
+            collected_on=date(2026, 11, 28),
+            import_key="bulk-review-evidence",
+        )
+        self.admin_user = User.objects.create_user(
+            username="boardingedu-bulk-superadmin",
+            password="test-password",
+            role=User.ROLE_SUPER_ADMIN,
+            is_staff=True,
+        )
+        self.client.force_login(self.admin_user)
+        self.url = reverse("admin:schools_school_bulk_publish_unverified")
+
+    def test_bulk_review_page_requires_explicit_independent_review_attestation(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "all 1 unverified School record")
+        self.assertContains(response, "confirm_independent_review")
+
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, 302)
+        self.school.refresh_from_db()
+        self.evidence.refresh_from_db()
+        self.assertEqual(self.school.verification_status, "UNVERIFIED")
+        self.assertEqual(
+            self.evidence.verification_status,
+            InstitutionFactSource.STATUS_SOURCE_CAPTURED,
+        )
+        self.assertFalse(SchoolVerificationEvent.objects.filter(school=self.school).exists())
+
+    def test_verification_queue_shows_all_unverified_school_control(self):
+        response = self.client.get(
+            reverse("admin:schools_school_verification_queue")
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Select all unverified schools (1)")
+
+    @patch("apps.search.meilisearch.update_school_documents_safely", return_value=True)
+    def test_superadmin_bulk_action_verifies_all_unverified_schools_with_audit(
+        self, update_search_index
+    ):
+        other_school = School.objects.create(
+            school_code="SCH-BULK-REVIEW",
+            school_name="Other Unverified School",
+            slug="other-unverified-bulk-review",
+            country=self.school.country,
+            state=self.school.state,
+            city=self.school.city,
+            address="Bengaluru",
+            institution_category=School.CATEGORY_MANAGEMENT_COLLEGE,
+            verification_status="UNVERIFIED",
+        )
+        pending_school = School.objects.create(
+            school_code="SCH-BULK-PENDING",
+            school_name="Pending School",
+            slug="pending-bulk-review",
+            country=self.school.country,
+            state=self.school.state,
+            city=self.school.city,
+            address="Bengaluru",
+            verification_status="PENDING",
+            status=False,
+        )
+
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                self.url,
+                {"confirm_independent_review": "yes"},
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.school.refresh_from_db()
+        other_school.refresh_from_db()
+        pending_school.refresh_from_db()
+        self.evidence.refresh_from_db()
+        self.assertEqual(self.school.verification_status, "VERIFIED")
+        self.assertEqual(other_school.verification_status, "VERIFIED")
+        self.assertTrue(self.school.status)
+        self.assertTrue(other_school.status)
+        self.assertIsNotNone(self.school.published_at)
+        self.assertFalse(pending_school.status)
+        self.assertEqual(pending_school.verification_status, "PENDING")
+        self.assertEqual(
+            self.evidence.verification_status,
+            InstitutionFactSource.STATUS_VERIFIED,
+        )
+        self.assertEqual(self.evidence.verified_by, self.admin_user)
+        event = SchoolVerificationEvent.objects.get(school=self.school)
+        self.assertEqual(event.actor, self.admin_user)
+        self.assertIn("independent review", event.note)
+        self.assertTrue(
+            SchoolVerificationEvent.objects.filter(
+                school=other_school,
+                actor=self.admin_user,
+            ).exists()
+        )
+        self.assertEqual(
+            update_search_index.call_count,
+            1,
+        )
+        indexed_ids = update_search_index.call_args.args[0]
+        self.assertEqual(set(indexed_ids), {self.school.pk, other_school.pk})
+
+    def test_legacy_boardingedu_bulk_url_uses_general_school_review(self):
+        legacy_url = reverse("admin:schools_school_boardingedu_bulk_publish")
+
+        response = self.client.get(legacy_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "unverified School record")
+
+    def test_staff_admin_cannot_use_superadmin_bulk_action(self):
+        staff_user = User.objects.create_user(
+            username="boardingedu-bulk-staff",
+            password="test-password",
+            role=User.ROLE_STAFF_ADMIN,
+            is_staff=True,
+        )
+        self.client.force_login(staff_user)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 403)
+
+
 class FeaturedPromotionAdminPermissionTests(SimpleTestCase):
     def setUp(self):
         self.model_admin = FeaturedPromotionAdmin(FeaturedPromotion, admin.site)
@@ -885,11 +1155,13 @@ class SchoolClassificationTests(TestCase):
 
         self.assertEqual(response.status_code, 404)
 
-    def test_active_unverified_schools_are_available_in_public_directory(self):
+    def test_unverified_schools_stay_out_of_the_public_directory(self):
         school = self.create_school('UNVERIFIED-PUBLIC')
+        school.verification_status = "UNVERIFIED"
+        school.save(update_fields=["verification_status", "normalized_name", "website_host"])
         inactive = self.create_school('INACTIVE-PUBLIC')
         inactive.status = False
-        inactive.save(update_fields=['status'])
+        inactive.save(update_fields=['status', 'normalized_name', 'website_host'])
 
         list_response = self.client.get('/api/schools/schools/')
         detail_response = self.client.get(
@@ -903,9 +1175,9 @@ class SchoolClassificationTests(TestCase):
         school_codes = {
             item['school_code'] for item in list_response.data['results']
         }
-        self.assertIn(school.school_code, school_codes)
+        self.assertNotIn(school.school_code, school_codes)
         self.assertNotIn(inactive.school_code, school_codes)
-        self.assertEqual(detail_response.status_code, 200)
+        self.assertEqual(detail_response.status_code, 404)
         self.assertEqual(inactive_response.status_code, 404)
 
     def test_canonical_school_types_include_day_boarding_as_its_own_type(self):
@@ -1059,7 +1331,7 @@ class SchoolClassificationTests(TestCase):
         self.assertFalse(SchoolType.objects.filter(type_name='Full Boarding').exists())
 
     def create_school(self, code):
-        return School.objects.create(
+        school = School.objects.create(
             school_code=code,
             school_name=f'{code} School',
             slug=f'{code.lower()}-school',
@@ -1068,6 +1340,18 @@ class SchoolClassificationTests(TestCase):
             city=self.city,
             address='Bengaluru',
         )
+        return publish_school(school)
+
+    def test_school_ownership_is_available_for_listing_when_verified(self):
+        school = self.create_school("GOVERNMENT")
+        school.ownership_type = School.OWNERSHIP_GOVERNMENT
+        school.save(update_fields=["ownership_type"])
+
+        listing = SchoolListSerializer(school).data
+        detail = SchoolDetailSerializer(school).data
+
+        self.assertEqual(listing["ownership_type_display"], "Government")
+        self.assertEqual(detail["ownership_type_display"], "Government")
 
     def test_school_accepts_multiple_boards_and_types(self):
         payload = {
@@ -1597,7 +1881,7 @@ class SchoolClassificationTests(TestCase):
             city_name='Mumbai',
             slug='mumbai',
         )
-        other_state_residential = School.objects.create(
+        other_state_residential = publish_school(School.objects.create(
             school_code='OTHER-BOARDING',
             school_name='Other State Boarding School',
             slug='other-state-boarding-school',
@@ -1605,7 +1889,7 @@ class SchoolClassificationTests(TestCase):
             state=other_state,
             city=stale_city,
             address='Mumbai',
-        )
+        ))
         other_state_residential.school_types.add(self.day_boarding)
 
         params = QueryDict('', mutable=True)
@@ -1798,7 +2082,7 @@ class SchoolClassificationTests(TestCase):
 
     def test_staff_admin_can_change_verification_status_with_audit_note(self):
         school = self.create_school('VERIFY-SCHOOL')
-        school.verification_status = 'PENDING'
+        school.verification_status = 'UNVERIFIED'
         school.save(update_fields=['verification_status'])
         client, actor = self.verification_client(User.ROLE_STAFF_ADMIN)
 
@@ -1812,10 +2096,193 @@ class SchoolClassificationTests(TestCase):
         school.refresh_from_db()
         self.assertEqual(school.verification_status, 'VERIFIED')
         event = SchoolVerificationEvent.objects.get(school=school)
-        self.assertEqual(event.previous_status, 'PENDING')
+        self.assertEqual(event.previous_status, 'UNVERIFIED')
         self.assertEqual(event.new_status, 'VERIFIED')
         self.assertEqual(event.note, 'Ownership documents reviewed.')
         self.assertEqual(event.actor, actor)
+
+    def test_verification_queue_includes_unreviewed_college_and_excludes_rejected(self):
+        unreviewed = self.create_school('VERIFY-API-UNREVIEWED')
+        unreviewed.institution_category = School.CATEGORY_MANAGEMENT_COLLEGE
+        unreviewed.verification_status = 'UNVERIFIED'
+        unreviewed.save(update_fields=['institution_category', 'verification_status'])
+        client, actor = self.verification_client(User.ROLE_STAFF_ADMIN)
+
+        rejected = self.create_school('VERIFY-API-REJECTED')
+        rejected.verification_status = 'PENDING'
+        rejected.save(update_fields=['verification_status'])
+        SchoolVerificationEvent.objects.create(
+            school=rejected,
+            previous_status='PENDING',
+            new_status='UNVERIFIED',
+            note='Review rejected.',
+            actor=actor,
+        )
+        rejected.verification_status = 'UNVERIFIED'
+        rejected.save(update_fields=['verification_status'])
+
+        response = client.get('/api/schools/schools/verification-queue/')
+
+        self.assertEqual(response.status_code, 200)
+        queued_ids = {row['school_id'] for row in response.data['results']}
+        self.assertIn(str(unreviewed.pk), queued_ids)
+        self.assertNotIn(str(rejected.pk), queued_ids)
+
+    def test_staff_admin_can_preview_an_unverified_college(self):
+        school = self.create_school('VERIFY-ADMIN-PREVIEW')
+        school.institution_category = School.CATEGORY_MANAGEMENT_COLLEGE
+        school.verification_status = 'UNVERIFIED'
+        school.save(update_fields=['institution_category', 'verification_status'])
+        engineering = CollegeProgram.objects.create(
+            institution=school,
+            degree_type=CollegeProgram.DEGREE_BTECH,
+            program_name='B.Tech in Computer Science',
+            specialization='Artificial Intelligence',
+            duration_years=4,
+            eligibility_criteria='10+2 with Physics, Chemistry and Mathematics.',
+            accepted_exams='JEE Main',
+        )
+        CollegeProgramSpecialization.objects.create(
+            program=engineering,
+            name='Data Science',
+        )
+        CollegeProgramExam.objects.create(program=engineering, exam_name='KCET')
+        InstitutionFactSource.objects.create(
+            school=school,
+            fact_scope=InstitutionFactSource.SCOPE_FEE,
+            fact_key='source_fee_amount_unclassified',
+            related_id=engineering.program_id,
+            source_name='CollegeDekho',
+            source_url='https://www.collegedekho.com/colleges/srinivas-university-mangalore-admission',
+            collected_on=date(2026, 11, 24),
+            verification_status=InstitutionFactSource.STATUS_SOURCE_CAPTURED,
+            verification_notes=(
+                "CollegeDekho lists '534000 INR'; the annual/total fee basis is not "
+                "stated in the source, so structured tuition fields remain blank pending verification."
+            ),
+            import_key='test-unclassified-fee',
+        )
+        CollegeProgram.objects.create(
+            institution=school,
+            degree_type=CollegeProgram.DEGREE_MBA,
+            program_name='MBA in Finance',
+            specialization='Finance',
+            duration_years=2,
+            annual_tuition_fee=Decimal('250000.00'),
+            eligibility_criteria='Graduation with 50 percent.',
+            accepted_exams='CAT',
+        )
+        admin_client, _ = self.verification_client(User.ROLE_STAFF_ADMIN)
+        super_client, _ = self.verification_client(User.ROLE_SUPER_ADMIN)
+        public_client, _ = self.verification_client(User.ROLE_PARENT)
+        school_admin_client, _ = self.verification_client(User.ROLE_SCHOOL_ADMIN)
+        anonymous = APIClient()
+
+        admin_response = admin_client.get(f'/api/schools/schools/{school.pk}/')
+        super_response = super_client.get(f'/api/schools/schools/{school.pk}/')
+        public_response = public_client.get(f'/api/schools/schools/{school.pk}/')
+        school_admin_response = school_admin_client.get(f'/api/schools/schools/{school.pk}/')
+        anonymous_response = anonymous.get(f'/api/schools/schools/{school.pk}/')
+        public_slug = public_client.get(f'/api/schools/schools/by-slug/{school.slug}/')
+        public_list = public_client.get('/api/schools/schools/')
+
+        self.assertEqual(admin_response.status_code, 200)
+        self.assertEqual(super_response.status_code, 200)
+        self.assertEqual(admin_response.data['institution_category'], School.CATEGORY_MANAGEMENT_COLLEGE)
+        self.assertEqual(admin_response.data['verification_status'], 'UNVERIFIED')
+        self.assertEqual(admin_response.data['school_name'], school.school_name)
+        programs = {
+            program['program_name']: program
+            for program in admin_response.data['college_programs']
+        }
+        self.assertEqual(set(programs), {'B.Tech in Computer Science', 'MBA in Finance'})
+        btech = programs['B.Tech in Computer Science']
+        self.assertEqual(btech['duration_years'], 4)
+        self.assertEqual(
+            btech['eligibility_criteria'],
+            '10+2 with Physics, Chemistry and Mathematics.',
+        )
+        self.assertEqual(btech['specializations'], ['Artificial Intelligence', 'Data Science'])
+        self.assertIn('JEE Main', btech['entrance_exams'])
+        self.assertIn('KCET', btech['entrance_exams'])
+        self.assertEqual(btech['source_fee_text'], '534000 INR')
+        self.assertIsNone(btech['annual_tuition_fee'])
+        mba = programs['MBA in Finance']
+        self.assertEqual(mba['duration_years'], 2)
+        self.assertEqual(mba['specializations'], ['Finance'])
+        self.assertIn('CAT', mba['entrance_exams'])
+        self.assertEqual(mba['annual_tuition_fee'], '250000.00')
+        self.assertNotIn('source_fee_text', mba)
+        self.assertEqual(
+            super_response.data['college_programs'][0]['program_id'],
+            admin_response.data['college_programs'][0]['program_id'],
+        )
+        for response in (
+            public_response,
+            school_admin_response,
+            anonymous_response,
+            public_slug,
+        ):
+            self.assertEqual(response.status_code, 404)
+        listed_ids = {row['school_id'] for row in public_list.data['results']}
+        self.assertNotIn(str(school.pk), listed_ids)
+        school.refresh_from_db()
+        self.assertEqual(school.verification_status, 'UNVERIFIED')
+        self.assertFalse(school.fact_sources.filter(verification_status='VERIFIED', fact_key='source_fee_amount_unclassified').exists())
+
+    def test_unverified_preview_covers_the_three_institution_categories(self):
+        staff_client, _ = self.verification_client(User.ROLE_STAFF_ADMIN)
+        parent_client, _ = self.verification_client(User.ROLE_PARENT)
+        for category in (
+            School.CATEGORY_BOARDING_SCHOOL,
+            School.CATEGORY_ENGINEERING_COLLEGE,
+            School.CATEGORY_MANAGEMENT_COLLEGE,
+        ):
+            school = self.create_school(f'PREVIEW-{category}')
+            school.institution_category = category
+            school.verification_status = 'UNVERIFIED'
+            school.save(update_fields=['institution_category', 'verification_status'])
+
+            staff_response = staff_client.get(f'/api/schools/schools/{school.pk}/')
+            parent_response = parent_client.get(f'/api/schools/schools/{school.pk}/')
+
+            self.assertEqual(staff_response.status_code, 200, category)
+            self.assertEqual(staff_response.data['institution_category'], category)
+            self.assertEqual(staff_response.data['verification_status'], 'UNVERIFIED')
+            self.assertEqual(parent_response.status_code, 404, category)
+            school.refresh_from_db()
+            self.assertEqual(school.verification_status, 'UNVERIFIED')
+
+    def test_imported_fee_text_stays_off_the_public_school_payload(self):
+        school = self.create_school('PUBLIC-FEE-HIDDEN')
+        school.institution_category = School.CATEGORY_ENGINEERING_COLLEGE
+        school.save(update_fields=['institution_category'])
+        program = CollegeProgram.objects.create(
+            institution=school,
+            degree_type=CollegeProgram.DEGREE_BTECH,
+            program_name='B.Tech in Civil Engineering',
+            duration_years=4,
+            annual_tuition_fee=Decimal('180000.00'),
+        )
+        InstitutionFactSource.objects.create(
+            school=school,
+            fact_scope=InstitutionFactSource.SCOPE_FEE,
+            fact_key='source_fee_amount_unclassified',
+            related_id=program.program_id,
+            source_name='CollegeDekho',
+            source_url='https://www.collegedekho.com/example',
+            collected_on=date(2026, 11, 24),
+            verification_notes="CollegeDekho lists '180000 INR'; basis not stated.",
+            import_key='test-public-fee-hidden',
+        )
+        parent_client, _ = self.verification_client(User.ROLE_PARENT)
+
+        response = parent_client.get(f'/api/schools/schools/{school.pk}/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['verification_status'], 'VERIFIED')
+        self.assertNotIn('source_fee_text', response.data['college_programs'][0])
+        self.assertEqual(response.data['college_programs'][0]['annual_tuition_fee'], '180000.00')
 
     def test_parent_cannot_access_verification_queue_or_change_status(self):
         school = self.create_school('PRIVATE-VERIFY')
@@ -1836,6 +2303,8 @@ class SchoolClassificationTests(TestCase):
 
     def test_verification_change_requires_a_note(self):
         school = self.create_school('VERIFY-NOTE')
+        school.verification_status = "UNVERIFIED"
+        school.save(update_fields=["verification_status"])
         client, _ = self.verification_client(User.ROLE_SUPER_ADMIN)
 
         response = client.post(
@@ -1851,6 +2320,8 @@ class SchoolClassificationTests(TestCase):
 
     def test_generic_school_api_cannot_change_verification_status(self):
         school = self.create_school('VERIFY-API-READONLY')
+        school.verification_status = "UNVERIFIED"
+        school.save(update_fields=["verification_status"])
         user = User.objects.create_user(
             username='school-editor',
             password='test-password',
@@ -1876,8 +2347,9 @@ class SchoolClassificationTests(TestCase):
 
     def test_admin_verification_queue_allows_staff_admin_decisions(self):
         school = self.create_school('VERIFY-ADMIN')
-        school.verification_status = 'PENDING'
-        school.save(update_fields=['verification_status'])
+        school.institution_category = School.CATEGORY_MANAGEMENT_COLLEGE
+        school.verification_status = 'UNVERIFIED'
+        school.save(update_fields=['institution_category', 'verification_status'])
         admin_user = User.objects.create_user(
             username='verification-admin',
             password='test-password',
@@ -1905,6 +2377,10 @@ class SchoolClassificationTests(TestCase):
         self.assertEqual(
             SchoolVerificationEvent.objects.get(school=school).actor,
             admin_user,
+        )
+        self.assertEqual(
+            SchoolVerificationEvent.objects.get(school=school).previous_status,
+            'UNVERIFIED',
         )
 
     def test_admin_verification_queue_allows_django_superuser(self):

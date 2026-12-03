@@ -155,7 +155,16 @@ class AdmissionEnquiry(models.Model):
         on_delete=models.CASCADE,
         related_name="enquiries",
         db_column="school_id",
-        null=False,
+        null=True,
+        blank=True,
+    )
+    college = models.ForeignKey(
+        "colleges.College",
+        on_delete=models.CASCADE,
+        related_name="enquiries",
+        db_column="college_id",
+        null=True,
+        blank=True,
     )
 
     academic_year = models.ForeignKey(
@@ -286,6 +295,15 @@ class AdmissionEnquiry(models.Model):
         ordering = ["-created_at"]
         verbose_name = "Admission Enquiry"
         verbose_name_plural = "Admission Enquiries"
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(school__isnull=False, college__isnull=True)
+                    | models.Q(school__isnull=True, college__isnull=False)
+                ),
+                name="ck_enquiry_one_institution",
+            ),
+        ]
         indexes = [
             models.Index(fields=["status", "priority", "assigned_to"]),
         ]

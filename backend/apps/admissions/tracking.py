@@ -119,7 +119,11 @@ def _notify(enquiry, created):
     if user is None:
         return
     label = application_label(enquiry.application_status)
-    school_name = enquiry.school.school_name if enquiry.school_id else "the school"
+    school_name = (
+        enquiry.school.school_name
+        if enquiry.school_id
+        else enquiry.college.college_name if enquiry.college_id else "the institution"
+    )
     if created:
         title = f"Enquiry submitted to {school_name}"
         body = f"Your enquiry {enquiry.enquiry_code} has been submitted."

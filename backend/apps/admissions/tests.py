@@ -1,9 +1,13 @@
+from datetime import date
+
 from django.core.cache import cache
 from rest_framework.test import APIRequestFactory, APITestCase
 
-from apps.admissions.models import Child
+from apps.colleges.models import College
+from apps.admissions.models import AdmissionEnquiry, Child
+from apps.fees.models import AcademicYear
 from apps.geography.models import City, Country, State
-from apps.schools.models import Board, Grade, SchoolType
+from apps.schools.models import Board, Grade, School, SchoolType
 from apps.users.models import ParentProfile, User
 
 from .serializers import AdmissionEnquirySerializer
@@ -58,6 +62,54 @@ class CounsellingRequestApiTests(APITestCase):
         cls.school_type = SchoolType.objects.get(
             type_code="DAY",
         )
+        cls.college = College.objects.create(
+            college_code="COUNSELLING-COLLEGE",
+            college_name="Counselling Test College",
+            slug="counselling-test-college",
+            country=cls.country,
+            state=cls.state,
+            city=cls.city,
+            status=True,
+            verification_status="VERIFIED",
+        )
+        cls.school = School.objects.create(
+            school_code="COUNSELLING-SCHOOL",
+            school_name="Counselling Test School",
+            slug="counselling-test-school",
+            country=cls.country,
+            state=cls.state,
+            city=cls.city,
+            address="Bengaluru",
+        )
+        AcademicYear.objects.create(
+            year_code="2026-27-counselling",
+            year_name="2026-27",
+            start_date=date(2026, 4, 1),
+            end_date=date(2027, 3, 31),
+            is_current=True,
+            status=True,
+        )
+
+    def test_guest_can_submit_college_enquiry(self):
+        response = self.client.post(
+            "/api/admissions/enquiries/",
+            {
+                "college": str(self.college.pk),
+                "parent_full_name": "Aarav Rao",
+                "parent_email": "aarav@example.com",
+                "parent_phone": "+91 98765 43210",
+                "message": "Interested in engineering courses.",
+                "source": "WEBSITE",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201, response.data)
+        enquiry = AdmissionEnquiry.objects.get(enquiry_code=response.data["enquiry_code"])
+        self.assertEqual(enquiry.college, self.college)
+        self.assertIsNone(enquiry.school)
+        self.assertEqual(enquiry.guest_phone, "919876543210")
+        self.assertEqual(enquiry.message, "Interested in engineering courses.")
 
     def get_payload(self):
         return {
@@ -195,7 +247,7 @@ class CounsellingRequestApiTests(APITestCase):
 
     def test_guest_enquiry_phone_is_validated_and_normalized(self):
         invalid = AdmissionEnquirySerializer(
-            data={"parent_phone": "12345"},
+            data={"school": str(self.school.pk), "parent_phone": "12345"},
             partial=True,
         )
         self.assertFalse(invalid.is_valid())
@@ -203,6 +255,7 @@ class CounsellingRequestApiTests(APITestCase):
 
         valid = AdmissionEnquirySerializer(
             data={
+                "school": str(self.school.pk),
                 "parent_full_name": "Parent Name",
                 "parent_email": "parent@example.com",
                 "parent_phone": "+91 (98765) 43210",
@@ -227,6 +280,7 @@ class CounsellingRequestApiTests(APITestCase):
     def test_guest_enquiry_allows_missing_email(self):
         serializer = AdmissionEnquirySerializer(
             data={
+                "school": str(self.school.pk),
                 "parent_full_name": "Parent Name",
                 "parent_phone": "+91 (98765) 43210",
             },
