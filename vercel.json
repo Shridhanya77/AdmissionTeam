@@ -3,5 +3,9 @@
   "framework": "nextjs",
   "installCommand": "if [ -f frontend/package.json ]; then npm ci --prefix frontend; else npm ci; fi",
   "buildCommand": "if [ -f frontend/package.json ]; then npm run build --prefix frontend; else npm run build; fi",
-  "devCommand": "if [ -f frontend/package.json ]; then npm run dev --prefix frontend; else npm run dev; fi"
+  "devCommand": "if [ -f frontend/package.json ]; then npm run dev --prefix frontend; else npm run dev; fi",
+  "env": {
+    "NEXT_PUBLIC_API_BASE": "https://soothing-prosperity-production-608334f2.up.railway.app/api",
+    "NEXT_PUBLIC_SITE_URL": "https://admission-team.vercel.app"
+  }
 }

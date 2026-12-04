@@ -1,3 +1,7 @@
 {
-  "framework": "nextjs"
+  "framework": "nextjs",
+  "env": {
+    "NEXT_PUBLIC_API_BASE": "https://soothing-prosperity-production-608334f2.up.railway.app/api",
+    "NEXT_PUBLIC_SITE_URL": "https://admission-team.vercel.app"
+  }
 }

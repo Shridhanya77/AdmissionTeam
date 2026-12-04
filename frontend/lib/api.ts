@@ -1,13 +1,8 @@
 // Central AdmissionTeam DRF API client — single source of truth
-const RENDER_API_BASE = "https://admissionteam-backend.onrender.com/api";
+const RAILWAY_API_BASE = "https://soothing-prosperity-production-608334f2.up.railway.app/api";
 const configuredApiBase = process.env.NEXT_PUBLIC_API_BASE?.trim();
-if (!configuredApiBase && process.env.NODE_ENV === "production") {
-  throw new Error(
-    "NEXT_PUBLIC_API_BASE is required in production. Set it to the deployed Django API base URL, including /api.",
-  );
-}
 
-export const API_BASE = (configuredApiBase || RENDER_API_BASE).replace(/\/+$/, "");
+export const API_BASE = (configuredApiBase || RAILWAY_API_BASE).replace(/\/+$/, "");
 const API_PATH = new URL(API_BASE).pathname.replace(/\/+$/, "");
 
 /** Map DRF absolute or alternate-host pagination links onto the configured API base. */

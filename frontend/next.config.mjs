@@ -1,8 +1,20 @@
 /** @type {import('next').NextConfig} */
+function hostnameFromEnv(value) {
+  const raw = value?.trim();
+  if (!raw) return "";
+  try {
+    return new URL(raw.includes("://") ? raw : `https://${raw}`).hostname;
+  } catch {
+    return raw.replace(/^https?:\/\//i, "").split("/")[0];
+  }
+}
+
 // Canonical public host. Set NEXT_PUBLIC_SITE_URL or NEXT_PUBLIC_SITE_HOST when it changes.
-const configuredSiteHost = process.env.NEXT_PUBLIC_SITE_URL
-  ? new URL(process.env.NEXT_PUBLIC_SITE_URL).hostname
-  : process.env.NEXT_PUBLIC_SITE_HOST ?? "admissionteam.com";
+const configuredSiteHost =
+  hostnameFromEnv(process.env.NEXT_PUBLIC_SITE_URL) ||
+  process.env.NEXT_PUBLIC_SITE_HOST ||
+  process.env.VERCEL_URL ||
+  "admissionteam.com";
 const siteHost = configuredSiteHost.replace(/^www\./i, "");
 
 const nextConfig = {

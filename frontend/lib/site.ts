@@ -1,8 +1,5 @@
 export const SITE_NAME = "AdmissionTeam";
 
-const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-const configuredSiteHost = (process.env.NEXT_PUBLIC_SITE_HOST ?? "admissionteam.com").replace(/^www\./i, "");
-
 function isPlatformHost(hostname: string): boolean {
   const host = hostname.replace(/^www\./i, "").toLowerCase();
   return (
@@ -13,9 +10,27 @@ function isPlatformHost(hostname: string): boolean {
   );
 }
 
-const siteUrl = new URL(
-  configuredSiteUrl || `https://www.${configuredSiteHost}`,
-);
+function parseSiteUrl(value: string | undefined): URL | null {
+  const raw = value?.trim();
+  if (!raw) return null;
+  try {
+    return new URL(raw.includes("://") ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+}
+
+const configuredSiteUrl = parseSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
+const vercelHost = process.env.VERCEL_URL?.replace(/^www\./i, "").trim();
+const configuredSiteHost = (
+  process.env.NEXT_PUBLIC_SITE_HOST ||
+  vercelHost ||
+  "admissionteam.com"
+).replace(/^www\./i, "");
+
+const siteUrl =
+  configuredSiteUrl ??
+  new URL(`https://${isPlatformHost(configuredSiteHost) ? configuredSiteHost : `www.${configuredSiteHost}`}`);
 if (
   !isPlatformHost(siteUrl.hostname) &&
   !siteUrl.hostname.toLowerCase().startsWith("www.")
