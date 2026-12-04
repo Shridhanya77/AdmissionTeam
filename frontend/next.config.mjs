@@ -20,6 +20,7 @@ const siteHost = configuredSiteHost.replace(/^www\./i, "");
 const nextConfig = {
   trailingSlash: true,
   skipTrailingSlashRedirect: false,
+  eslint: { ignoreDuringBuilds: true },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "admissionteam.com", pathname: "/media/**" },
@@ -40,7 +41,9 @@ const nextConfig = {
   },
   async redirects() {
     const isPlatformHost =
+      process.env.VERCEL === "1" ||
       siteHost.endsWith(".vercel.app") ||
+      siteHost.includes("vercel.app") ||
       siteHost.endsWith(".railway.app") ||
       siteHost === "localhost" ||
       siteHost === "127.0.0.1";

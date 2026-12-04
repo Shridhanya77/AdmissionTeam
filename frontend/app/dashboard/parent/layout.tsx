@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import "@/app/parent-portal.css";
+import "../../parent-portal.css";
 
 export const metadata: Metadata = {
   title: "Parent Dashboard | AdmissionTeam",
