@@ -1,28 +1,42 @@
-from pathlib import Path
 import re
+from pathlib import Path
+
 import psycopg
 
 text = Path(
-    r"C:\Users\HP\.cursor\projects\c-Users-HP-OneDrive-Documents-AdmissionTeam\terminals\223544.txt"
+    r"C:\Users\HP\.cursor\projects\c-Users-HP-OneDrive-Documents-AdmissionTeam\terminals\223545.txt"
 ).read_text(encoding="utf-8", errors="replace")
-match = re.search(r"postgresql://[^\s]+", text)
+match = re.search(r"postgresql://\S+", text)
 if not match:
-    raise SystemExit("no url")
-conn = psycopg.connect(match.group(0), connect_timeout=15)
-cur = conn.cursor()
+    raise SystemExit("tunnel url missing")
 
-def count(sql: str):
+targets = {
+    "railway": match.group(0),
+    "local": "postgresql://postgres:postgres123@127.0.0.1:5432/admissionteam",
+}
+
+sqls = [
+    ("schools", "SELECT COUNT(*) FROM schools"),
+    ("colleges", "SELECT COUNT(*) FROM colleges"),
+    ("verified_schools", "SELECT COUNT(*) FROM schools WHERE status IS TRUE AND verification_status = 'VERIFIED'"),
+    ("verified_colleges", "SELECT COUNT(*) FROM colleges WHERE status IS TRUE AND verification_status = 'VERIFIED'"),
+    ("school_sources", "SELECT COUNT(*) FROM school_fact_sources"),
+    ("users", "SELECT COUNT(*) FROM users"),
+]
+
+for name, url in targets.items():
+    print("==", name)
     try:
-        cur.execute(sql)
-        return cur.fetchone()[0]
+        connection = psycopg.connect(url, connect_timeout=15)
     except Exception as exc:
-        conn.rollback()
-        return type(exc).__name__
-
-print("tables", count("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public'"))
-print("schools", count("SELECT COUNT(*) FROM schools"))
-print("colleges", count("SELECT COUNT(*) FROM colleges"))
-print("verified_schools", count("SELECT COUNT(*) FROM schools WHERE status AND verification_status='VERIFIED'"))
-print("verified_colleges", count("SELECT COUNT(*) FROM colleges WHERE status AND verification_status='VERIFIED'"))
-print("users", count("SELECT COUNT(*) FROM users"))
-conn.close()
+        print("connect", type(exc).__name__)
+        continue
+    cursor = connection.cursor()
+    for label, sql in sqls:
+        try:
+            cursor.execute(sql)
+            print(label, cursor.fetchone()[0])
+        except Exception as exc:
+            connection.rollback()
+            print(label, type(exc).__name__)
+    connection.close()
