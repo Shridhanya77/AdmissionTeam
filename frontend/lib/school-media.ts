@@ -8,7 +8,9 @@ const PUBLIC_MEDIA_BASE =
 const PUBLIC_DAY_MEDIA_BASE =
   RAW_DAY_MEDIA_BASE ||
   (RAW_MEDIA_BASE ? `${RAW_MEDIA_BASE.replace(/\/schools$/, "")}/day-schools` : "");
-const API_ORIGIN = (process.env.NEXT_PUBLIC_API_BASE ?? "http://127.0.0.1:8000/api")
+const API_ORIGIN = (
+  process.env.NEXT_PUBLIC_API_BASE ?? "https://admissionteam-backend.onrender.com/api"
+)
   .replace(/\/+$/, "")
   .replace(/\/api$/i, "");
 

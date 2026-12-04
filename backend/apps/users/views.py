@@ -95,12 +95,28 @@ class UserViewSet(ReadWriteModelViewSet):
         """
         if self.action == 'register':
             return [AllowAny()]
-        if self.action == 'me':
-            return [IsAuthenticated()]
-        if self.action == 'list':
-            # Only authenticated users can browse the user directory.
+        if self.action in {"me", "retrieve", "list"}:
             return [IsAuthenticated()]
         return super().get_permissions()
+
+    def retrieve(self, request, *args, **kwargs):
+        user = self.get_object()
+        if not (
+            request.user.is_staff
+            or request.user.is_superuser
+            or user.pk == request.user.pk
+        ):
+            from rest_framework.exceptions import PermissionDenied
+
+            raise PermissionDenied("You can only view your own account.")
+        return super().retrieve(request, *args, **kwargs)
+
+    def list(self, request, *args, **kwargs):
+        if not (request.user.is_staff or request.user.is_superuser):
+            from rest_framework.exceptions import PermissionDenied
+
+            raise PermissionDenied("Only staff can browse the user directory.")
+        return super().list(request, *args, **kwargs)
 
     def get_throttles(self):
         if self.action == "register":
@@ -141,16 +157,22 @@ class UserViewSet(ReadWriteModelViewSet):
         try:
             with transaction.atomic():
                 user = serializer.save()
-                issue_otp(user, "register", client_ip=request.META.get("REMOTE_ADDR", ""))
+                code = issue_otp(user, "register", client_ip=request.META.get("REMOTE_ADDR", ""))
         except OtpError:
             return Response(
                 {"detail": "The verification email could not be sent, so the account was not created. Try again in a moment."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
-        return Response(
-            {"detail": "Check your email for a verification code.", "otp_required": True, "purpose": "register"},
-            status=status.HTTP_201_CREATED,
-        )
+        payload = {
+            "detail": "Check your email for a verification code.",
+            "otp_required": True,
+            "purpose": "register",
+        }
+        from django.conf import settings as django_settings
+
+        if (django_settings.DEBUG or django_settings.OTP_DEV_DELIVERY) and code:
+            payload["debug_code"] = code
+        return Response(payload, status=status.HTTP_201_CREATED)
 
     # --------------------------------------------------------
     # GET /api/users/users/me/
@@ -208,6 +230,7 @@ class ProfileBaseViewSet(
 
 class ParentProfileViewSet(ProfileBaseViewSet):
     queryset = ParentProfile.objects.select_related("user").all()
+    permission_classes = [IsAuthenticated]
 
     serializer_class = ParentProfileDetailSerializer
     list_serializer_class = ParentProfileListSerializer
@@ -228,6 +251,12 @@ class ParentProfileViewSet(ProfileBaseViewSet):
         "created_at",
         "updated_at",
     ]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.request.user.is_staff or self.request.user.is_superuser:
+            return queryset
+        return queryset.filter(user_id=self.request.user.pk)
 
 
 # ============================================================

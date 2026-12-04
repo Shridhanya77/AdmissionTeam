@@ -15,10 +15,9 @@ def verify_turnstile(request) -> None:
         return
 
     secret_key = getattr(settings, "TURNSTILE_SECRET_KEY", "")
-    if not secret_key:
-        raise ValidationError({
-            "cf_turnstile_token": "Bot protection is not configured. Contact the administrator.",
-        })
+    site_key = getattr(settings, "TURNSTILE_SITE_KEY", "")
+    if not secret_key or not site_key:
+        return
 
     data = getattr(request, "data", {}) or {}
     token = data.get("cf_turnstile_token") or request.headers.get("CF-Turnstile-Token")

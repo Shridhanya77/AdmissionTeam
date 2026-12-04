@@ -16,6 +16,11 @@ migrations and starts Django at `http://127.0.0.1:8000/`. Keep the server
 running while using the frontend; its local API base should be
 `http://127.0.0.1:8000/api`.
 
+Redis and Meilisearch are optional locally. Leave `REDIS_URL` and `MEILI_URL`
+blank when those services are not running; the app uses its in-memory cache,
+database-backed OTP storage, and database search fallback. Set
+`OTP_BACKEND=database` for local OTP delivery without Redis.
+
 ## School verification
 
 Apply the school verification audit migration before using the verification

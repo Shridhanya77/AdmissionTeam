@@ -9,6 +9,7 @@ import { placeListingPath, schoolListPath } from "@/lib/school-urls";
 import { buildProfileGalleryPhotos } from "@/lib/profile-media";
 import { isLogoSchoolMedia, publicSchoolImageUrl, schoolCoverImageUrl } from "@/lib/school-media";
 import ReadMore from "@/components/ReadMore";
+import SchoolFeesAndGrades from "@/components/SchoolFeesAndGrades";
 import { publicBrandText } from "@/lib/site";
 
 type Fact = { label: string; value: string };
@@ -235,7 +236,7 @@ export default async function CategoryInstitutionProfile({
     { label: "Affiliation", value: clean(school.college_detail?.university_affiliation) || (boards[0]?.board_name ?? NOT_AVAILABLE) },
   ].filter((fact) => !isBoardingSchool || fact.value !== NOT_AVAILABLE);
   const visibleSections = isBoardingSchool
-    ? sections.filter((item) => item.blocks.length > 0)
+    ? sections.filter((item) => item.id === "fees" || item.blocks.length > 0)
     : sections;
   const heroBadges = [...new Set([
     ...boards.map((board) => board.board_name),
@@ -343,59 +344,79 @@ export default async function CategoryInstitutionProfile({
                 <p className="at-dossier__missing">An introduction is not published yet.</p>
               )}
             </article>
-            {visibleSections.map((item) => (
-              <section key={item.id} id={item.id} className="at-dossier__section">
-                <h2>{item.title}</h2>
-                {item.blocks.length === 0 && <p className="at-dossier__missing">{NOT_AVAILABLE}</p>}
-                {item.blocks.map((block, index) => {
-                  if (block.kind === "text") return <p key={index}>{block.text}</p>;
-                  if (block.kind === "list") {
-                    return <ul key={index}>{block.items.map((entry) => <li key={entry}>{entry}</li>)}</ul>;
-                  }
-                  if (block.kind === "photos") {
-                    return (
-                      <div className="at-dossier__gallery" key={index}>
-                        {block.items.map((photo) => (
-                          <figure key={photo.src}>
-                            <div className="at-dossier__gallery-image">
-                              <Image
-                                src={photo.src}
-                                alt={photo.alt}
-                                width={800}
-                                height={500}
-                                unoptimized
-                              />
-                              {category === "BOARDING_SCHOOL" && !isLogoSchoolMedia(`${photo.src} ${photo.caption}`) && (
+            {visibleSections.map((item) => {
+              if (isBoardingSchool && item.id === "fees") {
+                return (
+                  <SchoolFeesAndGrades
+                    key={item.id}
+                    schoolId={school.school_id}
+                    grades={grades.map(({ grade_id, grade_name, grade_code, sort_order }) => ({
+                      grade_id,
+                      grade_name,
+                      grade_code,
+                      sort_order,
+                    }))}
+                    boards={boards}
+                    selectedBoardId={school.board_detail?.board_id}
+                    profilePath={schoolListPath(school)}
+                  />
+                );
+              }
+
+              return (
+                <section key={item.id} id={item.id} className="at-dossier__section">
+                  <h2>{item.title}</h2>
+                  {item.blocks.length === 0 && <p className="at-dossier__missing">{NOT_AVAILABLE}</p>}
+                  {item.blocks.map((block, index) => {
+                    if (block.kind === "text") return <p key={index}>{block.text}</p>;
+                    if (block.kind === "list") {
+                      return <ul key={index}>{block.items.map((entry) => <li key={entry}>{entry}</li>)}</ul>;
+                    }
+                    if (block.kind === "photos") {
+                      return (
+                        <div className="at-dossier__gallery" key={index}>
+                          {block.items.map((photo) => (
+                            <figure key={photo.src}>
+                              <div className="at-dossier__gallery-image">
                                 <Image
-                                  className="at-dossier__watermark at-dossier__watermark--gallery"
-                                  src="/branding/admissionteam-logo.png"
-                                  alt=""
-                                  width={2000}
-                                  height={683}
-                                  aria-hidden="true"
+                                  src={photo.src}
+                                  alt={photo.alt}
+                                  width={800}
+                                  height={500}
                                   unoptimized
                                 />
-                              )}
-                            </div>
-                            {photo.caption && <figcaption>{photo.caption}</figcaption>}
-                          </figure>
-                        ))}
-                      </div>
-                    );
-                  }
-                  return (
-                    <dl className="at-dossier__metrics" key={index}>
-                      {block.rows.map((row) => (
-                        <div key={`${row.label}-${row.value}`}>
-                          <dt>{row.label}</dt>
-                          <dd>{row.value}</dd>
+                                {category === "BOARDING_SCHOOL" && !isLogoSchoolMedia(`${photo.src} ${photo.caption}`) && (
+                                  <Image
+                                    className="at-dossier__watermark at-dossier__watermark--gallery"
+                                    src="/branding/admissionteam-logo.png"
+                                    alt=""
+                                    width={2000}
+                                    height={683}
+                                    aria-hidden="true"
+                                    unoptimized
+                                  />
+                                )}
+                              </div>
+                              {photo.caption && <figcaption>{photo.caption}</figcaption>}
+                            </figure>
+                          ))}
                         </div>
-                      ))}
-                    </dl>
-                  );
-                })}
-              </section>
-            ))}
+                      );
+                    }
+                    return (
+                      <dl className="at-dossier__metrics" key={index}>
+                        {block.rows.map((row) => (
+                          <div key={`${row.label}-${row.value}`}>
+                            <dt>{row.label}</dt>
+                            <dd>{row.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    );
+                  })}
+                </section>
+              );
+            })}
             <section className="at-dossier__section" id="similar">
               <h2>Similar institutions</h2>
               {similar.length === 0 ? <p className="at-dossier__missing">{NOT_AVAILABLE}</p> : (

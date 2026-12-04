@@ -82,6 +82,10 @@ Backend API will be running at `http://127.0.0.1:8000/api/`.
 Admin panel will be running at `http://127.0.0.1:8000/admin/`.
 
 ### 3. Frontend Setup
+
+The frontend requires Node.js 24.x, as declared in `frontend/package.json`.
+Check `node --version` before installing dependencies or starting Next.js.
+
 ```bash
 cd frontend
 npm install
@@ -94,5 +98,5 @@ Frontend web application will be running at `http://localhost:3000`.
 
 ## Deployment Configuration
 
-- **Frontend on Vercel**: Set the root directory to `frontend` and configure `NEXT_PUBLIC_API_BASE` and `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
-- **Backend on Railway**: Set the service root directory to `backend`, use the configuration in `backend/railway.toml`, and configure `TURNSTILE_SECRET_KEY` in the Railway service variables. Keep the secret key server-side; never add it to Vercel.
+- **Frontend on Vercel**: Set the root directory to `frontend` and configure `NEXT_PUBLIC_API_BASE` to the healthy Django API base (including `/api`) and `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
+- **Backend on Render or Railway**: Use `render.yaml` or `backend/railway.toml`, verify `/healthz` before connecting the frontend, and configure `TURNSTILE_SECRET_KEY` as a backend-only variable. Never add the secret key to Vercel.

@@ -6,7 +6,7 @@ import TurnstileWidget from "@/components/TurnstileWidget";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export default function BlogNewsletter() {
+export default function BlogNewsletter({ variant = "standard" }: { variant?: "standard" | "spotlight" }) {
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState(false);
   const [message, setMessage] = useState("");
@@ -46,6 +46,48 @@ export default function BlogNewsletter() {
     } finally {
       setPending(false);
     }
+  }
+
+  if (variant === "spotlight") {
+    return (
+      <section className="ed-wrap ed-newsletter" aria-labelledby="blogs-newsletter-title">
+        <div className="ed-newsletter__copy">
+          <p className="ed-kicker">Updates</p>
+          <h2 id="blogs-newsletter-title">Stay in the loop</h2>
+          <p>Get campus insights, scholarship alerts and admission tips delivered straight to your inbox.</p>
+        </div>
+        <form className="ed-newsletter__form" onSubmit={onSubmit} noValidate>
+          <div className="ed-newsletter__signup-row">
+            <label className="sr-only" htmlFor="blog-newsletter-email">Email address</label>
+            <input
+              id="blog-newsletter-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              inputMode="email"
+              placeholder="Your email address"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+            <button type="submit" disabled={pending}>
+              {pending ? "Saving…" : "Sign up"}
+            </button>
+          </div>
+          <label className="ed-newsletter__consent">
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(event) => setConsent(event.target.checked)}
+            />
+            <span>I agree to receive education updates. I can unsubscribe at any time.</span>
+          </label>
+          <TurnstileWidget onToken={setTurnstileToken} />
+          {message ? <p className="ed-newsletter__status" role="status">{message}</p> : null}
+          {error ? <p className="ed-newsletter__status" role="alert">{error}</p> : null}
+        </form>
+      </section>
+    );
   }
 
   return (

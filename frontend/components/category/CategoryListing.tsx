@@ -48,6 +48,11 @@ export type CategoryListingProps = {
   emptyLabel: string;
   image: string;
   filters: ListingFilters;
+  presetStateId?: string;
+  presetCityId?: string;
+  presetBoardId?: string;
+  presetQuery?: string;
+  lockPlace?: boolean;
 };
 
 type AppliedFilters = {
@@ -132,11 +137,23 @@ export default function CategoryListing({
   emptyLabel,
   image,
   filters,
+  presetStateId = "",
+  presetCityId = "",
+  presetBoardId = "",
+  presetQuery = "",
+  lockPlace = false,
 }: CategoryListingProps) {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initial = useMemo(() => readApplied(searchParams), [searchParams]);
+  const initial = useMemo(() => {
+    const applied = readApplied(searchParams);
+    if (presetStateId && !applied.stateId) applied.stateId = presetStateId;
+    if (presetCityId && !applied.cityId) applied.cityId = presetCityId;
+    if (presetBoardId && !applied.boardId) applied.boardId = presetBoardId;
+    if (presetQuery && !applied.query) applied.query = presetQuery;
+    return applied;
+  }, [searchParams, presetStateId, presetCityId, presetBoardId, presetQuery]);
   const [applied, setApplied] = useState(initial);
   const [query, setQuery] = useState(initial.query);
   const [specialization, setSpecialization] = useState(initial.specialization);
@@ -170,8 +187,8 @@ export default function CategoryListing({
       return;
     }
     const params = new URLSearchParams();
-    if (applied.stateId) params.set("state", applied.stateId);
-    if (applied.cityId) params.set("city", applied.cityId);
+    if (!lockPlace && applied.stateId) params.set("state", applied.stateId);
+    if (!lockPlace && applied.cityId) params.set("city", applied.cityId);
     if (applied.gender) params.set("gender", applied.gender);
     if (applied.boardId) params.set("board", applied.boardId);
     if (applied.gradeId) params.set("grade", applied.gradeId);
@@ -187,7 +204,7 @@ export default function CategoryListing({
     if (applied.page > 1) params.set("page", String(applied.page));
     const queryString = params.toString();
     router.replace(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false });
-  }, [applied, pathname, router]);
+  }, [applied, pathname, router, lockPlace]);
 
   useEffect(() => {
     let cancelled = false;
@@ -328,16 +345,16 @@ export default function CategoryListing({
   }
 
   function clearFilters() {
-    setQuery("");
+    setQuery(presetQuery);
     setSpecialization("");
     setEntranceExam("");
     setMinFee("");
     setMaxFee("");
     setApplied({
-      stateId: "",
-      cityId: "",
+      stateId: lockPlace ? presetStateId || applied.stateId : "",
+      cityId: lockPlace ? presetCityId || applied.cityId : "",
       gender: "",
-      boardId: "",
+      boardId: presetBoardId || "",
       gradeId: "",
       schoolTypeId: "",
       degreeType: "",
@@ -395,6 +412,7 @@ export default function CategoryListing({
             <select
               value={applied.stateId}
               onChange={(event) => change({ stateId: event.target.value, cityId: "" })}
+              disabled={lockPlace}
             >
               <option value="">All published states</option>
               {states.map((state) => (
@@ -409,7 +427,7 @@ export default function CategoryListing({
             <select
               value={applied.cityId}
               onChange={(event) => change({ cityId: event.target.value })}
-              disabled={!applied.stateId}
+              disabled={lockPlace || !applied.stateId}
             >
               <option value="">{applied.stateId ? "All cities in this state" : "Choose a state first"}</option>
               {cities.map((city) => (

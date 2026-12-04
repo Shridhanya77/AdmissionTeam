@@ -34,6 +34,9 @@ export default function LoginForm() {
       const me = await login(username.trim(), password, turnstileToken);
       if ("otp_required" in me) {
         const email = me.email || (username.includes("@") ? username.trim() : "");
+        if (me.debug_code && typeof window !== "undefined") {
+          window.sessionStorage.setItem("admissionteam.debug_otp", me.debug_code);
+        }
         router.push(`/verify-otp/?purpose=${me.purpose}&email=${encodeURIComponent(email)}`);
         return;
       }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { ApiError, colleges, fetchAllPages, geography, schools } from "@/lib/api";
 import type { BoardListItem, CityListItem, CountryListItem, LocationListItem, SchoolDetail, SchoolTypeListItem, StateListItem } from "@/lib/api";
@@ -14,7 +15,7 @@ import {
 import SchoolProfile, { schoolProfilePath } from "@/components/SchoolProfile";
 import CategoryInstitutionProfile from "@/components/category/CategoryInstitutionProfile";
 import CollegeProfile from "@/components/category/CollegeProfile";
-import SchoolDiscovery from "@/components/SchoolDiscovery";
+import PlaceDirectory from "@/components/category/PlaceDirectory";
 import { listingCopy, pageMetadata } from "@/lib/seo";
 import { boardListingPath, indiaRegionBoardListingPath, indiaRegionListingPath, schoolDirectoryPath, schoolSearchPath, withCategorySegment } from "@/lib/school-urls";
 import { isSchoolSectionId, schoolSectionPath, schoolSectionSeo, type SchoolSectionId } from "@/lib/school-sections";
@@ -753,28 +754,15 @@ export default async function LocationRoute({ params, searchParams }: Props) {
       return (
         <>
           <JsonLd data={breadcrumbJsonLd(breadcrumbs)} />
-          <SchoolDiscovery
-            initialFilter={{
-              ...(city ? {
-                country: city.country_id,
-                state: city.state_id,
-                city: city.city_id,
-              } : stateCity ? {
-                country: stateCity.country_id,
-                state: stateCity.state_id,
-              } : countryCity ? {
-                country: countryCity.country_id,
-              } : placeSegments.length ? {
-                search: placeSegments.join(" "),
-              } : {}),
-              ...(placeCity ? { placeName } : {}),
-              boardIds: boards.map((board) => board.board_id),
-              ...(boards.length === 1 ? { boardSlug: boards[0]!.slug } : {}),
-              schoolTypes: types.map((type) => type.school_type_id),
-              homeCategory: category ?? undefined,
-            }}
-            breadcrumbs={breadcrumbs}
+          <Suspense fallback={<main className="at-listing"><p className="at-note">Loading published institutions…</p></main>}>
+          <PlaceDirectory
+            title={`${boards.map((board) => board.board_name).join(", ")} schools${placeName ? ` in ${placeName}` : ""}`}
+            intro="Browse verified boarding schools that match this board and location."
+            stateId={city?.state_id || stateCity?.state_id || ""}
+            cityId={city?.city_id || ""}
+            boardId={boards[0]?.board_id || ""}
           />
+          </Suspense>
         </>
       );
     }
@@ -807,7 +795,7 @@ export default async function LocationRoute({ params, searchParams }: Props) {
     if (requestedListingPath(segments) !== boardListingPath(board.slug, homeCategory) || hasLegacyCategoryParam(searchParams)) {
       redirect(listingRedirectTarget(`/board/${toSeoSlug(board.slug)}`, homeCategory, searchParams));
     }
-    const types = homeCategory ? await resolveHomeTypes(homeCategory) : [];
+    if (homeCategory) await resolveHomeTypes(homeCategory);
     const breadcrumbs = [
       { name: "Home", url: "/" },
       { name: "School directory", url: "/schools" },
@@ -819,15 +807,13 @@ export default async function LocationRoute({ params, searchParams }: Props) {
     return (
       <>
         <JsonLd data={breadcrumbJsonLd(breadcrumbs)} />
-        <SchoolDiscovery
-          initialFilter={{
-            boardIds: [board.board_id],
-            boardSlug: board.slug,
-            schoolTypes: types.map((type) => type.school_type_id),
-            homeCategory: homeCategory ?? undefined,
-          }}
-          breadcrumbs={breadcrumbs}
-        />
+        <Suspense fallback={<main className="at-listing"><p className="at-note">Loading published institutions…</p></main>}>
+          <PlaceDirectory
+            title={`${board.board_name} boarding schools`}
+            intro={`Browse verified boarding schools affiliated with ${board.board_name} on AdmissionTeam.`}
+            boardId={board.board_id}
+          />
+        </Suspense>
       </>
     );
   }
@@ -843,10 +829,13 @@ export default async function LocationRoute({ params, searchParams }: Props) {
     return (
       <>
         <JsonLd data={breadcrumbJsonLd(breadcrumbs)} />
-        <SchoolDiscovery
-          initialFilter={{ search: searchQuery }}
-          breadcrumbs={breadcrumbs}
-        />
+        <Suspense fallback={<main className="at-listing"><p className="at-note">Loading published institutions…</p></main>}>
+          <PlaceDirectory
+            title={`Schools matching “${searchQuery}”`}
+            intro="Results from published boarding school records on AdmissionTeam."
+            query={searchQuery}
+          />
+        </Suspense>
       </>
     );
   }
@@ -870,15 +859,13 @@ export default async function LocationRoute({ params, searchParams }: Props) {
       return (
         <>
           <JsonLd data={breadcrumbJsonLd(breadcrumbs)} />
-          <SchoolDiscovery
-            initialFilter={{
-              boardIds: [board.board_id],
-              boardSlug: board.slug,
-              schoolTypes: types.map((type) => type.school_type_id),
-              homeCategory: category ?? undefined,
-            }}
-            breadcrumbs={breadcrumbs}
-          />
+          <Suspense fallback={<main className="at-listing"><p className="at-note">Loading published institutions…</p></main>}>
+            <PlaceDirectory
+              title={`${board.board_name} boarding schools`}
+              intro={`Browse verified boarding schools affiliated with ${board.board_name} on AdmissionTeam.`}
+              boardId={board.board_id}
+            />
+          </Suspense>
         </>
       );
     }
@@ -917,13 +904,12 @@ export default async function LocationRoute({ params, searchParams }: Props) {
     return (
       <>
         <JsonLd data={breadcrumbJsonLd(breadcrumbs)} />
-        <SchoolDiscovery
-          initialFilter={{
-            schoolTypes: types.map((type) => type.school_type_id),
-            homeCategory: category ?? undefined,
-          }}
-          breadcrumbs={breadcrumbs}
-        />
+        <Suspense fallback={<main className="at-listing"><p className="at-note">Loading published institutions…</p></main>}>
+          <PlaceDirectory
+            title={category === "day-school" ? "Day schools in India" : "Boarding schools in India"}
+            intro="Explore verified boarding schools published on AdmissionTeam."
+          />
+        </Suspense>
       </>
     );
   }
@@ -931,9 +917,25 @@ export default async function LocationRoute({ params, searchParams }: Props) {
     const homeCategory = searchParams?.home_category;
     const category = homeSchoolCategoryFromValue(homeCategory);
     if (category) redirect(schoolDirectoryPath(category));
-    if (!searchParams?.type) return <SchoolDiscovery />;
-    const types = await resolveTypes(searchParams.type);
-    return <SchoolDiscovery initialFilter={{ schoolTypes: types.map((type) => type.school_type_id) }} />;
+    if (!searchParams?.type) {
+      return (
+        <Suspense fallback={<main className="at-listing"><p className="at-note">Loading published institutions…</p></main>}>
+          <PlaceDirectory
+            title="Boarding schools in India"
+            intro="Explore verified boarding schools published on AdmissionTeam."
+          />
+        </Suspense>
+      );
+    }
+    await resolveTypes(searchParams.type);
+    return (
+      <Suspense fallback={<main className="at-listing"><p className="at-note">Loading published institutions…</p></main>}>
+        <PlaceDirectory
+          title="Boarding schools in India"
+          intro="Explore verified boarding schools published on AdmissionTeam."
+        />
+      </Suspense>
+    );
   }
 
   // /schools/{school-slug}/ redirects to the canonical school profile.
@@ -1007,18 +1009,13 @@ export default async function LocationRoute({ params, searchParams }: Props) {
     return (
       <>
         <JsonLd data={breadcrumbJsonLd(breadcrumbs)} />
-        <SchoolDiscovery
-          initialFilter={{
-            country: india.country_id,
-            region: region.id,
-            placeName: region.label,
-            boardIds: selectedBoards.map((board) => board.board_id),
-            ...(selectedBoards.length === 1 ? { boardSlug: selectedBoards[0]!.slug } : {}),
-            schoolTypes: types.map((type) => type.school_type_id),
-            homeCategory: category ?? undefined,
-          }}
-          breadcrumbs={breadcrumbs}
+        <Suspense fallback={<main className="at-listing"><p className="at-note">Loading published institutions…</p></main>}>
+        <PlaceDirectory
+          title={`Schools in ${region.label}`}
+          intro={`Explore verified boarding schools in ${region.label} on AdmissionTeam.`}
+          boardId={selectedBoards[0]?.board_id || ""}
         />
+        </Suspense>
       </>
     );
   }
@@ -1092,34 +1089,23 @@ export default async function LocationRoute({ params, searchParams }: Props) {
     if (requestedListingPath(segments) !== canonicalPath || hasLegacyCategoryParam(searchParams)) {
       redirect(listingRedirectTarget(`/${placePath(place)}`, requestedType, searchParams));
     }
-    const types = requestedType === "day-boarding-school"
-      ? await resolveTypes("day-boarding-school")
-      : requestedType
-        ? await resolveHomeTypes(requestedType)
-        : [];
+    if (requestedType === "day-boarding-school") {
+      await resolveTypes("day-boarding-school");
+    } else if (requestedType) {
+      await resolveHomeTypes(requestedType);
+    }
     const breadcrumbs = placeBreadcrumbs(place, requestedType ?? undefined);
     return (
       <>
         <JsonLd data={breadcrumbJsonLd(breadcrumbs)} />
-        <SchoolDiscovery
-          breadcrumbs={breadcrumbs}
-          relatedSearches={relatedSearchesFor(place, { currentCategory: requestedType, includeBase: false })}
-          initialFilter={{
-            country: place.country.country_id,
-            state: place.state?.state_id,
-            city: place.city?.city_id,
-            location: place.location?.location_id,
-            placeName: place.location?.location_name ?? place.city?.city_name ?? place.state?.state_name ?? place.country.country_name,
-            place: {
-              countrySlug: place.country.slug ?? place.country.country_name,
-              stateSlug: place.state?.slug ?? place.state?.state_name,
-              citySlug: place.city?.slug ?? place.city?.city_name,
-              locationSlug: place.location?.slug ?? place.location?.location_name,
-            },
-            schoolTypes: types.map((type) => type.school_type_id),
-            homeCategory: requestedType === "day-boarding-school" ? undefined : requestedType ?? undefined,
-          }}
-        />
+        <Suspense fallback={<main className="at-listing"><p className="at-note">Loading published institutions…</p></main>}>
+          <PlaceDirectory
+            title={`Schools in ${[place.location?.location_name, place.city?.city_name, place.state?.state_name, place.country.country_name].filter(Boolean).join(", ")}`}
+            intro="Explore verified boarding schools in this location. Compare profiles, facilities, and admission details."
+            stateId={place.state?.state_id ?? ""}
+            cityId={place.city?.city_id ?? ""}
+          />
+        </Suspense>
       </>
     );
   }

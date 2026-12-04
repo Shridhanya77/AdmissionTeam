@@ -63,14 +63,24 @@ class EmailOrUsernameTokenObtainPairSerializer(TokenObtainPairSerializer):
             request = self.context.get("request")
             client_ip = request.META.get("REMOTE_ADDR", "") if request is not None else ""
             try:
-                issue_otp(user, purpose, client_ip=client_ip)
+                code = issue_otp(user, purpose, client_ip=client_ip)
             except OtpError as exc:
-                failure = APIException(detail="Verification email could not be sent. Try again shortly.")
+                from django.conf import settings as django_settings
+
+                detail = "Verification email could not be sent. Try again shortly."
+                if django_settings.DEBUG:
+                    detail = f"Verification email could not be sent ({exc.code})."
+                failure = APIException(detail=detail)
                 failure.status_code = 429 if exc.code in {"cooldown", "rate_limited"} else 503
                 raise failure from exc
             if api_settings.UPDATE_LAST_LOGIN:
                 update_last_login(None, user)
-            return {"otp_required": True, "purpose": purpose, "email": user.email}
+            payload = {"otp_required": True, "purpose": purpose, "email": user.email}
+            from django.conf import settings as django_settings
+
+            if (django_settings.DEBUG or django_settings.OTP_DEV_DELIVERY) and code:
+                payload["debug_code"] = code
+            return payload
 
         refresh = self.get_token(user)
         data = {"refresh": str(refresh), "access": str(refresh.access_token)}

@@ -36,6 +36,18 @@ class BoardingEduCursorPagination(CursorPagination):
         return api_relative_pagination_link(super().get_previous_link())
 
 
+class CollegeProgramPagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = "page_size"
+    max_page_size = 100
+
+    def get_next_link(self):
+        return api_relative_pagination_link(super().get_next_link())
+
+    def get_previous_link(self):
+        return api_relative_pagination_link(super().get_previous_link())
+
+
 class CountryDirectoryPagination(BoardingEduCursorPagination):
     ordering = ("country_name", "country_id")
 

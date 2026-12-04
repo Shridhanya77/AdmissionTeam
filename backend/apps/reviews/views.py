@@ -129,7 +129,10 @@ class ReviewViewSet(viewsets.ModelViewSet):
             "college__city",
             "college__state",
             "user",
-        ).prefetch_related("school__school_types")
+        ).prefetch_related(
+            "school__school_types",
+            "college__category_assignments__category",
+        )
         user = getattr(self.request, "user", None)
 
         if user is None or not user.is_authenticated:

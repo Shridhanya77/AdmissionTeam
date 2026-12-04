@@ -1805,3 +1805,14 @@
     flex-wrap: wrap;
   }
 }
+
+.ed-home a,
+.ed-home button {
+  transition: color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.ed-home .ed-card:hover,
+.ed-home .at-listing__card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgb(23 63 53 / 12%);
+}

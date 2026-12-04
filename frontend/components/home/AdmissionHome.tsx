@@ -23,28 +23,23 @@ import {
   School,
   Search,
   ShieldCheck,
-  Star,
   Target,
   Timer,
 } from "lucide-react";
 import CounsellingSection from "@/components/home/CounsellingSection";
+import DiscoverySections from "@/components/home/DiscoverySections";
 import FeaturedCategoryColumns from "@/components/home/FeaturedCategoryColumns";
 import { reviews, type ReviewListItem } from "@/lib/api";
 import {
   apiErrorMessage,
-  colleges,
   fetchAllPages,
   geography,
-  schools,
   searchApi,
   type CityListItem,
-  type CollegeProgram,
-  type SchoolListItem,
   type SearchLocationSuggestion,
   type SearchSchoolSuggestion,
   type StateListItem,
 } from "@/lib/api";
-import { schoolCoverImageUrl } from "@/lib/school-media";
 import { placeListingPath, schoolDirectoryPath, schoolListPath, schoolSearchPath } from "@/lib/school-urls";
 import { toSeoSlug } from "@/lib/seo-slugs";
 
@@ -79,8 +74,7 @@ export default function AdmissionHome() {
       <TrustSection />
       <DiscoverSection />
       <PlacesSection />
-      <ProgrammesSection />
-      <FeaturedSpotlight />
+      <DiscoverySections />
       <ComparePromo />
       <WhySection />
       <section className="ed-counsel" aria-label="Admission counselling">
@@ -485,205 +479,6 @@ function CategoryRibbon() {
         ))}
       </div>
     </section>
-  );
-}
-
-function FeaturedSpotlight() {
-  const rail = useRef<HTMLDivElement>(null);
-  const [items, setItems] = useState<SchoolListItem[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([
-      schools.list({ institution_category: "BOARDING_SCHOOL", status: true, page_size: 6, ordering: "-is_featured" }),
-      schools.list({ institution_category: "MANAGEMENT_COLLEGE", status: true, page_size: 4, ordering: "-is_featured" }),
-      schools.list({ institution_category: "ENGINEERING_COLLEGE", status: true, page_size: 4, ordering: "-is_featured" }),
-    ])
-      .then((pages) => {
-        if (cancelled) return;
-        const merged = pages.flatMap((page) => page.results);
-        const unique = new Map<string, SchoolListItem>();
-        merged.forEach((school) => unique.set(school.school_id, school));
-        setItems([...unique.values()].slice(0, 9));
-      })
-      .catch(() => {
-        if (!cancelled) setItems([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  function scroll(direction: -1 | 1) {
-    const node = rail.current;
-    if (!node) return;
-    node.scrollBy({ left: direction * 280, behavior: "smooth" });
-  }
-
-  return (
-    <section className="ed-wrap ed-spotlight" aria-labelledby="featured-institutions">
-      <div>
-        <h2 id="featured-institutions">Featured Institutions</h2>
-        <p>Discover published schools and colleges from the directory.</p>
-        <Link href={schoolDirectoryPath()}>View all institutions <ArrowRight size={14} aria-hidden /></Link>
-      </div>
-      <div className="ed-spotlight__rail-wrap">
-        <div className="ed-spotlight__controls">
-          <button type="button" onClick={() => scroll(-1)} aria-label="Show previous institutions">
-            <ChevronLeft size={18} aria-hidden />
-          </button>
-          <button type="button" onClick={() => scroll(1)} aria-label="Show more institutions">
-            <ChevronRight size={18} aria-hidden />
-          </button>
-        </div>
-        <div className="ed-spotlight__rail" ref={rail}>
-          {loading && <p className="ed-spotlight__status">Loading published institutions…</p>}
-          {!loading && items.length === 0 && <p className="ed-spotlight__status">No published institutions to show yet.</p>}
-          {items.map((school) => {
-            const cover = schoolCoverImageUrl(school);
-            const rating = school.review_count > 0 && Number(school.average_rating) > 0
-              ? Number(school.average_rating)
-              : null;
-            const badge = rating != null ? "Top rated" : school.review_count > 0 ? "Reviewed" : school.is_featured ? "Featured" : null;
-            const place = [school.city_name, school.state_name].filter(Boolean).join(", ");
-            return (
-              <Link
-                className="ed-spot"
-                key={school.school_id}
-                href={schoolListPath(school)}
-              >
-                <span className="ed-spot__photo">
-                  {cover ? (
-                    <Image src={cover} alt="" width={520} height={320} />
-                  ) : (
-                    <span className="ed-spot__fallback" aria-hidden><Building2 size={22} /></span>
-                  )}
-                  {badge && <em>{badge}</em>}
-                </span>
-                <strong>{school.school_name}</strong>
-                {place && <small><MapPin size={12} aria-hidden /> {place}</small>}
-                {rating != null && (
-                  <span className="ed-spot__rating">
-                    <Star size={12} aria-hidden /> {rating.toFixed(1)} ({school.review_count} review{school.review_count === 1 ? "" : "s"})
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-type ProgrammeChip = {
-  name: string;
-  count: number;
-  href: string;
-};
-
-function ProgrammesSection() {
-  const [engineering, setEngineering] = useState<ProgrammeChip[]>([]);
-  const [management, setManagement] = useState<ProgrammeChip[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        const [engPage, mgmtPage] = await Promise.all([
-          colleges.programs({ category: "ENGINEERING", page_size: 100 }),
-          colleges.programs({ category: "MANAGEMENT", page_size: 100 }),
-        ]);
-        const [engineeringPrograms, managementPrograms] = await Promise.all([
-          fetchAllPages(engPage, 100),
-          fetchAllPages(mgmtPage, 100),
-        ]);
-        if (cancelled) return;
-        setEngineering(programmeChips(engineeringPrograms, "ENGINEERING"));
-        setManagement(programmeChips(managementPrograms, "MANAGEMENT"));
-      } catch (reason: unknown) {
-        if (!cancelled) setError(apiErrorMessage(reason));
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  return (
-    <section className="ed-wrap ed-programmes" aria-labelledby="programmes-heading">
-      <div className="ed-section-head">
-        <div>
-          <p className="ed-kicker">Courses</p>
-          <h2 id="programmes-heading">Explore engineering and management courses.</h2>
-          <p>Course names are taken from published college records. A course appears only when at least one published institution includes it.</p>
-        </div>
-      </div>
-      {loading && <p className="ed-note">Reading published programmes…</p>}
-      {error && <p className="ed-empty" role="alert">{error}</p>}
-      {!loading && !error && engineering.length === 0 && management.length === 0 && (
-        <p className="ed-empty">No programmes are published on the sampled college records yet.</p>
-      )}
-      <div className="ed-programmes__grid">
-        <ProgrammeColumn title="Engineering" items={engineering} href="/engineering-colleges/" />
-        <ProgrammeColumn title="Management" items={management} href="/management-colleges/" />
-      </div>
-    </section>
-  );
-}
-
-function programmeChips(programs: CollegeProgram[], category: "ENGINEERING" | "MANAGEMENT"): ProgrammeChip[] {
-  const institutionsByProgram = new Map<string, Set<string>>();
-  programs.forEach((program) => {
-    const name = program.program_name?.trim();
-    if (!name || !program.institution) return;
-    const institutions = institutionsByProgram.get(name) ?? new Set<string>();
-    institutions.add(program.institution);
-    institutionsByProgram.set(name, institutions);
-  });
-  const base = category === "ENGINEERING" ? "/engineering-colleges/" : "/management-colleges/";
-  return [...institutionsByProgram.entries()]
-    .map(([name, institutions]) => [name, institutions.size] as const)
-    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
-    .slice(0, 8)
-    .map(([name, count]) => ({
-      name,
-      count,
-      href: `${base}?course=${encodeURIComponent(name)}`,
-    }));
-}
-
-function ProgrammeColumn({ title, items, href }: { title: string; items: ProgrammeChip[]; href: string }) {
-  return (
-    <article>
-      <header>
-        <h3>{title}</h3>
-        <Link href={href}>View colleges</Link>
-      </header>
-      {items.length === 0 ? (
-        <p>No published programme names in this sample.</p>
-      ) : (
-        <ul>
-          {items.map((item) => (
-            <li key={item.name}>
-              <Link href={item.href}>
-                <span>{item.name}</span>
-                <small>{item.count} {item.count === 1 ? "college" : "colleges"}</small>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </article>
   );
 }
 

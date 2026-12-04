@@ -1,16 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, Bell, Bookmark, Check, FileText, GraduationCap, Inbox, MessageSquare, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import {
   DashboardPanel,
-  DashboardShell,
   DashboardState,
   StatCard,
   useDashboardData,
 } from "@/components/dashboard/DashboardShell";
+import ParentPortalShell, { type ParentNavId } from "@/components/parent-dashboard/ParentPortalShell";
+import {
+  applicationInstitutionLocation,
+  applicationInstitutionName,
+  shortlistItemHref,
+  shortlistItemKey,
+  shortlistItemName,
+  type ShortlistItem,
+} from "@/lib/parent-dashboard-utils";
 import ParentSchoolFinder from "@/components/parent-dashboard/ParentSchoolFinder";
 import { SavedSearches } from "@/components/parent-dashboard/SavedSearches";
 import ParentJourney from "@/components/parent-dashboard/ParentJourney";
@@ -47,7 +55,7 @@ const SECTIONS = [
   ["settings", "Settings"],
 ] as const;
 
-type SectionId = (typeof SECTIONS)[number][0];
+type SectionId = ParentNavId;
 
 const SECTION_COPY: Record<SectionId, { title: string; subtitle: string }> = {
   dashboard: {
@@ -63,8 +71,8 @@ const SECTION_COPY: Record<SectionId, { title: string; subtitle: string }> = {
     subtitle: "Keep child details ready for school enquiries and applications.",
   },
   finder: {
-    title: "Find the right schools",
-    subtitle: "Explore schools that match your family’s preferences.",
+    title: "Discover institutions",
+    subtitle: "Browse boarding schools and colleges that match your family’s preferences.",
   },
   shortlist: {
     title: "Your shortlisted schools",
@@ -157,11 +165,9 @@ export function AdmissionProgress({ status }: { status: string }) {
 
 export default function ParentDashboard() {
   const pathname = usePathname();
-  const router = useRouter();
   const requested = pathname.split("/").filter(Boolean)[2];
   const section: SectionId = SECTIONS.find(([id]) => id === requested)?.[0] ?? "dashboard";
   const { data, loading, error, reload } = useDashboardData(dashboards.parent);
-  const sectionNavRef = useRef<HTMLElement>(null);
   const [applications, setApplications] = useState<ParentApplication[] | null>(null);
   const [profile, setProfile] = useState<ParentProfileData | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -185,57 +191,13 @@ export default function ParentDashboard() {
     }
   }, [section, data]);
 
-  useEffect(() => {
-    if (!window.matchMedia("(max-width: 900px)").matches) return;
-    const nav = sectionNavRef.current;
-    const active = nav?.querySelector<HTMLButtonElement>(".is-active");
-    if (!nav || !active) return;
-    const navBounds = nav.getBoundingClientRect();
-    const activeBounds = active.getBoundingClientRect();
-    const offset =
-      activeBounds.left -
-      navBounds.left -
-      (nav.clientWidth - activeBounds.width) / 2;
-    nav.scrollBy({
-      left: offset,
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-    });
-  }, [section]);
-
-  function openSection(next: SectionId) {
-    router.push(next === "dashboard" ? "/dashboard/parent/" : `/dashboard/parent/${next}/`);
-  }
-
   return (
-    <DashboardShell
-      roles={["PARENT"]}
-      eyebrow="PARENT DASHBOARD"
+    <ParentPortalShell
+      activeSection={section}
       title={SECTION_COPY[section].title}
       subtitle={SECTION_COPY[section].subtitle}
-      breadcrumbs={[
-        { label: "Home", href: "/" },
-        { label: "Parent dashboard", href: "/dashboard/parent/" },
-        ...(section === "dashboard"
-          ? [{ label: "Overview" }]
-          : [{ label: SECTIONS.find(([id]) => id === section)?.[1] ?? "Dashboard" }]),
-      ]}
+      notificationCount={data?.stats.notifications_unread ?? 0}
     >
-      <nav className="pd-nav" aria-label="Parent dashboard" ref={sectionNavRef}>
-        {SECTIONS.map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className={section === id ? "is-active" : ""}
-            aria-current={section === id ? "page" : undefined}
-            onClick={() => openSection(id)}
-          >
-            {label}
-            {id === "notifications" && data?.stats.notifications_unread ? (
-              <span>{data.stats.notifications_unread}</span>
-            ) : null}
-          </button>
-        ))}
-      </nav>
       <DashboardState
         loading={loading && !data}
         error={error}
@@ -252,7 +214,7 @@ export default function ParentDashboard() {
             <StatCard label="Applications" value={data.stats.applications_total} />
             <StatCard label="Unread updates" value={data.stats.notifications_unread} />
           </div>
-          <div className="pd-actions" aria-label="Quick actions">
+          <div className="pp-quick-links" aria-label="Quick actions">
             <Link href="/boarding-schools/">Explore Boarding Schools</Link>
             <Link href="/engineering-colleges/">Explore Engineering Colleges</Link>
             <Link href="/management-colleges/">Explore Management Colleges</Link>
@@ -358,7 +320,7 @@ export default function ParentDashboard() {
       {section === "messages" && <MessageSummary applications={applications} />}
       {section === "profile" && <ProfileForm profile={profile} onSaved={setProfile} />}
       {section === "settings" && <PasswordSettings />}
-    </DashboardShell>
+    </ParentPortalShell>
   );
 }
 
@@ -366,13 +328,13 @@ function ParentWelcome() {
   const { user } = useAuth();
   const name = [user?.first_name, user?.last_name].filter(Boolean).join(" ") || user?.username || "there";
   return (
-    <section className="pd-welcome">
+    <section className="pp-welcome-banner">
       <div>
-        <p className="dash-kicker">Parent</p>
-        <h2>Welcome back, {name}.</h2>
-        <p>Your shortlist, enquiries, and recently viewed institutions stay with this parent account.</p>
+        <p className="dash-kicker">Welcome back</p>
+        <h2>Hello, {name}.</h2>
+        <p>Track applications, manage your children’s profiles, and keep your shortlisted schools and colleges in one place.</p>
       </div>
-      <Link className="pd-primary-link" href="/boarding-schools/">Explore institutions <ArrowRight size={16} aria-hidden /></Link>
+      <Link className="pp-cta" href="/dashboard/parent/finder/">Discover institutions <ArrowRight size={16} aria-hidden /></Link>
     </section>
   );
 }
@@ -505,13 +467,13 @@ function ApplicationList({
         {rows.map((application) => (
           <li key={application.enquiry_id}>
             <div>
-              <strong>{application.school.school_name}</strong>
+              <strong>{applicationInstitutionName(application)}</strong>
               <span>
                 {application.enquiry_code}
                 {application.grade_name ? ` · ${application.grade_name}` : ""}
                 {application.academic_year ? ` · ${application.academic_year}` : ""}
               </span>
-              <span>{[application.school.city_name, application.school.state_name].filter(Boolean).join(", ")}</span>
+              <span>{applicationInstitutionLocation(application)}</span>
               <AdmissionProgress status={application.application_status} />
               {application.application_status === "DOCUMENTS_REQUIRED" && (
                 <DocumentRequestHint application={application} />
@@ -688,11 +650,11 @@ function Shortlist({
 }) {
   const [removed, setRemoved] = useState<Record<string, boolean>>({});
   const [removing, setRemoving] = useState<string | null>(null);
-  const visibleShortlist = data.shortlist.filter((item) => !removed[item.school_id]);
+  const visibleShortlist = data.shortlist.filter((item) => !removed[shortlistItemKey(item as ShortlistItem)]);
   return (
     <DashboardPanel
-      title="Shortlisted schools"
-      subtitle={`${visibleShortlist.length} ${visibleShortlist.length === 1 ? "school" : "schools"} saved for your search.`}
+      title="My shortlist"
+      subtitle={`${visibleShortlist.length} saved institution${visibleShortlist.length === 1 ? "" : "s"}.`}
       action={visibleShortlist.length ? (
         <Link className="pd-primary-link" href="/dashboard/parent/compare/">
           Compare schools <ArrowRight size={16} aria-hidden />
@@ -713,21 +675,17 @@ function Shortlist({
         />
       ) : (
       <ul className="dash-cards pd-shortlist">
-        {visibleShortlist.map((item) => (
+        {visibleShortlist.map((item) => {
+          const row = item as ShortlistItem;
+          const key = shortlistItemKey(row);
+          const isCollege = row.institution_type === "college" || Boolean(row.college_id);
+          return (
           <li className="dash-card" key={item.shortlist_id}>
             <span className="dash-card__icon" aria-hidden><Bookmark size={18} /></span>
             <div>
               <strong>
-                <Link href={schoolProfilePathFromSlugs({
-                  countrySlug: item.country_slug,
-                  stateSlug: item.state_slug,
-                  citySlug: item.city_slug,
-                  localitySlug: item.location_slug,
-                  schoolSlug: item.slug,
-                  schoolTypes: item.school_types_detail,
-                })}
-                >
-                  {item.school_name}
+                <Link href={shortlistItemHref(row)}>
+                  {shortlistItemName(row)}
                 </Link>
               </strong>
               <span>{[item.city_name, item.state_name].filter(Boolean).join(", ")}</span>
@@ -735,12 +693,16 @@ function Shortlist({
             <button
               className="dash-link dash-link--button"
               type="button"
-              disabled={removing === item.school_id}
+              disabled={removing === key}
               onClick={async () => {
-                setRemoving(item.school_id);
+                setRemoving(key);
                 try {
-                  await dashboards.removeShortlist(item.school_id);
-                  setRemoved((current) => ({ ...current, [item.school_id]: true }));
+                  if (isCollege && row.college_id) {
+                    await dashboards.removeCollegeShortlist(row.college_id);
+                  } else if (row.school_id) {
+                    await dashboards.removeShortlist(row.school_id);
+                  }
+                  setRemoved((current) => ({ ...current, [key]: true }));
                 } catch (reason) {
                   onError(apiErrorMessage(reason));
                 } finally {
@@ -748,10 +710,11 @@ function Shortlist({
                 }
               }}
             >
-              <Trash2 size={14} aria-hidden /> {removing === item.school_id ? "Removing…" : "Remove"}
+              <Trash2 size={14} aria-hidden /> {removing === key ? "Removing…" : "Remove"}
             </button>
           </li>
-        ))}
+          );
+        })}
       </ul>
       )}
     </DashboardPanel>
@@ -760,7 +723,11 @@ function Shortlist({
 
 function DocumentSummary({ applications }: { applications: ParentApplication[] | null }) {
   const documents = (applications ?? []).flatMap((application) =>
-    (application.documents ?? []).map((document) => ({ ...document, school: application.school.school_name, enquiry_id: application.enquiry_id })),
+    (application.documents ?? []).map((document) => ({
+      ...document,
+      school: applicationInstitutionName(application),
+      enquiry_id: application.enquiry_id,
+    })),
   );
   const requests = (applications ?? []).filter((application) => application.application_status === "DOCUMENTS_REQUIRED");
   return (
@@ -782,7 +749,7 @@ function DocumentSummary({ applications }: { applications: ParentApplication[] |
               <ul className="pd-list">
                 {requests.map((application) => (
                   <li key={application.enquiry_id}>
-                    <strong>{application.school.school_name}</strong>
+                    <strong>{applicationInstitutionName(application)}</strong>
                     <DocumentRequestHint application={application} />
                     <Link href={`/dashboard/parent/applications/${application.enquiry_id}/`}>Open application and upload</Link>
                   </li>
@@ -832,7 +799,11 @@ function DocumentSummary({ applications }: { applications: ParentApplication[] |
 
 function MessageSummary({ applications }: { applications: ParentApplication[] | null }) {
   const messages = (applications ?? []).flatMap((application) =>
-    (application.messages ?? []).map((message) => ({ ...message, school: application.school.school_name, enquiry_id: application.enquiry_id })),
+    (application.messages ?? []).map((message) => ({
+      ...message,
+      school: applicationInstitutionName(application),
+      enquiry_id: application.enquiry_id,
+    })),
   );
   return (
     <DashboardPanel title="Messages" subtitle="Replies stay with the application they belong to.">

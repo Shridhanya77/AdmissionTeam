@@ -12,6 +12,29 @@ class EmailDeliveryError(Exception):
         super().__init__(error_code)
 
 
+class ConsoleEmailProvider:
+    """Local/debug delivery: keep the OTP stored and write it to the server log."""
+
+    def send(self, *, recipient, subject, text, html, idempotency_key):
+        logger.warning("OTP console delivery to %s | %s", recipient, subject)
+        return f"console:{idempotency_key}"
+
+
+class DjangoSmtpEmailProvider:
+    def send(self, *, recipient, subject, text, html, idempotency_key):
+        from django.core.mail import send_mail
+
+        sender = settings.DEFAULT_FROM_EMAIL
+        if not getattr(settings, "EMAIL_HOST", "") or not sender:
+            raise EmailDeliveryError("email_not_configured")
+        try:
+            send_mail(subject, text, sender, [recipient], html_message=html, fail_silently=False)
+        except Exception as exc:
+            logger.error("Django SMTP OTP send failed: %s", exc)
+            raise EmailDeliveryError("provider_connection_error") from exc
+        return f"smtp:{idempotency_key}"
+
+
 class ResendEmailProvider:
     endpoint = "https://api.resend.com/emails"
 
@@ -212,6 +235,12 @@ def get_otp_email_provider():
 
         if settings.RESEND_API_KEY:
             return ResendEmailProvider()
+
+        if getattr(settings, "EMAIL_HOST", "") and settings.DEFAULT_FROM_EMAIL:
+            return DjangoSmtpEmailProvider()
+
+        if settings.DEBUG or getattr(settings, "OTP_DEV_DELIVERY", False):
+            return ConsoleEmailProvider()
 
     raise EmailDeliveryError("email_not_configured")
 

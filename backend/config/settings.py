@@ -49,9 +49,13 @@ ALLOWED_HOSTS = [
         "ALLOWED_HOSTS",
         "localhost,127.0.0.1,"
         "admissionteam-backend.onrender.com,"
+        "admission-team.vercel.app,"
         "admissionteam.vercel.app,"
         "admissionteam.com,"
-        "www.admissionteam.com",
+        "www.admissionteam.com,"
+        "soothing-prosperity-production-40eb6a35.up.railway.app,"
+        "soothing-prosperity-production-608334f2.up.railway.app,"
+        "soothing-prosperity-production-34f294a3.up.railway.app",
     ).split(",")
     if host.strip()
 ]
@@ -393,9 +397,9 @@ AUTH_USER_MODEL = 'users.User'
 # Exact frontend origins (add your production domain via the env variable).
 CORS_ALLOWED_ORIGINS = _csv_env(
     "CORS_ALLOWED_ORIGINS",
-    "https://boardingedu-bay.vercel.app,"
-    "https://boardingedu.vercel.app,"
-    "https://boardingedu-ewj8l6i4h-shridhanya77s-projects.vercel.app",
+    "https://admission-team.vercel.app,"
+    "https://admissionteam.vercel.app,"
+    "https://www.admissionteam.com",
 )
 
 # Only YOUR Vercel project (production alias + its preview deployments),
@@ -403,7 +407,7 @@ CORS_ALLOWED_ORIGINS = _csv_env(
 CORS_ALLOWED_ORIGIN_REGEXES = [
     os.getenv(
         "CORS_ORIGIN_REGEX",
-        r"^https://boardingedu(-[a-z0-9-]+)?\.vercel\.app$",
+        r"^https://(admission-team|admissionteam)(-[a-z0-9-]+)?\.vercel\.app$",
     )
 ]
 if DEBUG:
@@ -430,11 +434,11 @@ def _trust_https_origin(host):
 
 
 # Canonical website host and deployed frontend host for school profile links.
-PUBLIC_SITE_URL = os.getenv("PUBLIC_SITE_URL", "https://www.boardingedu.com").rstrip("/")
+PUBLIC_SITE_URL = os.getenv("PUBLIC_SITE_URL", "https://www.admissionteam.com").rstrip("/")
 # The deployed Next.js site that serves school profiles.
 PUBLIC_FRONTEND_URL = os.getenv(
     "PUBLIC_FRONTEND_URL",
-    "https://boardingedu-bay.vercel.app",
+    "https://admission-team.vercel.app",
 ).rstrip("/")
 RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "")
 RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "")
@@ -635,7 +639,7 @@ BREVO_BLOG_LIST_ID = os.getenv("BREVO_BLOG_LIST_ID", "").strip()
 OTP_EXPIRY_SECONDS = int(os.getenv("OTP_EXPIRY_SECONDS", "300"))
 OTP_RESEND_COOLDOWN = int(os.getenv("OTP_RESEND_COOLDOWN", "60"))
 OTP_MAX_ATTEMPTS = int(os.getenv("OTP_MAX_ATTEMPTS", "5"))
-OTP_BACKEND = os.getenv("OTP_BACKEND", "redis").strip().lower()
+OTP_BACKEND = os.getenv("OTP_BACKEND", "database").strip().lower()
 OTP_DEV_DELIVERY = (
     os.getenv("OTP_DEV_DELIVERY", "").strip().lower() in {"1", "true", "yes"}
     or (DEBUG and os.getenv("OTP_DEV_DELIVERY", "").strip().lower() not in {"0", "false", "no"})

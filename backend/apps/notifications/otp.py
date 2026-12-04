@@ -180,7 +180,7 @@ def issue_otp(user, purpose, *, recipient=None, pending_email="", client_ip=""):
         store.delete(_key(user.pk, purpose))
         store.delete(cooldown_key)
         raise
-    return None
+    return code
 
 
 def verify_otp(user, purpose, code):

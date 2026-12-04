@@ -31,6 +31,9 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CollegeDetail } from "@/lib/api";
 import SchoolReviews from "@/components/SchoolReviews";
+import JsonLd from "@/components/JsonLd";
+import { collegeProfilePath } from "@/lib/college-urls";
+import { collegeJsonLd } from "@/lib/structured-data";
 import CollegeEnquiryProvider, { useCollegeEnquiry } from "./CollegeEnquiryDialog";
 import {
   dedupeCollegePhotos,
@@ -1131,8 +1134,10 @@ export default function CollegeProfile({
   const tables = detailTables(college);
   const sourceFees = sourceFeeRows(tables);
   const cutoffRows = college.source_details.filter((row) => row.dataset.toLowerCase() === "cutoffs");
+  const publicPath = collegeProfilePath(college.slug, college.categories);
   return (
     <CollegeEnquiryProvider college={college}>
+      <JsonLd data={collegeJsonLd(college, publicPath)} />
       <main className="at-college-profile">
         <CollegeHero
           college={college}

@@ -11,6 +11,7 @@ from django.contrib.admin.models import LogEntry, CHANGE
 from django.contrib import admin
 from django.test import RequestFactory
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.utils import timezone
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -543,6 +544,37 @@ class CollegeCatalogueApiTests(TestCase):
             category="CAMPUS",
         )
         self.client = APIClient()
+
+    def test_program_pagination_advances_without_repeated_records(self):
+        college = College.objects.get(slug="verified-example-college")
+        CollegeProgram.objects.bulk_create(
+            [
+                CollegeProgram(
+                    institution=college,
+                    degree_type=CollegeProgram.DEGREE_BTECH,
+                    program_name=f"Pagination test program {index}",
+                )
+                for index in range(1025)
+            ]
+        )
+        CollegeProgram.objects.filter(institution=college).update(
+            created_at=timezone.now()
+        )
+
+        next_path = "/api/colleges/programs/?page_size=100"
+        program_ids = set()
+        visited_urls = set()
+        while next_path:
+            self.assertNotIn(next_path, visited_urls)
+            visited_urls.add(next_path)
+            response = self.client.get(next_path, follow=True)
+            self.assertEqual(response.status_code, 200)
+            page_ids = {row["program_id"] for row in response.data["results"]}
+            self.assertFalse(program_ids.intersection(page_ids))
+            program_ids.update(page_ids)
+            next_path = f"/api{response.data['next']}" if response.data["next"] else None
+
+        self.assertEqual(len(program_ids), 1025)
 
     def test_import_preserves_fee_text_and_links_known_facilities_idempotently(self):
         college = College.objects.get(slug="verified-example-college")

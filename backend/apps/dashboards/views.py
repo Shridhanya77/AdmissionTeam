@@ -116,6 +116,8 @@ def _enquiry_row(enquiry, include_contacts=True):
         "priority": enquiry.priority,
         "created_at": enquiry.created_at,
         "school_name": enquiry.school.school_name if enquiry.school_id else "",
+        "college_name": enquiry.college.college_name if enquiry.college_id else "",
+        "institution_type": "school" if enquiry.school_id else ("college" if enquiry.college_id else ""),
         "source": enquiry.source,
         "grade_name": enquiry.applying_for_grade.grade_name if enquiry.applying_for_grade_id else "",
         "academic_year": enquiry.academic_year.year_code if enquiry.academic_year_id else "",
@@ -165,13 +167,39 @@ def _school_summary_row(school):
     }
 
 
-def _shortlist_row(item):
+def _college_summary_row(college):
+    categories = [
+        assignment.category.category
+        for assignment in college.category_assignments.all()
+        if assignment.category_id
+    ]
     return {
+        "college_id": str(college.college_id),
+        "college_name": college.college_name,
+        "slug": college.slug,
+        "categories": categories,
+        "verification_status": college.verification_status,
+        "city_name": college.city.city_name if college.city_id else "",
+        "state_name": college.state.state_name if college.state_id else "",
+        "country_slug": college.country.slug if college.country_id else "",
+        "state_slug": college.state.slug if college.state_id else "",
+        "city_slug": college.city.slug if college.city_id else "",
+        "logo_url": college.logo_url or "",
+    }
+
+
+def _shortlist_row(item):
+    row = {
         "shortlist_id": str(item.shortlist_id),
         "note": item.note,
         "created_at": item.created_at,
-        **_school_summary_row(item.school),
+        "institution_type": "school" if item.school_id else "college",
     }
+    if item.school_id:
+        row.update(_school_summary_row(item.school))
+    elif item.college_id:
+        row.update(_college_summary_row(item.college))
+    return row
 
 
 class SchoolDashboardView(APIView):
@@ -362,7 +390,7 @@ class ParentSavedSearchItemView(APIView):
 
 
 class ParentShortlistView(APIView):
-    """Parents save or remove a school from the shortlist on their dashboard."""
+    """Parents save or remove a school or college from the shortlist."""
 
     permission_classes = [IsAuthenticated]
 
@@ -376,18 +404,60 @@ class ParentShortlistView(APIView):
         if profile is None:
             return Response({"detail": "Shortlists are for parent accounts."}, status=403)
         school_id = request.query_params.get("school_id")
-        saved = ParentShortlist.objects.filter(
-            parent_profile=profile,
-            school_id=school_id,
-        ).exists()
-        return Response({"saved": saved})
+        college_id = request.query_params.get("college_id")
+        if school_id:
+            saved = ParentShortlist.objects.filter(
+                parent_profile=profile,
+                school_id=school_id,
+            ).exists()
+            return Response({"saved": saved})
+        if college_id:
+            saved = ParentShortlist.objects.filter(
+                parent_profile=profile,
+                college_id=college_id,
+            ).exists()
+            return Response({"saved": saved})
+        items = (
+            ParentShortlist.objects.filter(parent_profile=profile)
+            .select_related(
+                "school",
+                "school__city",
+                "school__state",
+                "school__country",
+                "school__location",
+                "college",
+                "college__city",
+                "college__state",
+                "college__country",
+            )
+            .prefetch_related("school__school_types", "college__category_assignments__category")
+            .order_by("-created_at")
+        )
+        return Response([_shortlist_row(item) for item in items])
 
     def post(self, request):
         profile = self._profile(request)
         if profile is None:
             return Response({"detail": "Shortlists are for parent accounts."}, status=403)
+        college_id = request.data.get("college_id")
+        school_id = request.data.get("school_id")
+        if college_id:
+            from apps.colleges.querysets import public_college_queryset
+
+            college = public_college_queryset().filter(college_id=college_id).first()
+            if college is None:
+                return Response({"detail": "College not found."}, status=404)
+            item, created = ParentShortlist.objects.get_or_create(
+                parent_profile=profile,
+                college=college,
+                defaults={"school": None},
+            )
+            return Response(
+                {"saved": True, "shortlist_id": str(item.shortlist_id)},
+                status=201 if created else 200,
+            )
         school = School.objects.filter(
-            school_id=request.data.get("school_id"),
+            school_id=school_id,
             status=True,
         ).first()
         if school is None:
@@ -395,6 +465,7 @@ class ParentShortlistView(APIView):
         item, created = ParentShortlist.objects.get_or_create(
             parent_profile=profile,
             school=school,
+            defaults={"college": None},
         )
         response = Response(
             {"saved": True, "shortlist_id": str(item.shortlist_id)},
@@ -414,6 +485,13 @@ class ParentShortlistView(APIView):
         if profile is None:
             return Response({"detail": "Shortlists are for parent accounts."}, status=403)
         school_id = request.data.get("school_id") or request.query_params.get("school_id")
+        college_id = request.data.get("college_id") or request.query_params.get("college_id")
+        if college_id:
+            ParentShortlist.objects.filter(
+                parent_profile=profile,
+                college_id=college_id,
+            ).delete()
+            return Response({"saved": False})
         ParentShortlist.objects.filter(
             parent_profile=profile,
             school_id=school_id,
@@ -561,7 +639,14 @@ class ParentDashboardView(APIView):
             "school__state",
             "school__country",
             "school__location",
-        ).prefetch_related("school__school_types")
+            "college",
+            "college__city",
+            "college__state",
+            "college__country",
+        ).prefetch_related(
+            "school__school_types",
+            "college__category_assignments__category",
+        )
         recent_views = RecentSchoolView.objects.filter(
             parent_profile=profile,
             school__in=public_school_queryset(),
@@ -635,7 +720,7 @@ class ParentDashboardView(APIView):
                 "recent_enquiries": [
                     _enquiry_row(row)
                     for row in enquiries.select_related(
-                        "school", "parent_profile__user"
+                        "school", "college", "parent_profile__user"
                     ).order_by("-created_at")[:10]
                 ],
             }

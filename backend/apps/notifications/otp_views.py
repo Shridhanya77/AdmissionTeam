@@ -112,10 +112,15 @@ class OtpResendView(APIView):
         if purpose == "register" and user.is_email_verified:
             purpose = "login"
         try:
-            issue_otp(user, purpose, client_ip=request.META.get("REMOTE_ADDR", ""))
+            code = issue_otp(user, purpose, client_ip=request.META.get("REMOTE_ADDR", ""))
         except OtpError as exc:
             return _error(exc)
-        return Response({"detail": "A verification code was sent to that email.", "purpose": purpose})
+        from django.conf import settings as django_settings
+
+        payload = {"detail": "A verification code was sent to that email.", "purpose": purpose}
+        if (django_settings.DEBUG or django_settings.OTP_DEV_DELIVERY) and code:
+            payload["debug_code"] = code
+        return Response(payload)
 
 
 class EmailChangeOtpView(APIView):

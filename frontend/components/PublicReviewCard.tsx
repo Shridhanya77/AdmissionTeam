@@ -4,11 +4,15 @@ import { ArrowRight, Building2, Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReviewListItem } from "@/lib/api";
+import { collegeProfilePath } from "@/lib/college-urls";
 import { schoolProfilePathFromSlugs } from "@/lib/seo-slugs";
 
 function schoolHref(review: ReviewListItem) {
   if (review.college_id && review.college_slug) {
-    return `/colleges/${review.college_slug}/`;
+    const categories = review.college_categories?.length
+      ? review.college_categories
+      : (["ENGINEERING"] as const);
+    return collegeProfilePath(review.college_slug, categories);
   }
   if (
     review.school_country_slug &&

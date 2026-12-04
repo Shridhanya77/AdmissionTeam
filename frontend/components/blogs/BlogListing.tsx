@@ -146,7 +146,7 @@ export default function BlogListing({
         </section>
       ) : null}
 
-      <BlogNewsletter />
+      <BlogNewsletter variant="spotlight" />
     </div>
   );
 }

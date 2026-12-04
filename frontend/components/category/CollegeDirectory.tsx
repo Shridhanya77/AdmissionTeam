@@ -20,6 +20,8 @@ import {
   OWNERSHIP_TYPES,
 } from "@/lib/college-constants";
 import DirectoryPagination from "@/components/category/DirectoryPagination";
+import CollegeShortlistButton from "@/components/CollegeShortlistButton";
+import { collegeProfilePath } from "@/lib/college-urls";
 
 const ACCREDITATION_OPTIONS = ["AICTE", "UGC", "NAAC", "NBA", "NIRF", "University"];
 
@@ -115,16 +117,6 @@ function cityCollegeCount(
   return category === "ENGINEERING"
     ? city.engineering_colleges_count ?? 0
     : city.management_colleges_count ?? 0;
-}
-
-function collegeProfilePath(college: CollegeListItem): string {
-  if (college.categories.includes("ENGINEERING") && college.categories.includes("MANAGEMENT")) {
-    return `/colleges/${college.slug}/`;
-  }
-  const category = college.categories.includes("MANAGEMENT")
-    ? "management-colleges"
-    : "engineering-colleges";
-  return `/${category}/${college.slug}/`;
 }
 
 export default function CollegeDirectory({
@@ -653,7 +645,7 @@ export default function CollegeDirectory({
           {loading && <p className="at-note" role="status">Finding colleges…</p>}
           <div className="at-listing__grid is-list">
             {rows.map((college) => {
-              const href = collegeProfilePath(college);
+              const href = collegeProfilePath(college.slug, college.categories);
               return (
                 <article className="at-listing__card" key={college.college_id}>
                   <Link className="at-listing__media" href={href}>
@@ -687,6 +679,10 @@ export default function CollegeDirectory({
                       )}
                     </div>
                     <div className="at-card__actions">
+                      <CollegeShortlistButton
+                        collegeId={college.college_id}
+                        collegeName={college.college_name}
+                      />
                       <button
                         type="button"
                         aria-pressed={comparedColleges.some((item) => item.college_id === college.college_id)}

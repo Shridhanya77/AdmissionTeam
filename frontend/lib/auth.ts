@@ -16,6 +16,7 @@ import {
   TokensProvider,
   UserDetail,
   UserRole,
+  LoginChallenge,
   auth,
   apiRequestUrl,
   configureAuthTokens,
@@ -62,6 +63,12 @@ function readTokens(): Tokens | null {
 function writeTokens(t: Tokens) {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(TOKENS_KEY, JSON.stringify(t));
+}
+
+/** Store JWT pair after OTP or external auth handoff. */
+export function persistAuthTokens(tokens: Tokens) {
+  writeTokens(tokens);
+  configureAuthTokens(storageTokensProvider);
 }
 function clearTokens() {
   if (typeof window === "undefined") return;
@@ -124,7 +131,7 @@ type AuthContextValue =
   & AuthState
   & {
     /** Log in via username + password. Stores tokens, loads /me user. */
-    login: (username: string, password: string, cfTurnstileToken?: string) => Promise<UserDetail | { otp_required: true; purpose: "login" | "register"; email?: string }>;
+    login: (username: string, password: string, cfTurnstileToken?: string) => Promise<UserDetail | Extract<LoginChallenge, { otp_required: true }>>;
     /** Register a Parent user; the account can sign in immediately. */
     register: (payload: RegisterInput) => Promise<void>;
     /**

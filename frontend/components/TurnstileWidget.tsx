@@ -37,56 +37,60 @@ export default function TurnstileWidget({
   const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
-    if (!siteKey) {
-      setReady(false);
-      return;
-    }
+    let active = true;
+    let widgetId: string | undefined;
+
+    setReady(false);
     setLoadError(false);
-    const existing = document.querySelector<HTMLScriptElement>(
-      'script[data-boardingu-turnstile="true"]',
-    );
-    function renderWidget() {
-      if (!containerRef.current || !window.turnstile) return;
-      if (widgetIdRef.current && window.turnstile.remove) {
-        window.turnstile.remove(widgetIdRef.current);
-      }
-      widgetIdRef.current = window.turnstile.render(containerRef.current, {
-        sitekey: siteKey!,
-        theme: "light",
-        retry: "auto",
-        "refresh-expired": "auto",
-        callback: (token) => onTokenRef.current(token),
-        "expired-callback": () => onTokenRef.current(""),
-        "error-callback": (errorCode) => {
-          // 110200 = domain not authorized, 110100/110110 = invalid sitekey.
-          if (errorCode) {
-            console.warn(
-              `[Turnstile] verification failed with error ${errorCode}. ` +
-                "If this is 110200, add the current hostname to the widget's Hostname Management in the Cloudflare dashboard.",
-            );
-          }
-          onTokenRef.current("");
-        },
+    onTokenRef.current("");
+
+    if (!siteKey) return;
+
+    loadTurnstile()
+      .then(() => {
+        if (!active || !containerRef.current || !window.turnstile) return;
+        widgetId = window.turnstile.render(containerRef.current, {
+          sitekey: siteKey,
+          theme: "light",
+          retry: "auto",
+          "refresh-expired": "auto",
+          callback: (token) => onTokenRef.current(token),
+          "expired-callback": () => onTokenRef.current(""),
+          "error-callback": (errorCode) => {
+            // 110200 = domain not authorized, 110100/110110 = invalid sitekey.
+            if (errorCode) {
+              console.warn(
+                `[Turnstile] verification failed with error ${errorCode}. ` +
+                  "If this is 110200, add the current hostname to the widget's Hostname Management in the Cloudflare dashboard.",
+              );
+            }
+            onTokenRef.current("");
+          },
+        });
+        widgetIdRef.current = widgetId;
+        setReady(true);
+      })
+      .catch((reason: unknown) => {
+        if (!active) return;
+        console.error("Could not load Cloudflare Turnstile.", reason);
+        setLoadError(true);
+        onTokenRef.current("");
       });
-      setReady(true);
-    }
-    if (existing) {
-      if (window.turnstile) renderWidget();
-      else existing.addEventListener("load", renderWidget, { once: true });
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
-    script.async = true;
-    script.defer = true;
-    script.dataset.boardinguTurnstile = "true";
-    script.addEventListener("load", renderWidget, { once: true });
-    script.addEventListener("error", () => {
-      setLoadError(true);
-      setReady(false);
+
+    return () => {
+      active = false;
+      if (widgetId && window.turnstile?.remove) {
+        try {
+          window.turnstile.remove(widgetId);
+        } catch (reason) {
+          console.warn("Could not remove the Cloudflare Turnstile widget.", reason);
+        }
+      }
+      if (widgetIdRef.current === widgetId) {
+        widgetIdRef.current = undefined;
+      }
       onTokenRef.current("");
-    }, { once: true });
-    document.head.appendChild(script);
+    };
   }, [siteKey]);
 
   if (!siteKey) return null;
@@ -97,4 +101,50 @@ export default function TurnstileWidget({
       {loadError && <span role="alert">Security verification could not load. Please refresh and try again.</span>}
     </div>
   );
+}
+
+let turnstileLoadPromise: Promise<void> | null = null;
+
+function loadTurnstile(): Promise<void> {
+  if (window.turnstile) return Promise.resolve();
+  if (turnstileLoadPromise) return turnstileLoadPromise;
+
+  let script = document.querySelector<HTMLScriptElement>(
+    'script[data-boardingu-turnstile="true"]',
+  );
+  const isNewScript = !script;
+  if (!script) {
+    script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+    script.async = true;
+    script.defer = true;
+    script.dataset.boardinguTurnstile = "true";
+  }
+
+  const scriptElement = script;
+  const loading = new Promise<void>((resolve, reject) => {
+    const cleanup = () => {
+      scriptElement.removeEventListener("load", onLoad);
+      scriptElement.removeEventListener("error", onError);
+    };
+    const onLoad = () => {
+      cleanup();
+      if (window.turnstile) resolve();
+      else reject(new Error("Turnstile script loaded without initializing its API."));
+    };
+    const onError = () => {
+      cleanup();
+      reject(new Error("Turnstile script failed to load."));
+    };
+    scriptElement.addEventListener("load", onLoad, { once: true });
+    scriptElement.addEventListener("error", onError, { once: true });
+    if (isNewScript) document.head.appendChild(scriptElement);
+  });
+
+  turnstileLoadPromise = loading.catch((reason: unknown) => {
+    turnstileLoadPromise = null;
+    if (!window.turnstile) scriptElement.remove();
+    throw reason;
+  });
+  return turnstileLoadPromise;
 }

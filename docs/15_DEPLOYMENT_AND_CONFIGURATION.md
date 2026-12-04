@@ -5,8 +5,8 @@
 | Component | Repository location | Deployment |
 | --- | --- | --- |
 | Next.js frontend | `frontend/` | Vercel |
-| Django API | `backend/` | Railway |
-| PostgreSQL | Railway service | Railway managed database |
+| Django API | `backend/` | Render (`render.yaml`) or Railway (`backend/railway.toml`) |
+| PostgreSQL | Managed database | Render or Railway |
 | Redis | Railway service | Optional cache/broker |
 | Celery worker/beat | `config/celery.py` | Not declared by current Railway configuration |
 | Cloudflare R2 | Environment variables | Optional media/public delivery |
@@ -15,27 +15,27 @@
 
 ## Backend build
 
-Railway root directory is `backend/`. The build and start commands are configured in `backend/railway.toml`; the health path is `/healthz`.
+The repository includes both `render.yaml` and `backend/railway.toml`. Use the deployment provider and public hostname for the backend service that is actually running. Verify `/healthz` and `/api/` on that hostname before using it as the frontend API.
 
-The deploy scripts migrate the database and collect static files. `release.sh`, `build.sh`, and `start.sh` should be reviewed before changing deploy behaviour.
+The Render blueprint declares `https://admissionteam-backend.onrender.com` as its public host; that declaration alone does not confirm that the service is currently deployed. The deploy scripts migrate the database and collect static files. `release.sh`, `build.sh`, and `start.sh` should be reviewed before changing deploy behaviour.
 
 ## Database
 
-`DATABASE_URL` is preferred. The settings also support legacy `DB_*` variables. Configure it using the Railway PostgreSQL service connection URL.
+`DATABASE_URL` is preferred. The settings also support legacy `DB_*` variables. Configure it with the managed PostgreSQL connection URL from the active provider.
 
 The local SQLite files and database dumps are development/backups. PostgreSQL is the intended deployed database.
 
 ## Frontend
 
-`NEXT_PUBLIC_API_BASE` selects the Django API origin. In production, configure it to the public Railway backend URL.
+`NEXT_PUBLIC_API_BASE` selects the Django API base, including `/api` (for example, `https://<live-backend-host>/api`). Set it in Vercel only after the backend health and API-root checks pass; do not use a retired Railway or Render hostname.
 
-Browser API calls to the backend go through `/backend-api/[[...path]]/route.ts`, which proxies the configured API to keep CORS and base-path handling centralized.
+Browser API calls go to `/backend-api/...`; `frontend/app/backend-api/[[...path]]/route.ts` forwards each request to the configured backend's `/api/...` route. This is an application route, not a Vercel rewrite. Keep `/api` in `NEXT_PUBLIC_API_BASE`; the proxy removes it from the origin before adding the endpoint path once.
 
 Vercel routes and deployment settings are in `frontend/vercel.json` and the root `vercel.json`.
 
 ## Cloudflare Turnstile
 
-For local development, set `DEBUG=True`; the backend skips Turnstile verification. For production, set `TURNSTILE_SECRET_KEY` in Railway's backend service variables and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in Vercel's frontend environment variables. Keep the secret key only on the backend.
+For local development, set `DEBUG=True`; the backend skips Turnstile verification. For production, set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` in the backend provider and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in Vercel. Keep the secret key only on the backend.
 
 ## Redis
 
@@ -115,7 +115,7 @@ Environment settings control:
 - HTTPS and proxy behavior
 - optional Sentry DSN
 
-Production should use HTTPS and a restricted CORS/CSRF origin set. `render.yaml` currently lists the current frontend domain and a Vercel wildcard regex.
+Production should use HTTPS and a restricted CORS/CSRF origin set. Include `https://admission-team.vercel.app` in both `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS`; `render.yaml` also retains the old `admissionteam.vercel.app` alias. The preview regex must remain scoped to those Vercel project names.
 
 ## Operational URLs
 

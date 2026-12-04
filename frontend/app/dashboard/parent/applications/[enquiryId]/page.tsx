@@ -4,11 +4,17 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
-import { DashboardShell, DashboardState } from "@/components/dashboard/DashboardShell";
+import { DashboardState } from "@/components/dashboard/DashboardShell";
+import ParentPortalShell from "@/components/parent-dashboard/ParentPortalShell";
 import { PanelRowsSkeleton } from "@/components/ui/ContentSkeleton";
 import EmptyState from "@/components/ui/EmptyState";
 import { AdmissionProgress, applicationStatusClass } from "@/components/parent-dashboard/ParentDashboard";
 import { apiErrorMessage, parentApplications, type ParentApplication } from "@/lib/api";
+import {
+  applicationDetailContact,
+  applicationInstitutionLocation,
+  applicationInstitutionName,
+} from "@/lib/parent-dashboard-utils";
 
 const DOCUMENT_TYPES = [
   ["BIRTH_CERTIFICATE", "Birth certificate"],
@@ -35,41 +41,61 @@ export default function ParentApplicationPage() {
 
   useEffect(() => {
     load();
-    // The enquiry id comes from the route.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.enquiryId]);
 
   const latestEvent = application?.timeline?.slice(-1)[0];
+  const contact = application ? applicationDetailContact(application) : null;
+  const institutionLabel = application?.institution_type === "college" ? "College" : "School";
 
   return (
-    <DashboardShell
-      roles={["PARENT"]}
-      eyebrow="APPLICATION"
-      title={application?.school.school_name || "Application details"}
-      subtitle={application ? `${application.enquiry_code} · ${application.application_status_label}` : "Loading this application."}
-      breadcrumbs={[
-        { label: "Home", href: "/" },
-        { label: "Parent dashboard", href: "/dashboard/parent/" },
-        { label: "My applications", href: "/dashboard/parent/applications/" },
-        { label: application?.enquiry_code || "Application details" },
-      ]}
+    <ParentPortalShell
+      activeSection="applications"
+      title={application ? applicationInstitutionName(application) : "Application details"}
+      subtitle={
+        application
+          ? `${application.enquiry_code} · ${application.application_status_label}`
+          : "Loading this application."
+      }
     >
-      <p><Link className="dash-link" href="/dashboard/parent/applications/">Back to my applications</Link></p>
-      <DashboardState loading={loading && !application} error={error} onRetry={load} skeleton={<PanelRowsSkeleton rows={4} label="Loading this application" />} />
-      {application && (
+      <p>
+        <Link className="dash-link" href="/dashboard/parent/applications/">
+          Back to my applications
+        </Link>
+      </p>
+      <DashboardState
+        loading={loading && !application}
+        error={error}
+        onRetry={load}
+        skeleton={<PanelRowsSkeleton rows={4} label="Loading this application" />}
+      />
+      {application && contact && (
         <div className="pd-detail">
           <section>
-            <h2>School</h2>
-            <p>{application.school.address}</p>
-            <p>{[application.school.city_name, application.school.state_name].filter(Boolean).join(", ")}</p>
-            {application.school.phone && <p>Phone: <a href={`tel:${application.school.phone}`}>{application.school.phone}</a></p>}
-            {application.school.email && <p>Email: <a href={`mailto:${application.school.email}`}>{application.school.email}</a></p>}
-            {application.school.website && <p>Website: <a href={application.school.website}>{application.school.website}</a></p>}
+            <h2>{institutionLabel}</h2>
+            <p>{contact.address || "—"}</p>
+            <p>{applicationInstitutionLocation(application) || "—"}</p>
+            {contact.phone && (
+              <p>
+                Phone: <a href={`tel:${contact.phone}`}>{contact.phone}</a>
+              </p>
+            )}
+            {contact.email && (
+              <p>
+                Email: <a href={`mailto:${contact.email}`}>{contact.email}</a>
+              </p>
+            )}
+            {contact.website && (
+              <p>
+                Website: <a href={contact.website}>{contact.website}</a>
+              </p>
+            )}
           </section>
           <section>
             <h2>Student</h2>
             <p>{application.student?.name || "—"}</p>
             <p>Requested class: {application.grade_name || "—"}</p>
+            {application.program_name ? <p>Program: {application.program_name}</p> : null}
             <p>Current class: {application.student?.current_grade || "—"}</p>
             <p>Academic session: {application.academic_year || "—"}</p>
             <p>Submitted: {new Date(application.created_at).toLocaleString("en-IN")}</p>
@@ -83,7 +109,10 @@ export default function ParentApplicationPage() {
             <AdmissionProgress status={application.application_status} />
             {application.application_status === "DOCUMENTS_REQUIRED" && (
               <p className="pd-document-request">
-                <strong>Action needed:</strong> {latestEvent?.instructions || latestEvent?.remarks || "The school has requested additional documents."}
+                <strong>Action needed:</strong>{" "}
+                {latestEvent?.instructions ||
+                  latestEvent?.remarks ||
+                  "The institution has requested additional documents."}
               </p>
             )}
           </section>
@@ -120,7 +149,7 @@ export default function ParentApplicationPage() {
                 className="be-empty--compact"
                 icon={FileText}
                 title="No documents uploaded yet"
-                description="Use the form below when you are ready to share a file with this school."
+                description="Use the form below when you are ready to share a file with this institution."
               />
             )}
             <form
@@ -135,19 +164,37 @@ export default function ParentApplicationPage() {
                   setError("Documents must be 5 MB or smaller.");
                   return;
                 }
-                parentApplications.uploadDocument(application.enquiry_id, String(data.get("document_type")), file)
-                  .then(() => { form.reset(); load(); })
+                parentApplications
+                  .uploadDocument(application.enquiry_id, String(data.get("document_type")), file)
+                  .then(() => {
+                    form.reset();
+                    load();
+                  })
                   .catch((reason) => setError(apiErrorMessage(reason)));
               }}
             >
               <label>
                 Document type
                 <select name="document_type">
-                  {DOCUMENT_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  {DOCUMENT_TYPES.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
                 </select>
               </label>
-              <label>File<input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/*" required /></label>
-              <button className="primary-button" type="submit">Upload document</button>
+              <label>
+                File
+                <input
+                  name="file"
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/*"
+                  required
+                />
+              </label>
+              <button className="primary-button" type="submit">
+                Upload document
+              </button>
             </form>
           </section>
           <section>
@@ -167,30 +214,48 @@ export default function ParentApplicationPage() {
                 event.preventDefault();
                 const form = event.currentTarget;
                 const body = String(new FormData(form).get("body") || "");
-                parentApplications.sendMessage(application.enquiry_id, body)
-                  .then(() => { form.reset(); load(); })
+                parentApplications
+                  .sendMessage(application.enquiry_id, body)
+                  .then(() => {
+                    form.reset();
+                    load();
+                  })
                   .catch((reason) => setError(apiErrorMessage(reason)));
               }}
             >
-              <label>Reply<textarea name="body" required maxLength={2000} /></label>
-              <button className="primary-button" type="submit">Send</button>
+              <label>
+                Reply
+                <textarea name="body" required maxLength={2000} />
+              </label>
+              <button className="primary-button" type="submit">
+                Send
+              </button>
             </form>
           </section>
-          {application.application_status !== "WITHDRAWN" && application.application_status !== "REJECTED" && application.application_status !== "ACCEPTED" && (
-            <button
-              className="dash-link dash-link--button"
-              type="button"
-              onClick={() => {
-                parentApplications.withdraw(application.enquiry_id, "Withdrawn by the parent.")
-                  .then(setApplication)
-                  .catch((reason) => setError(apiErrorMessage(reason)));
-              }}
-            >
-              Withdraw application
-            </button>
+          {application.message && (
+            <section>
+              <h2>Your enquiry message</h2>
+              <p>{application.message}</p>
+            </section>
           )}
+          {application.application_status !== "WITHDRAWN" &&
+            application.application_status !== "REJECTED" &&
+            application.application_status !== "ACCEPTED" && (
+              <button
+                className="dash-link dash-link--button"
+                type="button"
+                onClick={() => {
+                  parentApplications
+                    .withdraw(application.enquiry_id, "Withdrawn by the parent.")
+                    .then(setApplication)
+                    .catch((reason) => setError(apiErrorMessage(reason)));
+                }}
+              >
+                Withdraw application
+              </button>
+            )}
         </div>
       )}
-    </DashboardShell>
+    </ParentPortalShell>
   );
 }

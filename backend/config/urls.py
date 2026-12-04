@@ -83,7 +83,7 @@ class BoardingEduApiRoot(APIView):
                     "project": "AdmissionTeam Education Discovery Platform",
                     "version": "v1",
                     "authentication": "JWT via SimpleJWT (token rotation + blacklist)",
-                    "pagination": "CursorPagination (page_size=20)",
+                    "pagination": "CursorPagination (default); school and program directories use page-number pagination",
                 },
                 "auth": {
                     "token_obtain_pair": drf_reverse("token_obtain_pair", request=request, format=format),

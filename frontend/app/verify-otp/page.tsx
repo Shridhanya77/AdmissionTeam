@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { apiErrorMessage, auth } from "@/lib/api";
-import { dashboardPathForRole, useAuth } from "@/lib/auth";
+import { dashboardPathForRole, persistAuthTokens, useAuth } from "@/lib/auth";
 
 function OtpVerification() {
   const params = useSearchParams();
@@ -13,10 +13,21 @@ function OtpVerification() {
   const purpose = params.get("purpose") === "register" ? "register" : "login";
   const [email, setEmail] = useState(params.get("email") || "");
   const [otp, setOtp] = useState("");
+  const [devCode, setDevCode] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [applicationPending, setApplicationPending] = useState(false);
   const [seconds, setSeconds] = useState(60);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const stored = window.sessionStorage.getItem("admissionteam.debug_otp") || "";
+    if (stored) {
+      setDevCode(stored);
+      setOtp(stored);
+      window.sessionStorage.removeItem("admissionteam.debug_otp");
+    }
+  }, []);
 
   useEffect(() => {
     if (seconds <= 0) return;
@@ -39,7 +50,7 @@ function OtpVerification() {
         setMessage(result.detail || "That code could not be verified.");
         return;
       }
-      window.localStorage.setItem("boardingedu.tokens", JSON.stringify({ access: result.access, refresh: result.refresh }));
+      persistAuthTokens({ access: result.access, refresh: result.refresh });
       const me = await reloadMe();
       router.push(dashboardPathForRole(me?.role));
     } catch (reason) {
@@ -54,6 +65,10 @@ function OtpVerification() {
     try {
       const result = await auth.resendOtp({ email: email.trim(), purpose });
       setMessage(result.detail);
+      if (result.debug_code) {
+        setDevCode(result.debug_code);
+        setOtp(result.debug_code);
+      }
       setSeconds(60);
     } catch (reason) {
       setMessage(apiErrorMessage(reason));
@@ -65,6 +80,11 @@ function OtpVerification() {
       <section className="account-card otp-card">
         <h1>Enter your verification code</h1>
         <p>We sent a six-digit code to your email. It expires in five minutes.</p>
+        {devCode ? (
+          <p role="status">
+            Development code (email provider not used): <strong>{devCode}</strong>
+          </p>
+        ) : null}
         {!applicationPending && <form onSubmit={verify}>
           <label>
             Email

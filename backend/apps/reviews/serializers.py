@@ -62,6 +62,17 @@ class ReviewListSerializer(SchoolMediaUrlMixin, serializers.ModelSerializer):
     def get_school_state_name(self, obj):
         return obj.school.state.state_name if obj.school_id else obj.college.state.state_name
 
+    college_categories = serializers.SerializerMethodField()
+
+    def get_college_categories(self, obj):
+        if not obj.college_id:
+            return []
+        return [
+            assignment.category.category
+            for assignment in obj.college.category_assignments.all()
+            if assignment.category_id
+        ]
+
     def get_institution_type(self, obj):
         return "SCHOOL" if obj.school_id else "COLLEGE"
 
@@ -84,6 +95,7 @@ class ReviewListSerializer(SchoolMediaUrlMixin, serializers.ModelSerializer):
             "college_id",
             "college_name",
             "college_slug",
+            "college_categories",
             "institution_type",
             "school_image_url",
             "school_logo_url",

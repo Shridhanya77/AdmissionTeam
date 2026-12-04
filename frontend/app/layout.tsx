@@ -11,7 +11,9 @@ import { AuthProvider } from "@/lib/auth";
 import { SearchExperienceProvider } from "@/lib/search-experience";
 import SearchAnalyticsConsent from "@/components/SearchAnalyticsConsent";
 import PublicSiteFooter from "@/components/home/PublicSiteFooter";
+import PublicPageDiscovery from "@/components/home/PublicPageDiscovery";
 import MobileTabBar from "@/components/home/MobileTabBar";
+import { DashboardSiteChrome } from "@/components/layout/DashboardSiteChrome";
 import GlobalSearchPalette from "@/components/search/GlobalSearchPalette";
 import { ToastProvider } from "@/components/ui/Toast";
 import { homeSeoKeywords } from "@/lib/home-content";
@@ -121,12 +123,21 @@ export default function RootLayout({
             <ToastProvider>
               <JsonLd data={organizationJsonLd()} />
               <JsonLd data={websiteJsonLd()} />
-              <NavBar />
+              <DashboardSiteChrome>
+                <NavBar />
+              </DashboardSiteChrome>
               <GlobalSearchPalette />
               {children}
+              <DashboardSiteChrome>
+                <PublicPageDiscovery />
+              </DashboardSiteChrome>
               <SearchAnalyticsConsent />
-              <PublicSiteFooter />
-              <MobileTabBar />
+              <DashboardSiteChrome>
+                <PublicSiteFooter />
+              </DashboardSiteChrome>
+              <DashboardSiteChrome>
+                <MobileTabBar />
+              </DashboardSiteChrome>
             </ToastProvider>
           </SearchExperienceProvider>
         </AuthProvider>

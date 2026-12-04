@@ -263,3 +263,50 @@ export function schoolJsonLd(
 
   return { "@context": "https://schema.org", "@graph": graph };
 }
+
+/** College profile JSON-LD (CollegeOrUniversity). */
+export function collegeJsonLd(
+  college: {
+    college_name: string;
+    slug: string;
+    address?: string;
+    city_name?: string;
+    state_name?: string;
+    country_name?: string;
+    phone?: string;
+    email?: string;
+    website?: string;
+    logo_url?: string;
+    cover_image_url?: string;
+    about?: string;
+  },
+  profilePath: string,
+): JsonLd {
+  const url = absoluteUrl(profilePath);
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollegeOrUniversity",
+        "@id": `${url}#college`,
+        name: college.college_name,
+        url,
+        description:
+          college.about?.trim() ||
+          `${college.college_name} — explore courses, admissions, and facilities on ${SITE_NAME}.`,
+        telephone: college.phone || undefined,
+        email: college.email || undefined,
+        sameAs: college.website ? [college.website] : undefined,
+        image: college.cover_image_url || college.logo_url || undefined,
+        logo: college.logo_url || undefined,
+        address: {
+          "@type": "PostalAddress",
+          streetAddress: college.address || undefined,
+          addressLocality: college.city_name,
+          addressRegion: college.state_name,
+          addressCountry: college.country_name,
+        },
+      },
+    ],
+  };
+}

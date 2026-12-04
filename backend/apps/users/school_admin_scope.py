@@ -36,10 +36,11 @@ def school_admin_is_approved(user):
         profile = user.school_admin_profile
     except ObjectDoesNotExist:
         return False
-    return bool(
-        profile.school_id
-        and profile.school.verification_status == "VERIFIED"
-    )
+    if profile.school_id:
+        return profile.school.verification_status == "VERIFIED"
+    if profile.college_id:
+        return profile.college.verification_status == "VERIFIED"
+    return False
 
 
 def institution_admin_is_approved(user):

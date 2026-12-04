@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
-import { blogs, fetchAllPages, geography, schools } from "@/lib/api";
+import { blogs, colleges, fetchAllPages, geography, schools } from "@/lib/api";
+import { collegeProfilePath } from "@/lib/college-urls";
 import { guideList } from "@/lib/guides";
 import { boardListingPath, placeListingPath, schoolDirectoryPath, schoolListPath } from "@/lib/school-urls";
 import { toSeoSlug, withTrailingSlash } from "@/lib/seo-slugs";
@@ -24,6 +25,7 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     { url: loc("/boarding-schools"), changeFrequency: "daily", priority: 0.9 },
     { url: loc("/management-colleges"), changeFrequency: "daily", priority: 0.9 },
     { url: loc("/engineering-colleges"), changeFrequency: "daily", priority: 0.9 },
+    { url: loc("/colleges"), changeFrequency: "weekly", priority: 0.85 },
     { url: loc("/states"), changeFrequency: "weekly", priority: 0.7 },
     { url: loc("/cities"), changeFrequency: "weekly", priority: 0.7 },
     { url: loc(schoolDirectoryPath("day-school")), changeFrequency: "daily", priority: 0.85 },
@@ -131,6 +133,29 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     }
   } catch (error) {
     console.error("Could not load dynamic sitemap entries from the school API.", error);
+  }
+
+  try {
+    const [engineeringPage, managementPage] = await Promise.all([
+      colleges.list({ category: "ENGINEERING", page: 1, page_size: 100 }),
+      colleges.list({ category: "MANAGEMENT", page: 1, page_size: 100 }),
+    ]);
+    const [engineeringRows, managementRows] = await Promise.all([
+      fetchAllPages(engineeringPage, 10_000),
+      fetchAllPages(managementPage, 10_000),
+    ]);
+    const collegeRows = [...engineeringRows, ...managementRows];
+    for (const college of collegeRows) {
+      if (!college.slug) continue;
+      entries.push({
+        url: loc(collegeProfilePath(college.slug, college.categories)),
+        lastModified: lastModified((college as { updated_at?: string }).updated_at),
+        changeFrequency: "weekly",
+        priority: 0.55,
+      });
+    }
+  } catch (error) {
+    console.error("Could not load college profile URLs for the sitemap.", error);
   }
 
   try {

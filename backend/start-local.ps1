@@ -20,6 +20,13 @@ if (-not $python) {
 }
 
 if (-not $python) {
+    $repositoryPython = Join-Path (Split-Path -Parent $PSScriptRoot) ".venv\Scripts\python.exe"
+    if (Test-Path $repositoryPython) {
+        $python = $repositoryPython
+    }
+}
+
+if (-not $python) {
     $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
     if (-not $pythonCommand) {
         throw "Python was not found. Create the backend virtual environment or install Python."

@@ -56,8 +56,12 @@ def _visible_enquiry(user, enquiry_id):
             "school",
             "school__city",
             "school__state",
+            "college",
+            "college__city",
+            "college__state",
             "academic_year",
             "applying_for_grade",
+            "college_program",
             "child",
             "child__current_grade",
             "parent_profile__user",
@@ -105,9 +109,53 @@ def _message_row(message):
     }
 
 
+def _school_payload(school):
+    return {
+        "school_id": str(school.school_id),
+        "school_name": school.school_name,
+        "slug": school.slug,
+        "logo_url": school.school_logo_url,
+        "address": school.address,
+        "phone": school.phone,
+        "email": school.email,
+        "website": school.website,
+        "city_name": school.city.city_name if school.city_id else "",
+        "state_name": school.state.state_name if school.state_id else "",
+    }
+
+
+def _college_payload(college):
+    categories = [
+        assignment.category.category
+        for assignment in college.category_assignments.all()
+        if assignment.category_id
+    ]
+    return {
+        "college_id": str(college.college_id),
+        "college_name": college.college_name,
+        "slug": college.slug,
+        "categories": categories,
+        "logo_url": college.logo_url or "",
+        "address": college.address or "",
+        "phone": college.phone or "",
+        "email": college.email or "",
+        "website": college.website or "",
+        "city_name": college.city.city_name if college.city_id else "",
+        "state_name": college.state.state_name if college.state_id else "",
+    }
+
+
 def _application_row(enquiry, include_detail=False):
-    school = enquiry.school
     child = enquiry.child if enquiry.child_id else None
+    school_payload = None
+    college_payload = None
+    if enquiry.school_id:
+        school_payload = _school_payload(enquiry.school)
+    if enquiry.college_id:
+        college_payload = _college_payload(enquiry.college)
+    program_name = ""
+    if enquiry.college_program_id:
+        program_name = enquiry.college_program.program_name
     row = {
         "enquiry_id": str(enquiry.enquiry_id),
         "enquiry_code": enquiry.enquiry_code,
@@ -117,19 +165,11 @@ def _application_row(enquiry, include_detail=False):
         "created_at": enquiry.created_at,
         "updated_at": enquiry.updated_at,
         "message": enquiry.message,
-        "school": {
-            "school_id": str(school.school_id),
-            "school_name": school.school_name,
-            "slug": school.slug,
-            "logo_url": school.school_logo_url,
-            "address": school.address,
-            "phone": school.phone,
-            "email": school.email,
-            "website": school.website,
-            "city_name": school.city.city_name if school.city_id else "",
-            "state_name": school.state.state_name if school.state_id else "",
-        },
+        "institution_type": "school" if enquiry.school_id else ("college" if enquiry.college_id else ""),
+        "school": school_payload,
+        "college": college_payload,
         "grade_name": enquiry.applying_for_grade.grade_name if enquiry.applying_for_grade_id else "",
+        "program_name": program_name,
         "academic_year": enquiry.academic_year.year_code if enquiry.academic_year_id else "",
         "student_name": child.name if child else enquiry.guest_child_name,
     }
@@ -156,7 +196,19 @@ class ParentApplicationListView(APIView):
             return Response({"detail": "Applications are available to parent accounts."}, status=403)
         enquiries = (
             AdmissionEnquiry.objects.filter(parent_profile=profile)
-            .select_related("school", "school__city", "school__state", "academic_year", "applying_for_grade", "child")
+            .select_related(
+                "school",
+                "school__city",
+                "school__state",
+                "college",
+                "college__city",
+                "college__state",
+                "academic_year",
+                "applying_for_grade",
+                "college_program",
+                "child",
+            )
+            .prefetch_related("college__category_assignments__category")
             .order_by("-updated_at")
         )
         status_filter = request.query_params.get("status")

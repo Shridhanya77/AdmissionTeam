@@ -247,7 +247,7 @@ export async function authRequest<T>(path: string, init: RequestInit = {}): Prom
 // ---------- Auth (JWT, SimpleJWT w/ rotation enabled on BE) ----------
 export type LoginChallenge =
   | { access: string; refresh: string }
-  | { otp_required: true; purpose: "login" | "register"; email?: string };
+  | { otp_required: true; purpose: "login" | "register"; email?: string; debug_code?: string };
 
 export const auth = {
   obtain: (username: string, password: string, cfTurnstileToken = "") =>
@@ -261,7 +261,7 @@ export const auth = {
       body: JSON.stringify(payload),
     }),
   resendOtp: (payload: { email: string; purpose: "register" | "login" | "password_reset" }) =>
-    request<{ detail: string }>("/auth/otp/resend/", {
+    request<{ detail: string; purpose?: string; debug_code?: string }>("/auth/otp/resend/", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
@@ -1477,6 +1477,7 @@ export type ReviewListItem = {
   college_id: string | null;
   college_name: string | null;
   college_slug: string | null;
+  college_categories?: ("ENGINEERING" | "MANAGEMENT")[];
   institution_type: "SCHOOL" | "COLLEGE";
   school_image_url?: string;
   school_logo_url?: string;
@@ -2052,8 +2053,13 @@ export type ParentDashboardData = {
     shortlist_id: string;
     note: string;
     created_at: string;
-    school_id: string;
-    school_name: string;
+    institution_type?: "school" | "college";
+    school_id?: string;
+    school_name?: string;
+    college_id?: string;
+    college_name?: string;
+    categories?: ("ENGINEERING" | "MANAGEMENT")[];
+    logo_url?: string;
     slug: string;
     verification_status: VerificationStatus;
     city_name: string;
@@ -2300,6 +2306,20 @@ export const dashboards = {
       method: "DELETE",
       body: JSON.stringify({ school_id: schoolId }),
     }),
+  collegeShortlistStatus: (collegeId: string) =>
+    authRequest<{ saved: boolean }>(
+      `/dashboards/parent/shortlist/?college_id=${encodeURIComponent(collegeId)}`,
+    ),
+  saveCollegeShortlist: (collegeId: string) =>
+    authRequest<{ saved: boolean; shortlist_id?: string }>("/dashboards/parent/shortlist/", {
+      method: "POST",
+      body: JSON.stringify({ college_id: collegeId }),
+    }),
+  removeCollegeShortlist: (collegeId: string) =>
+    authRequest<{ saved: boolean }>("/dashboards/parent/shortlist/", {
+      method: "DELETE",
+      body: JSON.stringify({ college_id: collegeId }),
+    }),
   admin: () => authRequest<AdminDashboardData>("/dashboards/admin/"),
   staffAdmin: () => authRequest<StaffAdminDashboardData>("/dashboards/staff-admin/"),
 };
@@ -2433,10 +2453,12 @@ export type ParentApplication = {
   enquiry_code: string;
   application_status: ApplicationStatus;
   application_status_label: string;
+  institution_type?: "school" | "college" | "";
   created_at: string;
   updated_at: string;
   message: string;
   grade_name: string;
+  program_name?: string;
   academic_year: string;
   student_name: string;
   school: {
@@ -2450,7 +2472,20 @@ export type ParentApplication = {
     website: string;
     city_name: string;
     state_name: string;
-  };
+  } | null;
+  college: {
+    college_id: string;
+    college_name: string;
+    slug: string;
+    categories: ("ENGINEERING" | "MANAGEMENT")[];
+    logo_url: string;
+    address: string;
+    phone: string;
+    email: string;
+    website: string;
+    city_name: string;
+    state_name: string;
+  } | null;
   student?: {
     name: string;
     date_of_birth: string | null;

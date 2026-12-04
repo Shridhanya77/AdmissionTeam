@@ -5,7 +5,7 @@ from rest_framework import status, viewsets, permissions, filters
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
-from config.pagination import SchoolDirectoryPagination
+from config.pagination import CollegeProgramPagination, SchoolDirectoryPagination
 
 from .querysets import public_college_queryset
 from .models import (
@@ -283,6 +283,14 @@ class CollegeViewSet(viewsets.ReadOnlyModelViewSet):
         return Response(serializer.data)
 
 
+class CollegeProgramOrderingFilter(filters.OrderingFilter):
+    def get_ordering(self, request, queryset, view):
+        ordering = super().get_ordering(request, queryset, view)
+        if not ordering or any(field.lstrip("-") == "program_id" for field in ordering):
+            return ordering
+        return (*ordering, "program_id")
+
+
 class CollegeProgramViewSet(viewsets.ReadOnlyModelViewSet):
     """
     Public catalogue of college programs & degrees with filters by institution, degree, and level.
@@ -292,12 +300,13 @@ class CollegeProgramViewSet(viewsets.ReadOnlyModelViewSet):
         institution__in=public_college_queryset(),
     ).select_related("institution")
     serializer_class = CollegeProgramSerializer
+    pagination_class = CollegeProgramPagination
     permission_classes = [permissions.AllowAny]
-    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, CollegeProgramOrderingFilter]
     filterset_fields = ["institution", "degree_type", "degree_level", "institution__categories__category"]
     search_fields = ["program_name", "specialization", "accepted_exams", "institution__college_name"]
     ordering_fields = ["sort_order", "annual_tuition_fee", "duration_years"]
-    ordering = ["sort_order", "program_name"]
+    ordering = ["sort_order", "program_name", "program_id"]
 
 
 class CollegePlacementViewSet(viewsets.ReadOnlyModelViewSet):
