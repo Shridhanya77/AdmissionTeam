@@ -27,27 +27,41 @@ const nextConfig = {
     ],
   },
   async redirects() {
-    // Canonical host: every public URL is served from https://www.<domain>/… so
-    // the apex domain permanently redirects to the `www.` host.
-    return [
+    const isPlatformHost =
+      siteHost.endsWith(".vercel.app") ||
+      siteHost.endsWith(".railway.app") ||
+      siteHost === "localhost" ||
+      siteHost === "127.0.0.1";
+
+    const redirects = [
       {
         source: "/universities/:path*",
         destination: "/",
         permanent: true,
       },
-      {
-        source: "/media/schools/:filename*",
-        has: [{ type: "host", value: siteHost }],
-        destination: `https://www.${siteHost}/media/schools/:filename*`,
-        permanent: true,
-      },
-      {
-        source: "/:path((?!media/schools/).*)",
-        has: [{ type: "host", value: siteHost }],
-        destination: `https://www.${siteHost}/:path*/`,
-        permanent: true,
-      },
     ];
+
+    // Only custom domains (admissionteam.com) should force www.
+    // *.vercel.app has no working www certificate, so that redirect takes the
+    // production site offline.
+    if (!isPlatformHost) {
+      redirects.push(
+        {
+          source: "/media/schools/:filename*",
+          has: [{ type: "host", value: siteHost }],
+          destination: `https://www.${siteHost}/media/schools/:filename*`,
+          permanent: true,
+        },
+        {
+          source: "/:path((?!media/schools/).*)",
+          has: [{ type: "host", value: siteHost }],
+          destination: `https://www.${siteHost}/:path*/`,
+          permanent: true,
+        },
+      );
+    }
+
+    return redirects;
   },
   async rewrites() {
     return [];
