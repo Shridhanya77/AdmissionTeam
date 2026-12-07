@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { LayoutGrid, List, MapPin } from "lucide-react";
 import SchoolShortlistButton from "@/components/SchoolShortlistButton";
@@ -155,6 +155,7 @@ export default function CategoryListing({
   lockPlace = false,
 }: CategoryListingProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const initial = useMemo(() => {
     const applied = readApplied(searchParams);
@@ -210,6 +211,27 @@ export default function CategoryListing({
       wroteUrl.current = true;
       return;
     }
+    if (lockPlace) {
+      const params = new URLSearchParams();
+      if (applied.gender) params.set("gender", applied.gender);
+      if (applied.boardId) params.set("board", applied.boardId);
+      if (applied.gradeId) params.set("grade", applied.gradeId);
+      if (applied.schoolTypeId) params.set("boarding", applied.schoolTypeId);
+      if (applied.degreeType) params.set("degree", applied.degreeType);
+      if (applied.specialization) params.set("specialization", applied.specialization);
+      if (applied.entranceExam) params.set("exam", applied.entranceExam);
+      if (applied.accreditation) params.set("accreditation", applied.accreditation);
+      if (applied.minFee) params.set("min_fee", applied.minFee);
+      if (applied.maxFee) params.set("max_fee", applied.maxFee);
+      if (applied.query) params.set("q", applied.query);
+      if (applied.ordering !== "school_name") params.set("sort", applied.ordering);
+      if (applied.page > 1) params.set("page", String(applied.page));
+      const query = params.toString();
+      if (query !== searchParams.toString()) {
+        router.replace(`${pathname}${query ? `?${query}` : ""}`, { scroll: false });
+      }
+      return;
+    }
     const pathFilters: Record<string, string> = {};
     const state = states.find((item) => item.state_id === applied.stateId);
     const city = cities.find((item) => item.city_id === applied.cityId);
@@ -249,7 +271,7 @@ export default function CategoryListing({
     if (applied.ordering !== "school_name") pathFilters.sort = applied.ordering;
     if (applied.page > 1) pathFilters.page = String(applied.page);
     router.replace(schoolDirectoryFilteredPath(pathFilters), { scroll: false });
-  }, [applied, router, lockPlace, states, cities, boards, grades, schoolTypes]);
+  }, [applied, router, pathname, searchParams, lockPlace, states, cities, boards, grades, schoolTypes]);
 
   useEffect(() => {
     let cancelled = false;

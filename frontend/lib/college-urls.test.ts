@@ -7,12 +7,19 @@ import {
 } from "@/lib/college-urls";
 
 describe("college directory URLs", () => {
-  it("uses readable category and filter path segments", () => {
+  it("uses state and city slugs before the college category", () => {
     expect(collegeDirectoryPath("ENGINEERING")).toBe("/colleges/engineering/");
     expect(collegeDirectoryPath("MANAGEMENT")).toBe("/colleges/management/");
     expect(collegeDirectoryPath()).toBe("/colleges/");
+    expect(collegeDirectoryPath("ENGINEERING", { state: "Karnataka" }))
+      .toBe("/karnataka/colleges/engineering/");
     expect(collegeDirectoryPath("ENGINEERING", { state: "Karnataka", city: "Bengaluru" }))
-      .toBe("/colleges/engineering/filter/state/karnataka/city/bengaluru/");
+      .toBe("/karnataka/bengaluru/colleges/engineering/");
+    expect(collegeDirectoryPath("ENGINEERING", {
+      state: "Karnataka",
+      city: "Bengaluru",
+      course: "BTECH",
+    })).toBe("/karnataka/bengaluru/colleges/engineering/filter/course/btech/");
   });
 
   it("converts legacy category query filters into path segments", () => {

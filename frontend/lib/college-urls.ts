@@ -13,9 +13,20 @@ export function collegeDirectoryPath(
   category?: CollegeCategory | null,
   filters: Record<string, string | undefined> = {},
 ): string {
-  const segments = category ? ["colleges", category.toLowerCase()] : ["colleges"];
+  const state = filters.state || filters.state_slug;
+  const city = filters.city || filters.city_slug;
+  const segments = state
+    ? [toSeoSlug(state), ...(city ? [toSeoSlug(city)] : []), "colleges"]
+    : ["colleges"];
+  if (category) segments.push(category.toLowerCase());
   const filtersPath = Object.entries(filters)
-    .filter((entry): entry is [string, string] => Boolean(entry[1]))
+    .filter((entry): entry is [string, string] => {
+      const [key, value] = entry;
+      if (!value) return false;
+      if (state && ["state", "state_slug"].includes(key)) return false;
+      if (state && city && ["city", "city_slug"].includes(key)) return false;
+      return true;
+    })
     .flatMap(([key, value]) => {
       const filterKey = toSeoSlug(key);
       const filterValue = filterKey === "ordering" && value.startsWith("-")

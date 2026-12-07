@@ -438,6 +438,45 @@ function collegeCategoryFromSegment(
   return null;
 }
 
+type CollegeDirectoryRoute = {
+  category: "ENGINEERING" | "MANAGEMENT";
+  stateSlug?: string;
+  citySlug?: string;
+  filterSegments: string[];
+};
+
+function parseCollegeDirectoryRoute(segments: string[]): CollegeDirectoryRoute | null {
+  const categoryAt = (index: number) => {
+    if (segments[index] === "engineering") return "ENGINEERING";
+    if (segments[index] === "management") return "MANAGEMENT";
+    return null;
+  };
+  if (segments[0] === "colleges") {
+    const category = categoryAt(1);
+    return category
+      ? { category, filterSegments: segments.slice(2) }
+      : null;
+  }
+  if (segments[1] === "colleges") {
+    const category = categoryAt(2);
+    return category
+      ? { category, stateSlug: segments[0], filterSegments: segments.slice(3) }
+      : null;
+  }
+  if (segments[2] === "colleges") {
+    const category = categoryAt(3);
+    return category
+      ? {
+          category,
+          stateSlug: segments[0],
+          citySlug: segments[1],
+          filterSegments: segments.slice(4),
+        }
+      : null;
+  }
+  return null;
+}
+
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const segments = params.segments ?? [];
   const enquiryRoute = segments[segments.length - 1]?.toLowerCase() === "enquiry";
@@ -480,6 +519,31 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
       return unavailableMetadata("College profile | AdmissionTeam");
     }
   }
+  const collegeDirectoryRoute = parseCollegeDirectoryRoute(segments);
+  if (collegeDirectoryRoute) {
+    const filterValues = pathFilterValues([
+      "colleges",
+      collegeDirectoryRoute.category.toLowerCase(),
+      ...collegeDirectoryRoute.filterSegments,
+    ]);
+    const stateSlug = collegeDirectoryRoute.stateSlug || filterValues.state || filterValues.state_slug;
+    const citySlug = collegeDirectoryRoute.citySlug || filterValues.city || filterValues.city_slug;
+    const filters = { ...filterValues };
+    if (stateSlug) filters.state = stateSlug;
+    if (citySlug) filters.city = citySlug;
+    const categoryLabel = collegeDirectoryRoute.category === "ENGINEERING" ? "Engineering" : "Management";
+    const locationLabel = citySlug
+      ? ` in ${readableFilterValue(citySlug)}${stateSlug ? `, ${readableFilterValue(stateSlug)}` : ""}`
+      : stateSlug
+        ? ` in ${readableFilterValue(stateSlug)}`
+        : " in India";
+    return pageMetadata({
+      title: `${categoryLabel} Colleges${locationLabel} | AdmissionTeam`,
+      description: `Explore ${categoryLabel.toLowerCase()} colleges${locationLabel}, compare published details, courses, and admissions.`,
+      path: collegeDirectoryPath(collegeDirectoryRoute.category, filters),
+      keywords: [`${categoryLabel.toLowerCase()} colleges`, ...(citySlug ? [citySlug] : []), ...(stateSlug ? [stateSlug] : [])],
+    });
+  }
   if (segments[0] === "colleges" && segments[1] === "city" && segments.length === 4) {
     const citySlug = segments[3] ?? "";
     return pageMetadata({
@@ -487,15 +551,6 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
       description: "Explore engineering and management colleges in this city.",
       path: collegeCityPath(segments[2] ?? "", citySlug),
       keywords: ["colleges by city", citySlug],
-    });
-  }
-  if (segments[0] === "colleges" && ["engineering", "management"].includes(segments[1] ?? "")) {
-    const category = segments[1] === "engineering" ? "Engineering" : "Management";
-    return pageMetadata({
-      title: `${category} Colleges in India | AdmissionTeam`,
-      description: `Explore ${category.toLowerCase()} colleges, compare published details, courses, and admissions.`,
-      path: `/${segments.join("/")}/`,
-      keywords: [`${category.toLowerCase()} colleges`, "colleges in India"],
     });
   }
   if (segments[0] === "schools" && segments[1] === "filter") {
@@ -812,22 +867,28 @@ export default async function LocationRoute({ params, searchParams }: Props) {
     if (!city) notFound();
     redirect(collegeCityPath(state.slug || state.state_name, city.slug || city.city_name));
   }
-  if (segments[0] === "colleges" && ["engineering", "management"].includes(segments[1] ?? "")) {
-    const category = segments[1] === "engineering" ? "ENGINEERING" : "MANAGEMENT";
-    const filterValues = pathFilterValues(segments);
+  const collegeDirectoryRoute = parseCollegeDirectoryRoute(segments);
+  if (collegeDirectoryRoute) {
+    const category = collegeDirectoryRoute.category;
+    const filterSegments = collegeDirectoryRoute.filterSegments;
+    const filterValues = pathFilterValues([
+      "colleges",
+      category.toLowerCase(),
+      ...filterSegments,
+    ]);
     const allowedFilters = new Set([
       "state", "state_slug", "city", "city_slug", "search", "course", "ownership",
       "affiliation", "accreditation", "entrance_exam", "min_fee", "max_fee",
       "ordering", "page", "page_size",
     ]);
     if (
-      (segments.length > 2 && segments[2] !== "filter")
-      || (segments.length > 3 && (segments.length - 3) % 2 !== 0)
+      (filterSegments.length > 0 && filterSegments[0] !== "filter")
+      || (filterSegments.length > 1 && (filterSegments.length - 1) % 2 !== 0)
       || Object.keys(filterValues).some((key) => !allowedFilters.has(key))
     ) notFound();
 
-    const stateValue = filterValues.state || filterValues.state_slug;
-    const cityValue = filterValues.city || filterValues.city_slug;
+    const stateValue = collegeDirectoryRoute.stateSlug || filterValues.state || filterValues.state_slug;
+    const cityValue = collegeDirectoryRoute.citySlug || filterValues.city || filterValues.city_slug;
     let selectedState: StateListItem | undefined;
     let selectedCity: CityListItem | undefined;
     if (stateValue) {
@@ -853,6 +914,18 @@ export default async function LocationRoute({ params, searchParams }: Props) {
         selectedState = stateRows.find((item) => item.state_id === selectedCity?.state_id);
       }
     }
+
+    const canonicalFilters = { ...filterValues };
+    delete canonicalFilters.state;
+    delete canonicalFilters.state_slug;
+    delete canonicalFilters.city;
+    delete canonicalFilters.city_slug;
+    const canonicalPath = collegeDirectoryPath(category, {
+      ...canonicalFilters,
+      ...(selectedState ? { state: selectedState.slug || selectedState.state_name } : {}),
+      ...(selectedCity ? { city: selectedCity.slug || selectedCity.city_name } : {}),
+    });
+    if (requestedListingPath(segments) !== canonicalPath) redirect(canonicalPath);
 
     const readable = (key: string) => readableFilterValue(filterValues[key] ?? "");
     const courseSlug = filterValues.course;
@@ -904,12 +977,15 @@ export default async function LocationRoute({ params, searchParams }: Props) {
       page_size: pageSize,
     };
     const label = category === "ENGINEERING" ? "Engineering" : "Management";
+    const location = [selectedCity?.city_name, selectedState?.state_name].filter(Boolean).join(", ");
+    const listingTitle = `${label} Colleges${location ? ` in ${location}` : ""}`;
+    const listingScope = location ? `in ${location}` : "across India";
     return (
       <CollegeDirectory
         category={category}
-        title={`Discover ${label} Colleges`}
-        intro={`Explore ${label.toLowerCase()} colleges across India, compare courses, understand published fees and find the right institution.`}
-        emptyLabel={`No verified ${label.toLowerCase()} colleges are published yet.`}
+        title={listingTitle}
+        intro={`Explore ${label.toLowerCase()} colleges ${listingScope}, compare courses, understand published fees and find the right institution.`}
+        emptyLabel={`No verified ${label.toLowerCase()} colleges are published ${listingScope}.`}
         image={category === "ENGINEERING" ? "/branding/category-engineering.jpg" : "/branding/category-management.jpg"}
         initialFilters={initialFilters}
       />
