@@ -3,7 +3,15 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.filters import SearchFilter, OrderingFilter
-from django.db.models import Count, Q
+from django.db.models import Count, Q, OuterRef, Subquery, Value, IntegerField
+
+
+from django.db.models import Count, Q, OuterRef, Subquery, Value, IntegerField
+from django.db.models.functions import Coalesce
+
+from apps.schools.models import School
+from apps.colleges.models import College
+
 
 from apps.schools.querysets import featured_visibility_q, publicly_listed_school_q
 from config.pagination import (
@@ -58,28 +66,62 @@ def city_queryset_with_directory_counts(queryset):
 
 
 def state_queryset_with_directory_counts(queryset):
-    verified_colleges = Q(
-        colleges__status=True,
-        colleges__verification_status="VERIFIED",
-    )
-    public_schools = publicly_listed_school_q("schools")
+    def school_count_query(boarding_only=False):
+        schools = School.objects.filter(
+            state_id=OuterRef("pk")
+        ).filter(
+            publicly_listed_school_q()
+        )
+
+        if boarding_only:
+            schools = schools.filter(
+                institution_category="BOARDING_SCHOOL"
+            )
+
+        return (
+            schools.order_by()
+            .values("state_id")
+            .annotate(total=Count("pk", distinct=True))
+            .values("total")[:1]
+        )
+
+    def college_count_query(category=None):
+        colleges = College.objects.filter(
+            state_id=OuterRef("pk"),
+            status=True,
+            verification_status="VERIFIED",
+        )
+
+        if category:
+            colleges = colleges.filter(
+                categories__category=category
+            )
+
+        return (
+            colleges.order_by()
+            .values("state_id")
+            .annotate(total=Count("pk", distinct=True))
+            .values("total")[:1]
+        )
+
+    def safe_count(subquery):
+        return Coalesce(
+            Subquery(subquery, output_field=IntegerField()),
+            Value(0),
+            output_field=IntegerField(),
+        )
+
     return queryset.annotate(
-        schools_count=Count("schools", filter=public_schools, distinct=True),
-        boarding_schools_count=Count(
-            "schools",
-            filter=public_schools & Q(schools__institution_category="BOARDING_SCHOOL"),
-            distinct=True,
+        schools_count=safe_count(school_count_query()),
+        boarding_schools_count=safe_count(
+            school_count_query(boarding_only=True)
         ),
-        colleges_count=Count("colleges", filter=verified_colleges, distinct=True),
-        engineering_colleges_count=Count(
-            "colleges",
-            filter=verified_colleges & Q(colleges__categories__category="ENGINEERING"),
-            distinct=True,
+        colleges_count=safe_count(college_count_query()),
+        engineering_colleges_count=safe_count(
+            college_count_query("ENGINEERING")
         ),
-        management_colleges_count=Count(
-            "colleges",
-            filter=verified_colleges & Q(colleges__categories__category="MANAGEMENT"),
-            distinct=True,
+        management_colleges_count=safe_count(
+            college_count_query("MANAGEMENT")
         ),
     )
 
