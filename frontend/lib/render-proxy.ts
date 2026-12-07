@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const RAILWAY_API_BASE = "https://soothing-prosperity-production-608334f2.up.railway.app/api";
+const DEFAULT_API_BASE = "https://admissionteam-backend.onrender.com/api";
 
 const DROPPED_REQUEST_HEADERS = new Set([
   "host",
@@ -15,7 +15,7 @@ const DROPPED_REQUEST_HEADERS = new Set([
 
 export function renderOrigin(): string {
   const configured = process.env.NEXT_PUBLIC_API_BASE?.trim();
-  const base = configured || RAILWAY_API_BASE;
+  const base = configured || DEFAULT_API_BASE;
   return base.replace(/\/+$/, "").replace(/\/api$/i, "");
 }
 

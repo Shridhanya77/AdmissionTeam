@@ -1,10 +1,10 @@
 // Central AdmissionTeam DRF API client — single source of truth
 import { getSearchAnalyticsConsent } from "@/lib/search-analytics";
 
-const RAILWAY_API_BASE = "https://soothing-prosperity-production-608334f2.up.railway.app/api";
+const DEFAULT_API_BASE = "https://admissionteam-backend.onrender.com/api";
 const configuredApiBase = process.env.NEXT_PUBLIC_API_BASE?.trim();
 
-export const API_BASE = (configuredApiBase || RAILWAY_API_BASE).replace(/\/+$/, "");
+export const API_BASE = (configuredApiBase || DEFAULT_API_BASE).replace(/\/+$/, "");
 const API_PATH = new URL(API_BASE).pathname.replace(/\/+$/, "");
 
 /** Map DRF absolute or alternate-host pagination links onto the configured API base. */
