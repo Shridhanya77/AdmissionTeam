@@ -968,6 +968,27 @@
   border-radius: 14px;
 }
 
+.at-listing__hero .at-listing__read-more {
+  max-width: none;
+  margin: 14px 0 0;
+  padding: 0;
+}
+
+.at-listing__hero .at-listing__read-more .read-more {
+  padding: 0;
+  color: #fff;
+  background: transparent;
+  border: 0;
+}
+
+.at-listing__hero .at-listing__read-more .read-more > p {
+  max-width: 680px;
+}
+
+.at-listing__hero .at-listing__read-more .read-more > button {
+  color: #ffd2a8;
+}
+
 .at-listing__filter-head button,
 .at-listing__pages button,
 .at-listing__view button,

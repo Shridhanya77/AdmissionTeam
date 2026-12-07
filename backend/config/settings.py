@@ -170,7 +170,7 @@ UNFOLD = {
             "title": "INSTITUTION MANAGEMENT",
             "separator": True,
             "items": [
-                {"title": "All Institutions", "icon": "school", "link": "/admin/schools/school/"},
+                {"title": "All Institutions", "icon": "school", "link": "/admin/institutions/"},
                 {"title": "Colleges", "icon": "account_balance", "link": "/admin/colleges/college/"},
                 {"title": "College Programs", "icon": "menu_book", "link": "/admin/colleges/collegeprogram/"},
             ],

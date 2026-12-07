@@ -260,7 +260,11 @@ export default function ShortlistPanel({
                     : "Not Available";
                 const href = item.institution_type === "school"
                   ? schoolHref(item)
-                  : collegeProfilePath(item.slug);
+                  : collegeProfilePath({
+                    slug: item.slug,
+                    state_slug: college?.state_slug ?? item.state_slug,
+                    city_slug: college?.city_slug ?? item.city_slug,
+                  });
                 const typeLabel = item.institution_type === "school"
                   ? "School"
                   : item.categories.length

@@ -9,3 +9,26 @@ body {
   background: var(--admissionteam-ivory);
   color: var(--admissionteam-charcoal);
 }
+
+#nav-sidebar #nav-sidebar-inner a:not(.active),
+#nav-sidebar #nav-sidebar-inner a:not(.active) * {
+  color: #334155;
+}
+
+#nav-sidebar #nav-sidebar-inner a:not(.active):hover,
+#nav-sidebar #nav-sidebar-inner a:not(.active):hover * {
+  color: #fff;
+}
+
+#nav-sidebar #nav-sidebar-inner a:not(.active):hover {
+  background: #0b5f8a;
+}
+
+#nav-sidebar #nav-sidebar-inner a.active,
+#nav-sidebar #nav-sidebar-inner a.active * {
+  color: #fff;
+}
+
+#nav-sidebar #nav-sidebar-inner a.active {
+  background: #0b5f8a;
+}

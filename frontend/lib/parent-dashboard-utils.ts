@@ -21,7 +21,12 @@ export function shortlistItemName(item: ShortlistItem): string {
 
 export function shortlistItemHref(item: ShortlistItem): string {
   if (item.institution_type === "college" || item.college_id) {
-    return collegeProfilePath(item.slug);
+    return collegeProfilePath({
+      slug: item.slug,
+      college_name: item.college_name,
+      state_slug: item.state_slug,
+      city_slug: item.city_slug,
+    });
   }
   return schoolProfilePathFromSlugs({
     countrySlug: item.country_slug ?? "india",
@@ -29,6 +34,7 @@ export function shortlistItemHref(item: ShortlistItem): string {
     citySlug: item.city_slug ?? "",
     localitySlug: item.location_slug,
     schoolSlug: item.slug,
+    schoolName: item.school_name,
     schoolTypes: item.school_types_detail ?? [],
   });
 }

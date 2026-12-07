@@ -17,7 +17,9 @@ class CollegeListSerializer(serializers.ModelSerializer):
     categories = serializers.SerializerMethodField()
     country_name = serializers.CharField(source="country.country_name", read_only=True)
     state_name = serializers.CharField(source="state.state_name", read_only=True)
+    state_slug = serializers.CharField(source="state.slug", read_only=True)
     city_name = serializers.CharField(source="city.city_name", read_only=True)
+    city_slug = serializers.CharField(source="city.slug", read_only=True)
     ownership_display = serializers.SerializerMethodField()
     average_rating = serializers.FloatField(read_only=True, allow_null=True)
     review_count = serializers.IntegerField(read_only=True)
@@ -41,8 +43,10 @@ class CollegeListSerializer(serializers.ModelSerializer):
             "country_name",
             "state_id",
             "state_name",
+            "state_slug",
             "city_id",
             "city_name",
+            "city_slug",
             "address",
             "phone",
             "email",

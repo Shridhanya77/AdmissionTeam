@@ -69,6 +69,51 @@ class UnfoldAdminConfigurationTests(SimpleTestCase):
         self.assertIn("admissionteam-unfold.css", unfold["STYLES"][0])
         self.assertIn("SIDEBAR", unfold)
 
+    def test_sidebar_link_colors_are_readable_in_unfold(self):
+        css_path = finders.find("admin/css/admissionteam-unfold.css")
+        self.assertIsNotNone(css_path)
+        source = Path(css_path).read_text(encoding="utf-8")
+        self.assertIn("#nav-sidebar #nav-sidebar-inner a:not(.active)", source)
+        self.assertIn("color: #334155", source)
+
+
+class InstitutionSelectorTests(TestCase):
+    def test_platform_admin_sees_school_and_college_choices(self):
+        from apps.users.models import User
+
+        super_admin = User.objects.create_user(
+            username="institution-selector-admin",
+            password="test-password",
+            role=User.ROLE_SUPER_ADMIN,
+            is_staff=True,
+            is_superuser=True,
+        )
+        self.client.force_login(super_admin)
+
+        response = self.client.get("/admin/institutions/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Choose an institution type")
+        self.assertContains(response, "Schools")
+        self.assertContains(response, "Colleges")
+        self.assertContains(response, "/admin/schools/school/")
+        self.assertContains(response, "/admin/colleges/college/")
+
+    def test_school_admin_cannot_open_institution_selector(self):
+        from apps.users.models import User
+
+        school_admin = User.objects.create_user(
+            username="institution-selector-school-admin",
+            password="test-password",
+            role=User.ROLE_SCHOOL_ADMIN,
+            is_staff=True,
+        )
+        self.client.force_login(school_admin)
+
+        response = self.client.get("/admin/institutions/")
+
+        self.assertIn(response.status_code, (302, 403))
+
 
 class PhaseTwoDashboardTests(TestCase):
     def test_dashboard_reports_database_driven_phase_two_metrics(self):

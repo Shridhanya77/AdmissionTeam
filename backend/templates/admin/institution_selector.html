@@ -1,0 +1,23 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<div id="content-main">
+  <section class="be-welcome">
+    <div>
+      <p class="be-welcome__kicker">Institution management</p>
+      <h2>Choose an institution type</h2>
+      <p>Open the school or college directory to review and manage institutions.</p>
+    </div>
+    <div class="be-welcome__actions">
+      <a href="{{ school_url }}">
+        <strong>Schools</strong>
+        <span>View and manage schools</span>
+      </a>
+      <a href="{{ college_url }}">
+        <strong>Colleges</strong>
+        <span>View and manage colleges</span>
+      </a>
+    </div>
+  </section>
+</div>
+{% endblock %}

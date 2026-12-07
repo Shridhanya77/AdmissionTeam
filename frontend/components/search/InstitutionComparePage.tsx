@@ -57,7 +57,7 @@ function institutionLocation(institution: InstitutionRef) {
 function institutionHref(institution: InstitutionRef) {
   return institution.type === "school"
     ? schoolListPath(institution.item)
-    : collegeProfilePath(institution.item.slug);
+    : collegeProfilePath(institution.item);
 }
 
 function institutionImage(institution: InstitutionRef) {

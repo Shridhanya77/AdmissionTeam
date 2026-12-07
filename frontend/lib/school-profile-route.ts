@@ -13,11 +13,12 @@ function profileCategory(segments: string[]): ProfileCategory | null {
 }
 
 /**
- * Canonical school profile path: /{country}/{state}/{city}/{school}/ — the
+ * Canonical school profile path: /{state}/{city}/school/{slug}/ — the
  * school type is never a path segment, so day and boarding schools share one
- * shape. Legacy typed forms are still parsed so they can redirect:
+ * shape. Legacy forms are still parsed so they can redirect:
  * - /boarding-schools/{country}/{state}/{school}/
  * - /day-schools/{country}/{state}/{city}/{school}/
+ * - /{country}/{state}/{city}/{school}/
  * - Legacy school-first: /{school}/{city}/{state}/{country}/ or /{school}/{locality}/{city}/{state}/{country}/
  */
 export function profileSegmentsWithoutTypeSuffix(segments: string[]): string[] {
@@ -34,6 +35,9 @@ export function profileSegmentsWithoutTypeSuffix(segments: string[]): string[] {
 export function schoolSlugFromProfileSegments(segments: string[]): string | null {
   const normalized = profileSegmentsWithoutTypeSuffix(segments);
   const category = profileCategory(normalized);
+  if (normalized.length === 4 && toSeoSlug(normalized[2] ?? "") === "school") {
+    return toSeoSlug(normalized[3] ?? "") || null;
+  }
   if (
     (category === "boarding-schools" && normalized.length === 4) ||
     (category === "day-schools" && normalized.length === 5)
@@ -58,10 +62,18 @@ export function isSchoolProfileSegmentPath(segments: string[]): boolean {
   return schoolSlugFromProfileSegments(segments) !== null;
 }
 
-/** Geography encoded in a profile URL, or null for place-first legacy URLs. */
+/** Geography encoded in a profile URL, or null for legacy school-first URLs. */
 export function schoolFirstProfileGeo(segments: string[]) {
   const normalized = profileSegmentsWithoutTypeSuffix(segments);
   const category = profileCategory(normalized);
+  if (normalized.length === 4 && toSeoSlug(normalized[2] ?? "") === "school") {
+    return {
+      localitySlug: null as string | null,
+      citySlug: toSeoSlug(normalized[1] ?? ""),
+      stateSlug: toSeoSlug(normalized[0] ?? ""),
+      countrySlug: null as string | null,
+    };
+  }
   if (category === "boarding-schools" && normalized.length === 4) {
     return {
       localitySlug: null as string | null,
@@ -106,7 +118,7 @@ export function schoolGeographyMatchesProfilePath(
   const geo = schoolFirstProfileGeo(segments);
   if (!geo) return true;
 
-  if (toSeoSlug(school.country_detail.slug) !== geo.countrySlug) return false;
+  if (geo.countrySlug && toSeoSlug(school.country_detail.slug) !== geo.countrySlug) return false;
   if (toSeoSlug(school.state_detail.slug) !== geo.stateSlug) return false;
   if (geo.citySlug && toSeoSlug(school.city_detail.slug) !== geo.citySlug) return false;
 

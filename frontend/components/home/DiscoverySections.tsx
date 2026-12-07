@@ -45,7 +45,7 @@ type SpotlightInstitution = {
 };
 
 function collegeSpotlightPath(college: CollegeListItem): string {
-  return collegeProfilePath(college.slug);
+  return collegeProfilePath(college);
 }
 
 function streamCards(

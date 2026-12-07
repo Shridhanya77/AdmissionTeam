@@ -2,6 +2,13 @@ import { toSeoSlug } from "@/lib/seo-slugs";
 
 export type CollegeCategory = "ENGINEERING" | "MANAGEMENT";
 
+export type CollegeProfilePathFields = {
+  slug: string;
+  college_name?: string;
+  state_slug?: string | null;
+  city_slug?: string | null;
+};
+
 export function collegeDirectoryPath(
   category?: CollegeCategory | null,
   filters: Record<string, string | undefined> = {},
@@ -32,11 +39,18 @@ export function legacyCollegeDirectoryRedirect(
   return collegeDirectoryPath(category, filters);
 }
 
-/** Public profile URL for a college based on its assigned categories. */
-export function collegeProfilePath(slug: string): string {
+/** Public profile URL for a college based on its location and slug. */
+export function collegeProfilePath(college: string | CollegeProfilePathFields): string {
+  if (typeof college === "string") {
+    return `/colleges/${toSeoSlug(college)}/`;
+  }
+  const slug = toSeoSlug(college.slug || college.college_name || "");
+  if (college.state_slug && college.city_slug) {
+    return `/${toSeoSlug(college.state_slug)}/${toSeoSlug(college.city_slug)}/college/${slug}/`;
+  }
   return `/colleges/${slug}/`;
 }
 
 export function collegeCityPath(stateSlug: string, citySlug: string): string {
-  return `/colleges/city/${toSeoSlug(stateSlug)}/${toSeoSlug(citySlug)}/`;
+  return `/${toSeoSlug(stateSlug)}/${toSeoSlug(citySlug)}/colleges/`;
 }

@@ -400,6 +400,9 @@ export default function CollegeDirectory({
               <p className="at-kicker">College discovery, made clearer</p>
               <h1>{title}</h1>
               <p>{intro}</p>
+              <div className="at-listing__read-more">
+                <ReadMore text={readMoreText} title={`About ${title}`} limit={190} />
+              </div>
             </div>
             <div className="at-college-directory__hero-image">
               <Image src={image} alt="" width={900} height={600} priority />
@@ -408,9 +411,6 @@ export default function CollegeDirectory({
           </div>
         </div>
       </header>
-      <div className="at-listing__read-more">
-        <ReadMore text={readMoreText} title={`About ${title}`} limit={190} />
-      </div>
       <div className="at-listing__layout">
         {filtersOpen && (
           <button
@@ -609,7 +609,7 @@ export default function CollegeDirectory({
           {loading && <p className="at-note" role="status">Finding colleges…</p>}
           <div className={view === "list" ? "at-listing__grid is-list" : "at-listing__grid"}>
             {rows.map((college) => {
-              const href = collegeProfilePath(college.slug);
+              const href = collegeProfilePath(college);
               return (
                 <article className="at-listing__card" key={college.college_id}>
                   <Link className="at-listing__media" href={href} onClick={() => recordDirectoryClick(college)}>
@@ -709,14 +709,12 @@ export default function CollegeDirectory({
           {facetsError && <p role="alert">{facetsError}</p>}
         </section>
       </div>
-      {directoryFaqs.length > 0 && (
-        <SchoolFaqList
-          schoolName={title}
-          city={locationSummary || "India"}
-          description={`Common questions about ${title.toLowerCase()} and how to compare options${locationSummary ? ` in ${locationSummary}` : ""}.`}
-          items={directoryFaqs}
-        />
-      )}
+      <SchoolFaqList
+        schoolName={title}
+        city={locationSummary || "India"}
+        description={`Common questions about ${title.toLowerCase()} and how to compare options${locationSummary ? ` in ${locationSummary}` : ""}.`}
+        items={directoryFaqs}
+      />
       {directoryFaqError && <p className="at-empty" role="alert">{directoryFaqError}</p>}
     </main>
   );

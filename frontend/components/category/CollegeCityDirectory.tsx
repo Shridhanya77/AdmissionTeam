@@ -7,10 +7,12 @@ import CollegeDirectory from "@/components/category/CollegeDirectory";
 
 export default function CollegeCityDirectory({
   cityId,
+  stateId = "",
   stateSlug = "",
   citySlug = "",
 }: {
   cityId: string;
+  stateId?: string;
   stateSlug?: string;
   citySlug?: string;
 }) {
@@ -58,7 +60,7 @@ export default function CollegeCityDirectory({
         intro="Compare published college profiles, courses, and user feedback."
         emptyLabel="No colleges are published for this category in the selected city yet."
         image={isEngineering ? "/branding/category-engineering.jpg" : "/branding/category-management.jpg"}
-        initialFilters={{ city: cityId }}
+        initialFilters={{ state: stateId, city: cityId }}
       />
     </div>
   );

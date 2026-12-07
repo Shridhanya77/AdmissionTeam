@@ -9,7 +9,12 @@ import { schoolProfilePathFromSlugs } from "@/lib/seo-slugs";
 
 function schoolHref(review: ReviewListItem) {
   if (review.college_id && review.college_slug) {
-    return collegeProfilePath(review.college_slug);
+    return collegeProfilePath({
+      slug: review.college_slug,
+      college_name: review.college_name ?? undefined,
+      state_slug: review.school_state_slug,
+      city_slug: review.school_city_slug,
+    });
   }
   if (
     review.school_country_slug &&
@@ -22,6 +27,7 @@ function schoolHref(review: ReviewListItem) {
       citySlug: review.school_city_slug,
       localitySlug: review.school_location_slug,
       schoolSlug: review.school_slug,
+      schoolName: review.school_name,
       schoolTypeName: review.school_type_name,
       schoolTypeNames: review.school_type_names,
     });

@@ -777,8 +777,10 @@ export type CollegeListItem = {
   country_name: string;
   state_id: string;
   state_name: string;
+  state_slug: string;
   city_id: string;
   city_name: string;
+  city_slug: string;
   address: string;
   phone?: string;
   email?: string;

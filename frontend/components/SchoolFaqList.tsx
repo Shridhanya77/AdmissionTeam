@@ -19,6 +19,18 @@ export default function SchoolFaqList({
   contactEmail?: string;
 }) {
   const [openIndex, setOpenIndex] = useState(0);
+  const faqItems = items.length > 0
+    ? items
+    : [
+        {
+          question: `What information is available about ${schoolName}?`,
+          answer: `This page shows the information currently published for ${schoolName}. Details can vary by institution and may be updated over time.`,
+        },
+        {
+          question: `How can I compare institutions in ${city}?`,
+          answer: `Review the published profiles and details for institutions in ${city}, then contact an institution directly to confirm current admissions information.`,
+        },
+      ];
 
   return (
     <article className={`detail-panel school-faq${variant === "home" ? " school-faq--home" : ""}`} id="faq">
@@ -44,7 +56,7 @@ export default function SchoolFaqList({
         </div>
       )}
       <div className="faq-list school-faq__questions">
-        {items.map((item, index) => {
+        {faqItems.map((item, index) => {
           const open = openIndex === index;
           return (
             <div className={`faq-item ${open ? "faq-item--open" : ""}`} key={item.question}>

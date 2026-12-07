@@ -2306,6 +2306,28 @@ def install_admin_dashboard():
             context.update(extra_context)
         return render(request, "admin/records_index.html", context)
 
+    def institution_selector(request):
+        role = getattr(request.user, "role", None)
+        if not (
+            request.user.is_superuser
+            or role in {"STAFF_ADMIN", "SUPER_ADMIN"}
+        ):
+            from django.http import HttpResponseForbidden
+
+            return HttpResponseForbidden(
+                "Institution management requires platform administrator access."
+            )
+        return render(
+            request,
+            "admin/institution_selector.html",
+            {
+                **admin.site.each_context(request),
+                "title": "All Institutions",
+                "school_url": reverse("admin:schools_school_changelist"),
+                "college_url": reverse("admin:colleges_college_changelist"),
+            },
+        )
+
     def reports_index(request):
         role = getattr(request.user, "role", None)
         if not (
@@ -2449,6 +2471,11 @@ def install_admin_dashboard():
                 "records/",
                 admin.site.admin_view(records_index),
                 name="records_index",
+            ),
+            path(
+                "institutions/",
+                admin.site.admin_view(institution_selector),
+                name="institution_selector",
             ),
             path(
                 "reports/",

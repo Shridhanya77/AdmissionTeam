@@ -12,6 +12,7 @@ import ReadMore from "@/components/ReadMore";
 import SchoolFeesAndGrades from "@/components/SchoolFeesAndGrades";
 import { publicBrandText } from "@/lib/site";
 import { collegeDirectoryPath } from "@/lib/college-urls";
+import InstitutionProfileFAQs from "@/components/category/InstitutionProfileFAQs";
 
 type Fact = { label: string; value: string };
 type Block =
@@ -419,6 +420,22 @@ export default async function CategoryInstitutionProfile({
                 </section>
               );
             })}
+            <InstitutionProfileFAQs
+              institutionName={school.school_name}
+              city={place || "India"}
+              institutionType={college ? "COLLEGE" : "SCHOOL"}
+              collegeCategory={
+                category === "ENGINEERING_COLLEGE"
+                  ? "ENGINEERING"
+                  : category === "MANAGEMENT_COLLEGE"
+                    ? "MANAGEMENT"
+                    : undefined
+              }
+              stateId={school.state}
+              cityId={school.city}
+              boardId={school.board ?? undefined}
+              schoolTypeId={school.school_type ?? undefined}
+            />
             <section className="at-dossier__section" id="similar">
               <h2>Similar institutions</h2>
               {similar.length === 0 ? <p className="at-dossier__missing">{NOT_AVAILABLE}</p> : (

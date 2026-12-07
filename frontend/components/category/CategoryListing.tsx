@@ -20,9 +20,11 @@ import type {
   CityListItem,
   GradeListItem,
   SchoolListItem,
+  SchoolFAQListItem,
   SchoolTypeListItem,
   StateListItem,
 } from "@/lib/api";
+import SchoolFaqList from "@/components/SchoolFaqList";
 import { boardListingPath, schoolDirectoryFilteredPath, schoolEnquiryPath, schoolListPath } from "@/lib/school-urls";
 import { MAX_COMPARED_SCHOOLS, useSearchExperience } from "@/lib/search-experience";
 import { publicSchoolImageUrl } from "@/lib/school-media";
@@ -180,6 +182,8 @@ export default function CategoryListing({
   const [grades, setGrades] = useState<GradeListItem[]>([]);
   const [schoolTypes, setSchoolTypes] = useState<SchoolTypeListItem[]>([]);
   const [rows, setRows] = useState<SchoolListItem[]>([]);
+  const [directoryFaqs, setDirectoryFaqs] = useState<SchoolFAQListItem[]>([]);
+  const [directoryFaqError, setDirectoryFaqError] = useState("");
   const [total, setTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -365,6 +369,33 @@ export default function CategoryListing({
     };
   }, [applied, category]);
 
+  useEffect(() => {
+    let active = true;
+    schools.faqs({
+      page_scope: "LISTING",
+      institution_type: "SCHOOL",
+      ...(applied.stateId ? { state: applied.stateId } : {}),
+      ...(applied.cityId ? { city: applied.cityId } : {}),
+      ...(applied.boardId ? { board: applied.boardId } : {}),
+      ...(applied.schoolTypeId ? { school_type: applied.schoolTypeId } : {}),
+    })
+      .then((items) => {
+        if (active) {
+          setDirectoryFaqs(items);
+          setDirectoryFaqError("");
+        }
+      })
+      .catch((reason: unknown) => {
+        if (active) {
+          setDirectoryFaqs([]);
+          setDirectoryFaqError(reason instanceof Error ? reason.message : "Could not load directory FAQs.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [applied.stateId, applied.cityId, applied.boardId, applied.schoolTypeId]);
+
   function change(partial: Partial<AppliedFilters>) {
     setApplied((current) => ({
       ...current,
@@ -449,6 +480,9 @@ export default function CategoryListing({
               <p className="at-kicker">{category === "BOARDING_SCHOOL" ? "School discovery, made clearer" : "College discovery, made clearer"}</p>
               <h1>{title}</h1>
               <p>{intro}</p>
+              <div className="at-listing__read-more">
+                <ReadMore text={readMoreText} title={`About ${title}`} limit={190} />
+              </div>
             </div>
             <div className="at-college-directory__hero-image">
               <Image src={image} alt="" width={900} height={600} priority />
@@ -457,9 +491,6 @@ export default function CategoryListing({
           </div>
         </div>
       </header>
-      <div className="at-listing__read-more">
-        <ReadMore text={readMoreText} title={`About ${title}`} limit={190} />
-      </div>
 
       <div className="at-listing__layout">
         {filtersOpen && (
@@ -782,6 +813,13 @@ export default function CategoryListing({
           </section>
         )}
       </div>
+      <SchoolFaqList
+        schoolName={title}
+        city={locationSummary || "India"}
+        description={`Common questions about ${title.toLowerCase()}${locationSummary ? ` in ${locationSummary}` : ""}.`}
+        items={directoryFaqs}
+      />
+      {directoryFaqError && <p className="at-empty" role="alert">{directoryFaqError}</p>}
     </main>
   );
 }

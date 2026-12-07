@@ -77,7 +77,7 @@ function schoolItem(school: SchoolListItem): DiscoverInstitution {
 
 function collegeItem(college: CollegeListItem): DiscoverInstitution {
   const rating = Number(college.average_rating);
-  const href = collegeProfilePath(college.slug);
+  const href = collegeProfilePath(college);
   return {
     id: college.college_id,
     name: college.college_name,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   collegeDirectoryPath,
+  collegeCityPath,
   collegeProfilePath,
   legacyCollegeDirectoryRedirect,
 } from "@/lib/college-urls";
@@ -21,5 +22,11 @@ describe("college directory URLs", () => {
 
   it("uses one canonical profile path for every college category", () => {
     expect(collegeProfilePath("sample-college")).toBe("/colleges/sample-college/");
+    expect(collegeProfilePath({
+      slug: "sample-college",
+      state_slug: "Karnataka",
+      city_slug: "Bengaluru",
+    })).toBe("/karnataka/bengaluru/college/sample-college/");
+    expect(collegeCityPath("Karnataka", "Bengaluru")).toBe("/karnataka/bengaluru/colleges/");
   });
 });

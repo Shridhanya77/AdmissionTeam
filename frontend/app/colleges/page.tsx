@@ -6,8 +6,9 @@ import { pageMetadata } from "@/lib/seo";
 import CollegeCityDirectory from "@/components/category/CollegeCityDirectory";
 import CollegeDirectory, { type DirectoryFilters } from "@/components/category/CollegeDirectory";
 import { collegeCityPath, collegeDirectoryPath, legacyCollegeDirectoryRedirect, type CollegeCategory } from "@/lib/college-urls";
-import { fetchAllPages, geography } from "@/lib/api";
+import { fetchAllPages, geography, schools, type SchoolFAQListItem } from "@/lib/api";
 import { toSeoSlug } from "@/lib/seo-slugs";
+import SchoolFaqList from "@/components/SchoolFaqList";
 
 type PageProps = {
   searchParams?: Record<string, string | string[] | undefined>;
@@ -106,6 +107,7 @@ export default async function CollegesPage({ searchParams }: PageProps) {
     return (
       <CollegeCityDirectory
         cityId={cityId}
+        stateId={stateId}
         stateSlug={resolvedStateSlug}
         citySlug={resolvedCitySlug}
       />
@@ -125,6 +127,18 @@ export default async function CollegesPage({ searchParams }: PageProps) {
         initialFilters={{ ...initialFilters(searchParams), state: stateId, city: cityId }}
       />
     );
+  }
+
+  let directoryFaqs: SchoolFAQListItem[] = [];
+  let directoryFaqError = "";
+  try {
+    directoryFaqs = await schools.faqs({
+      page_scope: "LISTING",
+      institution_type: "COLLEGE",
+    });
+  } catch (reason) {
+    directoryFaqError = reason instanceof Error ? reason.message : "Could not load college directory FAQs.";
+    console.error("Could not load college directory FAQs.", reason);
   }
 
   return (
@@ -172,6 +186,13 @@ export default async function CollegesPage({ searchParams }: PageProps) {
           </Link>
         </section>
       </div>
+      <SchoolFaqList
+        schoolName="college directory"
+        city="India"
+        description="Common questions about exploring and comparing colleges on AdmissionTeam."
+        items={directoryFaqs}
+      />
+      {directoryFaqError && <p className="at-empty" role="alert">{directoryFaqError}</p>}
     </main>
   );
 }

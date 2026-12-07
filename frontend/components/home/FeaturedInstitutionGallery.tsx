@@ -35,7 +35,7 @@ function schoolPath(school: SchoolListItem) {
 }
 
 function collegePath(college: CollegeListItem) {
-  return collegeProfilePath(college.slug);
+  return collegeProfilePath(college);
 }
 
 function toSchool(school: SchoolListItem): GalleryInstitution {

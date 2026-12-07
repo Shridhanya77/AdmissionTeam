@@ -1165,7 +1165,7 @@ export default function CollegeProfile({
   const tables = detailTables(college);
   const sourceFees = sourceFeeRows(tables);
   const cutoffRows = college.source_details.filter((row) => row.dataset.toLowerCase() === "cutoffs");
-  const publicPath = collegeProfilePath(college.slug);
+  const publicPath = collegeProfilePath(college);
   return (
     <CollegeEnquiryProvider college={college}>
       <JsonLd data={collegeJsonLd(college, publicPath)} />
@@ -1187,14 +1187,12 @@ export default function CollegeProfile({
             <FacilitySection college={college} />
             <GallerySection photos={photos} collegeName={college.college_name} />
             <AdditionalInformation college={college} tables={tables} />
-            {profileFaqs.length > 0 && (
-              <SchoolFaqList
-                schoolName={college.college_name}
-                city={location}
-                description={`Common questions about ${college.college_name} and its published college information.`}
-                items={profileFaqs}
-              />
-            )}
+            <SchoolFaqList
+              schoolName={college.college_name}
+              city={location}
+              description={`Common questions about ${college.college_name} and its published college information.`}
+              items={profileFaqs}
+            />
             {profileFaqError && <p className="at-college__empty" role="alert">{profileFaqError}</p>}
             <section className="at-college__section" id="reviews">
               <div className="at-college__section-heading">

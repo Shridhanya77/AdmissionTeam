@@ -75,19 +75,16 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
       const country = toSeoSlug(city.country_slug ?? city.country_name);
       const state = toSeoSlug(city.state_slug ?? city.state_name);
       const citySlug = toSeoSlug(city.slug);
-      for (const category of ["day-school", "residential-school"] as const) {
-        entries.push({
-          url: loc(placeListingPath({
-            countrySlug: country,
-            stateSlug: state,
-            citySlug,
-            category,
-          })),
-          lastModified: lastModified(city.updated_at),
-          changeFrequency: "weekly",
-          priority: category === "day-school" ? 0.7 : 0.65,
-        });
-      }
+      entries.push({
+        url: loc(placeListingPath({
+          countrySlug: country,
+          stateSlug: state,
+          citySlug,
+        })),
+        lastModified: lastModified(city.updated_at),
+        changeFrequency: "weekly",
+        priority: 0.7,
+      });
     }
 
     const states = new Map<string, { country: string; state: string }>();
@@ -147,7 +144,7 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     for (const college of collegeRows) {
       if (!college.slug) continue;
       entries.push({
-        url: loc(collegeProfilePath(college.slug)),
+        url: loc(collegeProfilePath(college)),
         lastModified: lastModified((college as { updated_at?: string }).updated_at),
         changeFrequency: "weekly",
         priority: 0.55,

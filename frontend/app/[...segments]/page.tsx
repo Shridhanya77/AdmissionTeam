@@ -20,8 +20,8 @@ import CollegeDirectory, { type DirectoryFilters } from "@/components/category/C
 import CategoryListing from "@/components/category/CategoryListing";
 import PlaceDirectory from "@/components/category/PlaceDirectory";
 import { listingCopy, pageMetadata } from "@/lib/seo";
-import { boardListingPath, indiaRegionBoardListingPath, indiaRegionListingPath, schoolDirectoryPath, schoolSearchPath, withCategorySegment } from "@/lib/school-urls";
-import { collegeDirectoryPath, collegeProfilePath } from "@/lib/college-urls";
+import { boardListingPath, indiaRegionBoardListingPath, indiaRegionListingPath, schoolCityDirectoryPath, schoolDirectoryPath, schoolSearchPath, withCategorySegment } from "@/lib/school-urls";
+import { collegeCityPath, collegeDirectoryPath, collegeProfilePath } from "@/lib/college-urls";
 import { isSchoolSectionId, schoolSectionPath, schoolSectionSeo, type SchoolSectionId } from "@/lib/school-sections";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
 import JsonLd from "@/components/JsonLd";
@@ -99,6 +99,21 @@ async function resolvePlace(slugs: string[]): Promise<Place> {
   const location = locations.find((row) => row.status && toSeoSlug(row.slug) === toSeoSlug(localitySlug) && row.city_id === city.city_id);
   if (!location) notFound();
   return { country, state, city, location };
+}
+
+async function resolveStateCity(stateSlug: string, citySlug: string) {
+  const states = await fetchAllPages(await geography.states(), 500);
+  const state = states.find(
+    (row) => row.status && toSeoSlug(row.slug || row.state_name) === toSeoSlug(stateSlug),
+  );
+  if (!state) notFound();
+
+  const cities = await fetchAllPages(await geography.citiesOf(state.state_id), 500);
+  const city = cities.find(
+    (row) => row.status && toSeoSlug(row.slug || row.city_name) === toSeoSlug(citySlug),
+  );
+  if (!city) notFound();
+  return { state, city };
 }
 
 async function resolveTypes(typeSlug?: string): Promise<SchoolTypeListItem[]> {
@@ -426,12 +441,51 @@ function collegeCategoryFromSegment(
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const segments = params.segments ?? [];
   const enquiryRoute = segments[segments.length - 1]?.toLowerCase() === "enquiry";
+  if (
+    segments.length === 3 &&
+    (segments[2] === "schools" || segments[2] === "colleges")
+  ) {
+    try {
+      const { state, city } = await resolveStateCity(segments[0]!, segments[1]!);
+      if (segments[2] === "schools") {
+        return pageMetadata({
+          title: `Schools in ${city.city_name}, ${state.state_name} | AdmissionTeam`,
+          description: `Explore published schools in ${city.city_name}, ${state.state_name}. Compare profiles, facilities, and admissions information.`,
+          path: schoolCityDirectoryPath(state.slug || state.state_name, city.slug || city.city_name),
+          keywords: ["schools", city.city_name, state.state_name],
+        });
+      }
+      return pageMetadata({
+        title: `Colleges in ${city.city_name}, ${state.state_name} | AdmissionTeam`,
+        description: `Explore engineering and management colleges in ${city.city_name}, ${state.state_name}.`,
+        path: collegeCityPath(state.slug || state.state_name, city.slug || city.city_name),
+        keywords: ["colleges", city.city_name, state.state_name],
+      });
+    } catch {
+      return unavailableMetadata("Institution directory | AdmissionTeam");
+    }
+  }
+  if (segments.length === 4 && segments[2] === "college") {
+    try {
+      const college = await colleges.bySlug(segments[3]!);
+      return pageMetadata({
+        title: `${college.college_name} | AdmissionTeam`,
+        description: college.about || `Explore programs and details for ${college.college_name}.`,
+        path: collegeProfilePath(college),
+        image: college.cover_image_url || undefined,
+        keywords: college.categories,
+      });
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) throw error;
+      return unavailableMetadata("College profile | AdmissionTeam");
+    }
+  }
   if (segments[0] === "colleges" && segments[1] === "city" && segments.length === 4) {
     const citySlug = segments[3] ?? "";
     return pageMetadata({
       title: `Colleges in ${citySlug.replace(/-/g, " ")} | AdmissionTeam`,
       description: "Explore engineering and management colleges in this city.",
-      path: `/${segments.join("/")}/`,
+      path: collegeCityPath(segments[2] ?? "", citySlug),
       keywords: ["colleges by city", citySlug],
     });
   }
@@ -462,7 +516,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
       return pageMetadata({
         title: `${college.college_name} | AdmissionTeam`,
         description: college.about || `Explore programs and details for ${college.college_name}.`,
-        path: collegeProfilePath(college.slug),
+        path: collegeProfilePath(college),
         image: college.cover_image_url || undefined,
         keywords: college.categories,
       });
@@ -713,6 +767,38 @@ export default async function LocationRoute({ params, searchParams }: Props) {
     redirect("/sitemap.xml");
   }
   const collegeCategory = collegeCategoryFromSegment(segments[0]);
+  if (
+    segments.length === 3 &&
+    (segments[2] === "schools" || segments[2] === "colleges")
+  ) {
+    const { state, city } = await resolveStateCity(segments[0]!, segments[1]!);
+    const canonicalPath = segments[2] === "schools"
+      ? schoolCityDirectoryPath(state.slug || state.state_name, city.slug || city.city_name)
+      : collegeCityPath(state.slug || state.state_name, city.slug || city.city_name);
+    if (withTrailingSlash(`/${segments.join("/")}`) !== canonicalPath) {
+      redirect(canonicalPath);
+    }
+    if (segments[2] === "schools") {
+      return (
+        <Suspense fallback={<main className="at-listing"><p className="at-note">Loading published schools…</p></main>}>
+          <PlaceDirectory
+            title={`Schools in ${city.city_name}, ${state.state_name}`}
+            intro={`Explore published schools in ${city.city_name}, ${state.state_name}. Compare profiles, facilities, and admissions information.`}
+            stateId={state.state_id}
+            cityId={city.city_id}
+          />
+        </Suspense>
+      );
+    }
+    return (
+      <CollegeCityDirectory
+        cityId={city.city_id}
+        stateId={state.state_id}
+        stateSlug={toSeoSlug(state.slug || state.state_name)}
+        citySlug={toSeoSlug(city.slug || city.city_name)}
+      />
+    );
+  }
   if (segments[0] === "colleges" && segments[1] === "city" && segments.length === 4) {
     const states = await fetchAllPages(await geography.states(), 500);
     const state = states.find(
@@ -724,13 +810,7 @@ export default async function LocationRoute({ params, searchParams }: Props) {
       (item) => item.status && toSeoSlug(item.slug || item.city_name) === segments[3],
     );
     if (!city) notFound();
-    return (
-      <CollegeCityDirectory
-        cityId={city.city_id}
-        stateSlug={toSeoSlug(state.slug || state.state_name)}
-        citySlug={toSeoSlug(city.slug || city.city_name)}
-      />
-    );
+    redirect(collegeCityPath(state.slug || state.state_name, city.slug || city.city_name));
   }
   if (segments[0] === "colleges" && ["engineering", "management"].includes(segments[1] ?? "")) {
     const category = segments[1] === "engineering" ? "ENGINEERING" : "MANAGEMENT";
@@ -937,10 +1017,28 @@ export default async function LocationRoute({ params, searchParams }: Props) {
       </Suspense>
     );
   }
+  if (segments.length === 4 && segments[2] === "college") {
+    try {
+      const college = await colleges.bySlug(segments[3]!);
+      const canonicalPath = collegeProfilePath(college);
+      if (withTrailingSlash(`/${segments.join("/")}`) !== canonicalPath) redirect(canonicalPath);
+      return (
+        <CollegeProfile
+          college={college}
+          categoryPath={collegeDirectoryPath(
+            college.categories.includes("ENGINEERING") ? "ENGINEERING" : "MANAGEMENT",
+          )}
+        />
+      );
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) notFound();
+      throw error;
+    }
+  }
   if (collegeCategory && segments.length === 2) {
     try {
       const college = await colleges.bySlug(segments[1]!);
-      const canonicalPath = collegeProfilePath(college.slug);
+      const canonicalPath = collegeProfilePath(college);
       if (requestedListingPath(segments) !== canonicalPath) redirect(canonicalPath);
       return (
         <CollegeProfile
@@ -1341,7 +1439,12 @@ export default async function LocationRoute({ params, searchParams }: Props) {
       : trailingCategory ?? requestedListingCategory(searchParams);
     const canonicalPath = placeListingPath(place, requestedType);
     if (requestedListingPath(segments) !== canonicalPath || hasLegacyCategoryParam(searchParams)) {
-      redirect(listingRedirectTarget(`/${placePath(place)}`, requestedType, searchParams));
+      const isCityListing = Boolean(place.state && place.city && !place.location);
+      redirect(
+        isCityListing
+          ? listingRedirectTarget(canonicalPath, null, searchParams)
+          : listingRedirectTarget(`/${placePath(place)}`, requestedType, searchParams),
+      );
     }
     if (requestedType === "day-boarding-school") {
       await resolveTypes("day-boarding-school");

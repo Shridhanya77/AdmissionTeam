@@ -56,7 +56,7 @@ function toSchoolItem(school: SchoolListItem): ExplorerItem {
 }
 
 function collegePath(college: CollegeListItem) {
-  return collegeProfilePath(college.slug);
+  return collegeProfilePath(college);
 }
 
 function toCollegeItem(college: CollegeListItem): ExplorerItem {
