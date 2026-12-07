@@ -795,10 +795,6 @@ def build_stats():
             College.objects.select_related("state", "city")
             .order_by("-created_at")[:6]
         ),
-        "recent_import_records": list(
-            CollegeSourceRecord.objects.select_related("college")
-            .order_by("-created_at")[:8]
-        ),
         "recent_admin_activity": list(
             LogEntry.objects.select_related("user", "content_type")
             .order_by("-action_time")[:8]
