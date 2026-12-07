@@ -207,29 +207,29 @@ class CollegeDetailViewSerializer(CollegeListSerializer):
         accreditations = obj.accreditations.select_related("fact_source")
         return CollegeAccreditationSerializer(accreditations, many=True).data
 
-def get_source_details(self, obj):
-    records = [
-        record
-        for record in self._source_records(obj)
-        if record.dataset in {
-            "affiliations",
-            "placements",
-            "cutoffs",
-            "scholarships",
-            "faculty",
-        }
-        and not (
-            record.dataset == "placements"
-            and record.record_type == "text"
-            and record.heading
-            and record.heading.lower().startswith(
-                "promising placement opportunities"
+    def get_source_details(self, obj):
+        records = [
+            record
+            for record in self._source_records(obj)
+            if record.dataset in {
+                "affiliations",
+                "placements",
+                "cutoffs",
+                "scholarships",
+                "faculty",
+            }
+            and not (
+                record.dataset == "placements"
+                and record.record_type == "text"
+                and record.heading
+                and record.heading.lower().startswith(
+                    "promising placement opportunities"
+                )
+                and record.value
+                and not record.value.startswith("Enrollment :")
             )
-            and record.value
-            and not record.value.startswith("Enrollment :")
-        )
-    ]
-    return CollegeSourceDetailSerializer(records, many=True).data
+        ]
+        return CollegeSourceDetailSerializer(records, many=True).data
 
     def get_profile_details(self, obj):
         record = next(
