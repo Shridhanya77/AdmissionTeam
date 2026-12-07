@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function CounsellingPage() {
-  return <CounsellingSection />;
+  return <CounsellingSection variant="page" />;
 }

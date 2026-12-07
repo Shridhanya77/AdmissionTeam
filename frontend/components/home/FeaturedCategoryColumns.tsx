@@ -13,6 +13,8 @@ import {
 import { degreeTypesForCategory } from "@/lib/college-constants";
 import { schoolCoverImageUrl } from "@/lib/school-media";
 import { placeListingPath, schoolListPath } from "@/lib/school-urls";
+import { collegeDirectoryPath, collegeProfilePath } from "@/lib/college-urls";
+import { toSeoSlug } from "@/lib/seo-slugs";
 
 type Category = "BOARDING_SCHOOL" | "ENGINEERING_COLLEGE" | "MANAGEMENT_COLLEGE";
 type Mode = "listed" | "rated" | "reviewed";
@@ -75,11 +77,7 @@ function schoolItem(school: SchoolListItem): DiscoverInstitution {
 
 function collegeItem(college: CollegeListItem): DiscoverInstitution {
   const rating = Number(college.average_rating);
-  const href = college.categories.includes("ENGINEERING") && college.categories.includes("MANAGEMENT")
-    ? `/colleges/${college.slug}/`
-    : college.categories.includes("MANAGEMENT")
-      ? `/management-colleges/${college.slug}/`
-      : `/engineering-colleges/${college.slug}/`;
+  const href = collegeProfilePath(college.slug);
   return {
     id: college.college_id,
     name: college.college_name,
@@ -181,9 +179,12 @@ export default function FeaturedCategoryColumns({
               citySlug: group.sample.citySlug,
               category: "residential-school",
             })
-          : `${category === "ENGINEERING_COLLEGE" ? "/engineering-colleges/" : "/management-colleges/"}?city=${encodeURIComponent(group.sample.cityId)}`,
+          : collegeDirectoryPath(collegeCategory, {
+              state: toSeoSlug(group.sample.stateSlug || group.sample.state),
+              city: toSeoSlug(group.sample.citySlug || group.sample.city),
+            }),
       }));
-  }, [category, isBoarding, rows]);
+  }, [collegeCategory, isBoarding, rows]);
 
   const tabs: { value: Mode; label: string }[] = [
     { value: "listed", label: isBoarding ? "Featured" : "Recently Added" },

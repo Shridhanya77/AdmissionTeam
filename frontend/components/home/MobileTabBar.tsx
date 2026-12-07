@@ -42,7 +42,7 @@ export default function MobileTabBar() {
           <Home size={18} aria-hidden />
           Home
         </Link>
-        <Link className={schoolsActive ? "is-active" : ""} href="/boarding-schools/" aria-current={schoolsActive ? "page" : undefined}>
+        <Link className={schoolsActive ? "is-active" : ""} href="/schools/" aria-current={schoolsActive ? "page" : undefined}>
           <LayoutGrid size={18} aria-hidden />
           Discover
         </Link>

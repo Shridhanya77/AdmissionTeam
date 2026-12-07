@@ -1,17 +1,132 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
 import { ArrowUpRight, GraduationCap } from "lucide-react";
 import { pageMetadata } from "@/lib/seo";
+import CollegeCityDirectory from "@/components/category/CollegeCityDirectory";
+import CollegeDirectory, { type DirectoryFilters } from "@/components/category/CollegeDirectory";
+import { collegeCityPath, collegeDirectoryPath, legacyCollegeDirectoryRedirect, type CollegeCategory } from "@/lib/college-urls";
+import { fetchAllPages, geography } from "@/lib/api";
+import { toSeoSlug } from "@/lib/seo-slugs";
 
-export const metadata: Metadata = pageMetadata({
-  title: "Explore Colleges in India | AdmissionTeam",
-  description:
-    "Explore engineering and management college directories on AdmissionTeam and find institution details, courses, admissions, and more.",
-  path: "/colleges/",
-  keywords: ["colleges in India", "engineering colleges", "management colleges", "AdmissionTeam"],
-});
+type PageProps = {
+  searchParams?: Record<string, string | string[] | undefined>;
+};
 
-export default function CollegesPage() {
+function firstSearchParam(value?: string | string[]) {
+  return Array.isArray(value) ? value[0] ?? "" : value ?? "";
+}
+
+function selectedCategory(value: string): CollegeCategory | null {
+  if (value === "engineering") return "ENGINEERING";
+  if (value === "management") return "MANAGEMENT";
+  return null;
+}
+
+function initialFilters(params: PageProps["searchParams"]): Partial<DirectoryFilters> {
+  const pageSize = Number(firstSearchParam(params?.page_size));
+  const requestedPage = Number(firstSearchParam(params?.page));
+  const ordering = firstSearchParam(params?.ordering);
+  return {
+    state: firstSearchParam(params?.state),
+    city: firstSearchParam(params?.city),
+    search: firstSearchParam(params?.search),
+    course: firstSearchParam(params?.course),
+    ownership: firstSearchParam(params?.ownership),
+    affiliation: firstSearchParam(params?.affiliation),
+    accreditation: firstSearchParam(params?.accreditation),
+    entrance_exam: firstSearchParam(params?.entrance_exam),
+    min_fee: firstSearchParam(params?.min_fee),
+    max_fee: firstSearchParam(params?.max_fee),
+    page: Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1,
+    page_size: [12, 24, 48].includes(pageSize) ? pageSize : 12,
+    ordering: ["college_name", "-college_name", "established_year", "-established_year", "-created_at"].includes(ordering)
+      ? ordering as DirectoryFilters["ordering"]
+      : "college_name",
+  };
+}
+
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const category = selectedCategory(firstSearchParam(searchParams?.category));
+  const title = category === "ENGINEERING"
+    ? "Engineering Colleges in India | AdmissionTeam"
+    : category === "MANAGEMENT"
+      ? "Management Colleges in India | AdmissionTeam"
+      : "Explore Colleges in India | AdmissionTeam";
+  return pageMetadata({
+    title,
+    description: "Explore college directories on AdmissionTeam and find institution details, courses, admissions, and more.",
+    path: collegeDirectoryPath(category),
+    keywords: ["colleges in India", "engineering colleges", "management colleges", "AdmissionTeam"],
+  });
+}
+
+export default async function CollegesPage({ searchParams }: PageProps) {
+  const category = selectedCategory(firstSearchParam(searchParams?.category));
+  if (category) redirect(legacyCollegeDirectoryRedirect(category, searchParams));
+  let stateId = firstSearchParam(searchParams?.state);
+  let cityId = firstSearchParam(searchParams?.city);
+  const stateSlug = firstSearchParam(searchParams?.state_slug);
+  let resolvedStateSlug = stateSlug;
+  let resolvedCitySlug = firstSearchParam(searchParams?.city_slug);
+
+  if (stateSlug) {
+    const stateRows = await fetchAllPages(await geography.states(), 500);
+    const state = stateRows.find((row) =>
+      row.status && toSeoSlug(row.slug || row.state_name) === stateSlug,
+    );
+    if (!state) notFound();
+    stateId = state.state_id;
+  }
+  if (resolvedCitySlug) {
+    const cityRows = stateId
+      ? await fetchAllPages(await geography.citiesOf(stateId), 500)
+      : await fetchAllPages(await geography.cities(), 1000);
+    const city = cityRows.find((row) =>
+      row.status && toSeoSlug(row.slug || row.city_name) === resolvedCitySlug,
+    );
+    if (!city) notFound();
+    cityId = city.city_id;
+    stateId = city.state_id;
+    resolvedCitySlug = toSeoSlug(city.slug || city.city_name);
+    resolvedStateSlug = toSeoSlug(city.state_slug || city.state_name);
+  }
+  if (cityId && !category) {
+    if (!resolvedCitySlug) {
+      const cityRows = await fetchAllPages(await geography.cities(), 1000);
+      const city = cityRows.find((row) => row.city_id === cityId && row.status);
+      if (city) {
+        resolvedCitySlug = toSeoSlug(city.slug || city.city_name);
+        resolvedStateSlug = toSeoSlug(city.state_slug || city.state_name);
+      }
+    }
+    if (resolvedStateSlug && resolvedCitySlug) {
+      redirect(collegeCityPath(resolvedStateSlug, resolvedCitySlug));
+    }
+    return (
+      <CollegeCityDirectory
+        cityId={cityId}
+        stateSlug={resolvedStateSlug}
+        citySlug={resolvedCitySlug}
+      />
+    );
+  }
+  if (category) {
+    const engineering = category === "ENGINEERING";
+    return (
+      <CollegeDirectory
+        category={category}
+        title={engineering ? "Discover Engineering Colleges" : "Discover Management Colleges"}
+        intro={engineering
+          ? "Explore engineering colleges across India, compare courses, understand published fees and find the right institution."
+          : "Explore management colleges across India, compare courses, understand published fees and find the right institution."}
+        emptyLabel={`No verified ${engineering ? "engineering" : "management"} colleges are published yet.`}
+        image={engineering ? "/branding/category-engineering.jpg" : "/branding/category-management.jpg"}
+        initialFilters={{ ...initialFilters(searchParams), state: stateId, city: cityId }}
+      />
+    );
+  }
+
   return (
     <main className="at-college-hub">
       <div className="at-college-hub__inner">
@@ -37,7 +152,7 @@ export default function CollegesPage() {
         </section>
 
         <section className="at-college-hub__choices" aria-label="Choose a college directory">
-          <Link className="at-college-hub__card at-college-hub__card--engineering" href="/engineering-colleges/">
+          <Link className="at-college-hub__card at-college-hub__card--engineering" href={collegeDirectoryPath("ENGINEERING")}>
             <span className="at-college-hub__number">01</span>
             <div>
               <p>Explore by study path</p>
@@ -46,7 +161,7 @@ export default function CollegesPage() {
             </div>
             <ArrowUpRight size={22} aria-hidden="true" />
           </Link>
-          <Link className="at-college-hub__card at-college-hub__card--management" href="/management-colleges/">
+          <Link className="at-college-hub__card at-college-hub__card--management" href={collegeDirectoryPath("MANAGEMENT")}>
             <span className="at-college-hub__number">02</span>
             <div>
               <p>Explore by study path</p>

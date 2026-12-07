@@ -11,6 +11,7 @@ import { isLogoSchoolMedia, publicSchoolImageUrl, schoolCoverImageUrl } from "@/
 import ReadMore from "@/components/ReadMore";
 import SchoolFeesAndGrades from "@/components/SchoolFeesAndGrades";
 import { publicBrandText } from "@/lib/site";
+import { collegeDirectoryPath } from "@/lib/college-urls";
 
 type Fact = { label: string; value: string };
 type Block =
@@ -65,10 +66,10 @@ export default async function CategoryInstitutionProfile({
   const categoryLabel = school.institution_category_display || "Institution";
   const schoolImage = publicSchoolImageUrl(school.school_logo_url);
   const categoryHref = category === "MANAGEMENT_COLLEGE"
-    ? "/management-colleges/"
+    ? collegeDirectoryPath("MANAGEMENT")
     : category === "ENGINEERING_COLLEGE"
-      ? "/engineering-colleges/"
-      : "/boarding-schools/";
+      ? collegeDirectoryPath("ENGINEERING")
+      : "/schools/";
   const place = [school.location_detail?.location_name, school.city_detail.city_name, school.state_detail.state_name].filter(Boolean).join(", ");
   const programs = school.college_programs ?? [];
   const placements = (school.college_placements ?? []).filter((row) =>
@@ -120,7 +121,6 @@ export default async function CategoryInstitutionProfile({
     if (annual) feeRows.push({ label: `${program.program_name} annual tuition`, value: annual });
     if (total) feeRows.push({ label: `${program.program_name} total fee`, value: total });
   });
-  const specializations = [...new Set(programs.flatMap((program) => program.specializations ?? []))];
   const exams = [...new Set(programs.flatMap((program) => program.entrance_exams ?? []))];
   const eligibility = programs.map((program) => clean(program.eligibility_criteria)).filter((item): item is string => Boolean(item));
   const programFacts: Fact[] = programs.flatMap((program) => {
@@ -149,9 +149,11 @@ export default async function CategoryInstitutionProfile({
     section("academics", college ? "Programmes" : "Classes and academics", college
       ? [{ kind: "facts", rows: programFacts }]
       : [{ kind: "list", items: grades.map((grade) => grade.seats_available != null ? `${grade.grade_name} · ${grade.seats_available} seats published` : grade.grade_name) }]),
-    section("specializations", college ? (category === "ENGINEERING_COLLEGE" ? "Branches and specializations" : "Specializations") : "Academic streams", [
-      { kind: "list", items: specializations },
-    ]),
+    ...(!college ? [
+      section("specializations", "Academic streams", [
+        { kind: "list", items: programs.flatMap((program) => program.specializations ?? []) },
+      ]),
+    ] : []),
     section("faculty", "Faculty", [
       { kind: "facts", rows: [
         school.principal_name ? { label: college ? "Principal / Director" : "Principal", value: school.principal_name } : null,

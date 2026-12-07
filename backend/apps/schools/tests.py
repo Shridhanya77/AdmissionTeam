@@ -29,7 +29,7 @@ from apps.colleges.models import (
 from apps.fees.models import AcademicYear, FeeItem, FeeStructure
 from apps.fees.admin import FeeItemInline
 from apps.geography.models import City, Country, Location, State
-from apps.users.models import SchoolAdminProfile, User
+from apps.users.models import ParentProfile, ParentShortlist, SchoolAdminProfile, User
 from .management.commands.manage_school_photos import Command as ManageSchoolPhotosCommand
 from config.admin_dashboard import _grade_catalog_rows, _grade_group
 from config.school_media import cover_image_url_for_school
@@ -1341,6 +1341,23 @@ class SchoolClassificationTests(TestCase):
             address='Bengaluru',
         )
         return publish_school(school)
+
+    def test_school_directory_top_choice_uses_current_shortlists(self):
+        chosen = self.create_school("CHOICE-A")
+        other = self.create_school("CHOICE-B")
+        parent = User.objects.create_user(username="school-choice-parent")
+        profile = ParentProfile.objects.create(user=parent)
+        ParentShortlist.objects.create(parent_profile=profile, school=chosen)
+
+        response = APIClient().get(
+            "/api/schools/schools/",
+            {"ordering": "-shortlist_count"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["results"][0]["school_id"], str(chosen.school_id))
+        self.assertEqual(response.data["results"][0]["shortlist_count"], 1)
+        self.assertEqual(response.data["results"][1]["school_id"], str(other.school_id))
 
     def test_school_ownership_is_available_for_listing_when_verified(self):
         school = self.create_school("GOVERNMENT")

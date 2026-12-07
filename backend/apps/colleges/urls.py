@@ -6,6 +6,7 @@ from .views import (
     CollegePlacementViewSet,
     CollegeCutoffViewSet,
 )
+from .engagement_views import CollegeEngagementView
 
 app_name = "colleges"
 
@@ -16,5 +17,6 @@ router.register(r"placements", CollegePlacementViewSet, basename="placement")
 router.register(r"cutoffs", CollegeCutoffViewSet, basename="cutoff")
 
 urlpatterns = [
+    path("engagement/", CollegeEngagementView.as_view(), name="engagement"),
     path("", include(router.urls)),
 ]

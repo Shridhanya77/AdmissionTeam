@@ -21,12 +21,14 @@ from .views import (
     SchoolEnquiryStatusView,
     StaffAdminDashboardView,
 )
+from .college_views import CollegeDashboardView
 
 app_name = "dashboards"
 
 urlpatterns = [
     path("public/summary/", PublicPlatformSummaryView.as_view(), name="public-summary"),
     path("school/", SchoolDashboardView.as_view(), name="school"),
+    path("college/", CollegeDashboardView.as_view(), name="college"),
     path(
         "school/enquiries/<uuid:enquiry_id>/status/",
         SchoolEnquiryStatusView.as_view(),

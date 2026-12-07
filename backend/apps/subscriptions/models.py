@@ -1,6 +1,7 @@
 import uuid
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import models
 
 
@@ -135,6 +136,26 @@ class SubscriptionPayment(models.Model):
     provider = models.CharField(max_length=30, default="razorpay")
     provider_order_id = models.CharField(max_length=80, unique=True)
     provider_payment_id = models.CharField(max_length=80, unique=True, null=True, blank=True)
+    refund_reference = models.CharField(max_length=100, blank=True)
+    refund_notes = models.TextField(blank=True)
+    refunded_at = models.DateTimeField(null=True, blank=True)
+    refunded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="recorded_subscription_refunds",
+        null=True,
+        blank=True,
+    )
+    receipt_number = models.CharField(max_length=80, blank=True)
+    receipt_notes = models.TextField(blank=True)
+    receipt_issued_at = models.DateTimeField(null=True, blank=True)
+    receipt_issued_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="issued_subscription_receipts",
+        null=True,
+        blank=True,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     verified_at = models.DateTimeField(null=True, blank=True)
 

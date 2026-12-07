@@ -27,15 +27,12 @@ Concept 2: a letter A, graduation cap, open book, and gold admission path.
 
 | File | Use |
 | --- | --- |
-| `frontend/public/branding/admissionteam-logo.svg` | Horizontal logo on light backgrounds |
-| `frontend/public/branding/admissionteam-logo-light.svg` | Same light-background lockup |
-| `frontend/public/branding/admissionteam-logo-dark.svg` | Forest-green surfaces |
-| `frontend/public/branding/admissionteam-logo-compact.svg` | Emblem plus wordmark |
+| `frontend/public/branding/admissionteam-logo.png` | Canonical logo for visible site and admin branding |
 | `frontend/public/branding/admissionteam-icon.svg` | Icon on ivory |
 | `frontend/public/branding/admissionteam-icon-dark.svg` | Icon on forest green |
 | `frontend/public/branding/favicon.svg` and `frontend/app/icon.svg` | Browser icon |
 
-The header uses the icon with an HTML wordmark so Playfair Display and Manrope stay sharp. Tagline: Discover • Compare • Get Admitted.
+The header, footers, and administration surfaces use the canonical PNG logo. The compact SVG assets remain available for browser and application icons. Tagline: Discover • Compare • Get Admitted.
 
 ## Homepage composition
 

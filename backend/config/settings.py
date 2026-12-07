@@ -163,7 +163,7 @@ UNFOLD = {
             "separator": True,
             "items": [
                 {"title": "Overview", "icon": "dashboard", "link": "/admin/"},
-                {"title": "Analytics", "icon": "analytics", "link": "/admin/"},
+                {"title": "Analytics", "icon": "analytics", "link": "/admin/?section=analytics"},
             ],
         },
         {
@@ -192,6 +192,24 @@ UNFOLD = {
                 {"title": "School Admins", "icon": "badge", "link": "/admin/users/schooladminprofile/"},
                 {"title": "Staff Admins", "icon": "admin_panel_settings", "link": "/admin/users/staffadminprofile/"},
                 {"title": "Groups", "icon": "groups", "link": "/admin/auth/group/"},
+            ],
+        },
+        {
+            "title": "CONTENT",
+            "separator": True,
+            "items": [
+                {"title": "Institution FAQs", "icon": "help", "link": "/admin/schools/schoolfaq/"},
+                {"title": "Blog posts", "icon": "article", "link": "/admin/blogs/blogpost/"},
+                {"title": "Blog categories", "icon": "category", "link": "/admin/blogs/blogcategory/"},
+            ],
+        },
+        {
+            "title": "BILLING",
+            "separator": True,
+            "items": [
+                {"title": "Subscription plans", "icon": "sell", "link": "/admin/subscriptions/subscriptionplan/"},
+                {"title": "Subscriptions", "icon": "subscriptions", "link": "/admin/subscriptions/schoolsubscription/"},
+                {"title": "Payments and refunds", "icon": "payments", "link": "/admin/subscriptions/subscriptionpayment/"},
             ],
         },
         {
@@ -318,6 +336,10 @@ STATICFILES_FINDERS = [
 # Accepts either the short R2_* names or the CLOUDFLARE_R2_* names.
 # Bucket that holds the school objects (keys under `schools/`).
 R2_BUCKET_NAME = _first_env("R2_BUCKET_NAME", "CLOUDFLARE_R2_BUCKET")
+# Optional bucket for college objects (keys under `colleges/`).
+R2_COLLEGE_BUCKET_NAME = _first_env(
+    "R2_COLLEGE_BUCKET_NAME", "CLOUDFLARE_R2_COLLEGE_BUCKET"
+)
 R2_ACCESS_KEY_ID = _first_env("R2_ACCESS_KEY_ID", "CLOUDFLARE_R2_ACCESS_KEY_ID")
 R2_SECRET_ACCESS_KEY = _first_env("R2_SECRET_ACCESS_KEY", "CLOUDFLARE_R2_SECRET_ACCESS_KEY")
 
@@ -640,10 +662,7 @@ OTP_EXPIRY_SECONDS = int(os.getenv("OTP_EXPIRY_SECONDS", "300"))
 OTP_RESEND_COOLDOWN = int(os.getenv("OTP_RESEND_COOLDOWN", "60"))
 OTP_MAX_ATTEMPTS = int(os.getenv("OTP_MAX_ATTEMPTS", "5"))
 OTP_BACKEND = os.getenv("OTP_BACKEND", "database").strip().lower()
-OTP_DEV_DELIVERY = (
-    os.getenv("OTP_DEV_DELIVERY", "").strip().lower() in {"1", "true", "yes"}
-    or (DEBUG and os.getenv("OTP_DEV_DELIVERY", "").strip().lower() not in {"0", "false", "no"})
-)
+OTP_DEV_DELIVERY = os.getenv("OTP_DEV_DELIVERY", "").strip().lower() in {"1", "true", "yes"}
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/")
 EMAIL_PROVIDER = os.getenv("EMAIL_PROVIDER", "resend").strip().lower()
 OTP_EMAIL_PROVIDER = os.getenv("OTP_EMAIL_PROVIDER", "auto").strip().lower()

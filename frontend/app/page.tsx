@@ -18,7 +18,7 @@ export default async function Home({ searchParams }: HomeProps) {
 
   let structuredFaqs: ReturnType<typeof buildFaqJsonLd> | null = savedFaqJsonLd;
   try {
-    const publishedFaqs = await schools.faqs();
+    const publishedFaqs = await schools.faqs({ page_scope: "HOME", institution_type: "ALL" });
     structuredFaqs = publishedFaqs.length ? buildFaqJsonLd(publishedFaqs) : null;
   } catch (reason) {
     console.error("Could not load FAQ structured data from the public API.", reason);

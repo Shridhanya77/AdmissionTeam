@@ -78,7 +78,7 @@ class EmailOrUsernameTokenObtainPairSerializer(TokenObtainPairSerializer):
             payload = {"otp_required": True, "purpose": purpose, "email": user.email}
             from django.conf import settings as django_settings
 
-            if (django_settings.DEBUG or django_settings.OTP_DEV_DELIVERY) and code:
+            if django_settings.OTP_DEV_DELIVERY and code:
                 payload["debug_code"] = code
             return payload
 

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from django.contrib import admin
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -46,6 +46,34 @@ class UserRegistrationContactValidationTests(SimpleTestCase):
 
 
 class PendingSchoolAdminLoginTests(TestCase):
+    def test_debug_mode_does_not_expose_otp_without_explicit_development_delivery(self):
+        User.objects.create_user(
+            username="debug-otp-parent",
+            email="debug-otp-parent@example.test",
+            password="secret-pass",
+            role=User.ROLE_PARENT,
+            is_email_verified=True,
+        )
+
+        with override_settings(DEBUG=True, OTP_DEV_DELIVERY=False, OTP_BACKEND="memory"), patch(
+            "apps.notifications.otp.issue_otp", return_value="123456"
+        ), patch("apps.notifications.otp_views.issue_otp", return_value="123456"):
+            login = APIClient().post(
+                "/api/auth/jwt/token/",
+                {"username": "debug-otp-parent", "password": "secret-pass"},
+                format="json",
+            )
+            resend = APIClient().post(
+                "/api/auth/otp/resend/",
+                {"email": "debug-otp-parent@example.test", "purpose": "login"},
+                format="json",
+            )
+
+        self.assertEqual(login.status_code, 200, login.data)
+        self.assertEqual(resend.status_code, 200, resend.data)
+        self.assertNotIn("debug_code", login.data)
+        self.assertNotIn("debug_code", resend.data)
+
     def test_school_admin_cannot_sign_in_or_refresh_until_school_is_approved(self):
         country = Country.objects.create(country_code="IN", country_name="India", slug="india-login")
         state = State.objects.create(
@@ -79,6 +107,7 @@ class PendingSchoolAdminLoginTests(TestCase):
             CLOUDFLARE_EMAIL_API_TOKEN="test-token",
             CLOUDFLARE_EMAIL_ACCOUNT_ID="test-account",
             CLOUDFLARE_EMAIL_FROM="no-reply@boardingedu.com",
+            OTP_EMAIL_PROVIDER="cloudflare",
         ), patch("apps.notifications.otp.generate_code", return_value="123456"), patch(
             "apps.notifications.email_provider.requests.post"
         ) as send:
@@ -910,7 +939,10 @@ class ParentRegistrationWithoutEmailVerificationTests(TestCase):
 
         client = APIClient()
         with override_settings(
+            DEBUG=True,
+            OTP_DEV_DELIVERY=False,
             OTP_BACKEND="memory",
+            OTP_EMAIL_PROVIDER="cloudflare",
             CLOUDFLARE_EMAIL_API_TOKEN="test-token",
             CLOUDFLARE_EMAIL_ACCOUNT_ID="test-account",
             CLOUDFLARE_EMAIL_FROM="no-reply@boardingedu.com",
@@ -938,6 +970,7 @@ class ParentRegistrationWithoutEmailVerificationTests(TestCase):
             )
             self.assertEqual(registration.status_code, 201, registration.data)
             self.assertTrue(registration.data.get("otp_required"))
+            self.assertNotIn("debug_code", registration.data)
             self.assertNotIn("access", registration.data)
             from apps.notifications.otp import get_store
             from apps.users.models import User

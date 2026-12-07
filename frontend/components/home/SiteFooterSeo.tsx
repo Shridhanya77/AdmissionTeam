@@ -11,7 +11,9 @@ import type {
   CollegeDirectoryCourse,
   StateListItem,
 } from "@/lib/api";
-import { boardListingPath } from "@/lib/school-urls";
+import { boardListingPath, schoolDirectoryFilteredPath } from "@/lib/school-urls";
+import { collegeDirectoryPath } from "@/lib/college-urls";
+import { toSeoSlug } from "@/lib/seo-slugs";
 import { SITE_EMAIL, SITE_NAME } from "@/lib/site";
 
 type Props = {
@@ -42,23 +44,11 @@ function cityCount(city: CityListItem) {
     + (city.management_colleges_count ?? 0);
 }
 
-function stateCount(state: StateListItem) {
-  return (state.boarding_schools_count ?? 0)
-    + (state.engineering_colleges_count ?? 0)
-    + (state.management_colleges_count ?? 0);
-}
-
-function directoryPath(category: "boarding" | "engineering" | "management", state?: string, city?: string) {
-  const path = category === "boarding"
-    ? "/boarding-schools/"
-    : category === "engineering"
-      ? "/engineering-colleges/"
-      : "/management-colleges/";
-  const params = new URLSearchParams();
-  if (state) params.set("state", state);
-  if (city) params.set("city", city);
-  const query = params.toString();
-  return query ? `${path}?${query}` : path;
+function directoryPath(category: "boarding" | "engineering" | "management", stateSlug?: string, citySlug?: string) {
+  const filters = { state: stateSlug, city: citySlug };
+  return category === "boarding"
+    ? schoolDirectoryFilteredPath(filters)
+    : collegeDirectoryPath(category === "engineering" ? "ENGINEERING" : "MANAGEMENT", filters);
 }
 
 export default function SiteFooterSeo({
@@ -90,11 +80,26 @@ export default function SiteFooterSeo({
     [uniqueCities],
   );
 
-  const popularStates = useMemo(
-    () => states
-      .filter((state) => state.status && stateCount(state) > 0)
-      .sort((left, right) => stateCount(right) - stateCount(left) || left.state_name.localeCompare(right.state_name))
-      .slice(0, 6),
+  const popularSchoolStates = useMemo(
+    () => uniqueBy(states, (state) => state.state_id)
+      .filter((state) => state.status && (state.boarding_schools_count ?? 0) > 0)
+      .sort((left, right) =>
+        (right.boarding_schools_count ?? 0) - (left.boarding_schools_count ?? 0)
+        || left.state_name.localeCompare(right.state_name))
+      .slice(0, 8),
+    [states],
+  );
+
+  const popularCollegeStates = useMemo(
+    () => uniqueBy(states, (state) => state.state_id)
+      .filter((state) =>
+        state.status
+        && ((state.engineering_colleges_count ?? 0) + (state.management_colleges_count ?? 0)) > 0)
+      .sort((left, right) =>
+        ((right.engineering_colleges_count ?? 0) + (right.management_colleges_count ?? 0))
+          - ((left.engineering_colleges_count ?? 0) + (left.management_colleges_count ?? 0))
+        || left.state_name.localeCompare(right.state_name))
+      .slice(0, 8),
     [states],
   );
 
@@ -114,9 +119,9 @@ export default function SiteFooterSeo({
       content: (
         <div className="footer-accordion__sub">
           <ul className="footer-flat-list footer-flat-list--boards">
-            <li><Link href="/boarding-schools/">Boarding schools</Link></li>
-            <li><Link href="/engineering-colleges/">Engineering colleges</Link></li>
-            <li><Link href="/management-colleges/">Management colleges</Link></li>
+            <li><Link href="/schools/">Schools</Link></li>
+            <li><Link href={collegeDirectoryPath("ENGINEERING")}>Engineering colleges</Link></li>
+            <li><Link href={collegeDirectoryPath("MANAGEMENT")}>Management colleges</Link></li>
           </ul>
         </div>
       ),
@@ -139,7 +144,7 @@ export default function SiteFooterSeo({
     },
     {
       key: "courses",
-      title: "Browse by courses & specializations",
+      title: "Browse by courses",
       accent: "#17456b",
       content: (
         <div className="footer-accordion__sub footer-courses">
@@ -151,19 +156,13 @@ export default function SiteFooterSeo({
               <h3>{group.label}</h3>
               {group.courses.slice(0, 4).map((course) => (
                 <div className="footer-course" key={course.degree_type}>
-                  <Link href={`${directoryPath(group.path)}?course=${encodeURIComponent(course.degree_type)}`}>
+                  <Link href={collegeDirectoryPath(
+                    group.path === "engineering" ? "ENGINEERING" : "MANAGEMENT",
+                    { course: course.degree_type },
+                  )}>
                     {course.degree_type_display}
                     <small>{course.college_count.toLocaleString("en-IN")} colleges</small>
                   </Link>
-                  {course.specializations.slice(0, 3).map((specialization) => (
-                    <Link
-                      className="footer-course__specialization"
-                      href={`${directoryPath(group.path)}?course=${encodeURIComponent(course.degree_type)}&specialization=${encodeURIComponent(specialization.name)}`}
-                      key={specialization.name.toLocaleLowerCase()}
-                    >
-                      {specialization.name}
-                    </Link>
-                  ))}
                 </div>
               ))}
             </section>
@@ -172,33 +171,58 @@ export default function SiteFooterSeo({
       ),
     },
     {
+      key: "schools-by-state",
+      title: "Explore schools by states",
+      accent: "#C6A15B",
+      content: (
+        <div className="footer-accordion__sub footer-locations">
+          <ul className="footer-flat-list footer-flat-list--boards">
+            {popularSchoolStates.map((state) => (
+              <li key={state.state_id}>
+                <Link href={directoryPath("boarding", toSeoSlug(state.slug || state.state_name))}>
+                  {state.state_name}
+                  <small>{(state.boarding_schools_count ?? 0).toLocaleString("en-IN")} schools</small>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ),
+    },
+    {
+      key: "colleges-by-state",
+      title: "Explore colleges by states",
+      accent: "#C6A15B",
+      content: (
+        <div className="footer-accordion__sub footer-locations">
+          <ul className="footer-flat-list footer-flat-list--boards">
+            {popularCollegeStates.map((state) => (
+              <li key={state.state_id}>
+                <strong>{state.state_name}</strong>
+                <div className="footer-location-links">
+                  {(state.engineering_colleges_count ?? 0) > 0 && (
+                    <Link href={directoryPath("engineering", toSeoSlug(state.slug || state.state_name))}>
+                      Engineering · {(state.engineering_colleges_count ?? 0).toLocaleString("en-IN")}
+                    </Link>
+                  )}
+                  {(state.management_colleges_count ?? 0) > 0 && (
+                    <Link href={directoryPath("management", toSeoSlug(state.slug || state.state_name))}>
+                      Management · {(state.management_colleges_count ?? 0).toLocaleString("en-IN")}
+                    </Link>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ),
+    },
+    {
       key: "locations",
-      title: "Popular states & cities",
+      title: "Popular cities",
       accent: "#e8650f",
       content: (
         <div className="footer-accordion__sub footer-locations">
-          <section>
-            <h3>States</h3>
-            <ul className="footer-flat-list">
-              {popularStates.map((state) => (
-                <li key={state.state_id}>
-                  <strong>{state.state_name}</strong>
-                  <div className="footer-location-links">
-                    {(state.boarding_schools_count ?? 0) > 0 && (
-                      <Link href={directoryPath("boarding", state.state_id)}>Boarding schools</Link>
-                    )}
-                    {(state.engineering_colleges_count ?? 0) > 0 && (
-                      <Link href={directoryPath("engineering", state.state_id)}>Engineering</Link>
-                    )}
-                    {(state.management_colleges_count ?? 0) > 0 && (
-                      <Link href={directoryPath("management", state.state_id)}>Management</Link>
-                    )}
-                    <small>{stateCount(state).toLocaleString("en-IN")} listings</small>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
           <section>
             <h3>Cities</h3>
             <ul className="footer-flat-list">
@@ -207,13 +231,13 @@ export default function SiteFooterSeo({
                   <strong>{city.city_name}</strong>
                   <div className="footer-location-links">
                     {(city.boarding_schools_count ?? 0) > 0 && (
-                      <Link href={directoryPath("boarding", city.state_id, city.city_id)}>Boarding schools</Link>
+                      <Link href={directoryPath("boarding", toSeoSlug(city.state_slug || city.state_name), toSeoSlug(city.slug || city.city_name))}>Schools</Link>
                     )}
                     {(city.engineering_colleges_count ?? 0) > 0 && (
-                      <Link href={directoryPath("engineering", city.state_id, city.city_id)}>Engineering</Link>
+                      <Link href={directoryPath("engineering", toSeoSlug(city.state_slug || city.state_name), toSeoSlug(city.slug || city.city_name))}>Engineering</Link>
                     )}
                     {(city.management_colleges_count ?? 0) > 0 && (
-                      <Link href={directoryPath("management", city.state_id, city.city_id)}>Management</Link>
+                      <Link href={directoryPath("management", toSeoSlug(city.state_slug || city.state_name), toSeoSlug(city.slug || city.city_name))}>Management</Link>
                     )}
                     <small>{cityCount(city).toLocaleString("en-IN")} listings</small>
                   </div>
@@ -242,6 +266,7 @@ export default function SiteFooterSeo({
               height={733}
               sizes="220px"
               style={{ width: "220px", height: "auto" }}
+              unoptimized
             />
             <p className="footer-brand__tagline">
               Helping learners discover schools and colleges across India
@@ -264,16 +289,16 @@ export default function SiteFooterSeo({
         <section>
           <h2>Explore</h2>
           <ul>
-            <li><Link href="/boarding-schools/">Boarding schools</Link></li>
-            <li><Link href="/engineering-colleges/">Engineering colleges</Link></li>
-            <li><Link href="/management-colleges/">Management colleges</Link></li>
+            <li><Link href="/schools/">Schools</Link></li>
+            <li><Link href={collegeDirectoryPath("ENGINEERING")}>Engineering colleges</Link></li>
+            <li><Link href={collegeDirectoryPath("MANAGEMENT")}>Management colleges</Link></li>
           </ul>
         </section>
         <section>
-          <h2>Colleges by stream</h2>
+          <h2>Colleges by course</h2>
           <ul>
-            <li><Link href="/engineering-colleges/">Engineering colleges</Link></li>
-            <li><Link href="/management-colleges/">Management colleges</Link></li>
+            <li><Link href={collegeDirectoryPath("ENGINEERING")}>Engineering colleges</Link></li>
+            <li><Link href={collegeDirectoryPath("MANAGEMENT")}>Management colleges</Link></li>
           </ul>
         </section>
         <section>

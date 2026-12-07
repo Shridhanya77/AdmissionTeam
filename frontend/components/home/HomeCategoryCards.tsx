@@ -1,24 +1,25 @@
 import Link from "next/link";
 import { ArrowRight, BookOpen, GraduationCap, House } from "lucide-react";
+import { collegeDirectoryPath } from "@/lib/college-urls";
 
 export default function HomeCategoryCards() {
   const categories = [
     {
       title: "Boarding Schools",
       description: "Browse live boarding-school listings.",
-      href: "/boarding-schools/",
+      href: "/schools/",
       Icon: House,
     },
     {
       title: "Management Colleges",
       description: "Search available management-college listings.",
-      href: "/management-colleges/",
+      href: collegeDirectoryPath("MANAGEMENT"),
       Icon: BookOpen,
     },
     {
       title: "Engineering Colleges",
       description: "Search available engineering-college listings.",
-      href: "/engineering-colleges/",
+      href: collegeDirectoryPath("ENGINEERING"),
       Icon: GraduationCap,
     },
   ];

@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 
 from pathlib import Path
 
+from django.conf import settings
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.views.decorators.http import require_http_methods
 
@@ -253,9 +254,21 @@ def _r2_client():
     except ImportError:
         return None
 
-    account_id = (os.getenv("CLOUDFLARE_R2_ACCOUNT_ID") or "").strip()
-    access_key = (os.getenv("CLOUDFLARE_R2_ACCESS_KEY_ID") or "").strip()
-    secret_key = (os.getenv("CLOUDFLARE_R2_SECRET_ACCESS_KEY") or "").strip()
+    account_id = (
+        os.getenv("CLOUDFLARE_R2_ACCOUNT_ID")
+        or os.getenv("R2_ACCOUNT_ID")
+        or getattr(settings, "R2_ACCOUNT_ID", "")
+    ).strip()
+    access_key = (
+        os.getenv("CLOUDFLARE_R2_ACCESS_KEY_ID")
+        or os.getenv("R2_ACCESS_KEY_ID")
+        or getattr(settings, "R2_ACCESS_KEY_ID", "")
+    ).strip()
+    secret_key = (
+        os.getenv("CLOUDFLARE_R2_SECRET_ACCESS_KEY")
+        or os.getenv("R2_SECRET_ACCESS_KEY")
+        or getattr(settings, "R2_SECRET_ACCESS_KEY", "")
+    ).strip()
     if not (account_id and access_key and secret_key):
         return None
 
@@ -272,7 +285,20 @@ def _r2_client():
 
 
 def _r2_bucket() -> str:
-    return (os.getenv("CLOUDFLARE_R2_BUCKET") or "school-images").strip()
+    return (
+        os.getenv("CLOUDFLARE_R2_BUCKET")
+        or os.getenv("R2_BUCKET_NAME")
+        or getattr(settings, "R2_BUCKET_NAME", "")
+        or "school-images"
+    ).strip()
+
+
+def _r2_college_bucket() -> str:
+    return (
+        os.getenv("CLOUDFLARE_R2_COLLEGE_BUCKET")
+        or os.getenv("R2_COLLEGE_BUCKET_NAME")
+        or getattr(settings, "R2_COLLEGE_BUCKET_NAME", "")
+    ).strip()
 
 
 @require_http_methods(["GET", "HEAD"])
@@ -291,7 +317,8 @@ def serve_school_media(request, filename: str, *, media_kind: str = "schools"):
         path_hint = "/media/schools/"
         public_url = _public_media_url(filename)
     client = _r2_client()
-    if client is None:
+    bucket = _r2_college_bucket() if media_kind == "colleges" else _r2_bucket()
+    if client is None or not bucket:
         local = _local_media_file(filename, path_hint)
         if local:
             data = local.read_bytes()
@@ -304,7 +331,6 @@ def serve_school_media(request, filename: str, *, media_kind: str = "schools"):
 
     from botocore.exceptions import ClientError
 
-    bucket = _r2_bucket()
     last_error: Exception | None = None
     for key in _r2_object_keys(filename, path_hint):
         try:

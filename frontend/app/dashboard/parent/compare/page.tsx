@@ -1,5 +1,5 @@
-import ComparePage from "@/components/search/ComparePage";
+import InstitutionComparePage from "@/components/search/InstitutionComparePage";
 
 export default function ParentShortlistComparePage() {
-  return <ComparePage shortlistOnly />;
+  return <InstitutionComparePage />;
 }

@@ -33,8 +33,11 @@ export default function SearchAnalyticsConsent() {
   return (
     <aside className="search-consent" aria-label="Analytics preference">
       <p>
-        Allow anonymous search-usage analytics? Search terms and personal
-        details are not included.
+        Allow optional search and location activity? With your
+        permission, AdmissionTeam saves selected locations, active directory
+        time, and school profile views on this device for recommendations. This
+        activity expires after 60 days. Declining does not affect search or
+        browsing.
       </p>
       {saveError && <p className="search-consent__error" role="alert">{saveError}</p>}
       <div>

@@ -33,14 +33,14 @@ export function schoolEnquiryPath(school: SchoolPathFields): string {
 }
 
 /**
- * Day/boarding selection is the final path segment (`day-schools` or
- * `boarding-schools`), never a query string. Direct links, refresh, and
+ * Day/boarding selection is the final path segment (`day` or `boarding`),
+ * never a query string. Direct links, refresh, and
  * back/forward all keep the selection in the path so every filtered listing
  * has one indexable, query-free canonical URL.
  */
-export function listingCategorySegment(category?: HomeSchoolCategory | null): "day-schools" | "boarding-schools" | null {
+export function listingCategorySegment(category?: HomeSchoolCategory | null): "day" | "boarding" | null {
   if (!category) return null;
-  return category === "day-school" ? "day-schools" : "boarding-schools";
+  return category === "day-school" ? "day" : "boarding";
 }
 
 export function withCategorySegment(path: string, category?: HomeSchoolCategory | null): string {
@@ -72,6 +72,21 @@ export function boardListingPath(
 /** Directory URL. Day/boarding selection is the trailing path segment. */
 export function schoolDirectoryPath(category?: HomeSchoolCategory | null): string {
   return withCategorySegment("/schools", category);
+}
+
+export function schoolDirectoryFilteredPath(filters: Record<string, string | undefined>): string {
+  const filterSegments = Object.entries(filters)
+    .filter((entry): entry is [string, string] => Boolean(entry[1]))
+    .flatMap(([key, value]) => {
+      const filterKey = toSeoSlug(key);
+      const filterValue = filterKey === "sort" && value.startsWith("-")
+        ? `descending-${toSeoSlug(value.slice(1))}`
+        : toSeoSlug(value);
+      return [filterKey, filterValue];
+    });
+  return filterSegments.length
+    ? `/schools/filter/${filterSegments.join("/")}/`
+    : schoolDirectoryPath();
 }
 
 export function indiaRegionListingPath(
@@ -108,7 +123,7 @@ export function schoolSearchPath(query: string): string {
  *   /india/maharashtra/
  *   /india/maharashtra/panchgani/
  *   /india/maharashtra/pune/kothrud/
- *   /india/maharashtra/boarding-schools/
+ *   /india/maharashtra/boarding/
  *   /india/maharashtra/day-boarding-schools/
  */
 export function placeListingPath(parts: {

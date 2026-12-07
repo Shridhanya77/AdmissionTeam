@@ -3,41 +3,55 @@
 The check uses the school's subscription rows. A school administrator cannot
 turn it on by sending a flag from the browser.
 """
+from django.core.exceptions import ObjectDoesNotExist
 from django.utils import timezone
 
+from apps.colleges.models import College
+from apps.schools.models import School
 from apps.users.models import User
 
 from .models import SchoolSubscription
 
 
-def _own_school_id(user):
+def _own_institution(user):
     if getattr(user, "role", None) != User.ROLE_SCHOOL_ADMIN:
         return None
     try:
-        return user.school_admin_profile.school_id
-    except Exception:
+        profile = user.school_admin_profile
+    except ObjectDoesNotExist:
         return None
+    return profile.school or profile.college
 
 
-def refresh_expired(school_id):
-    if school_id is None:
+def _institution_field(institution):
+    if isinstance(institution, School):
+        return "school"
+    if isinstance(institution, College):
+        return "college"
+    return None
+
+
+def refresh_expired(institution):
+    field = _institution_field(institution)
+    if field is None:
         return
     SchoolSubscription.objects.filter(
-        school_id=school_id,
+        **{f"{field}_id": institution.pk},
         status=SchoolSubscription.STATUS_ACTIVE,
         expires_at__lte=timezone.now(),
     ).update(status=SchoolSubscription.STATUS_EXPIRED)
 
 
-def current_subscription(school):
-    if school is None:
+def current_subscription(institution):
+    field = _institution_field(institution)
+    if field is None:
         return None
-    refresh_expired(school.pk)
+    refresh_expired(institution)
     now = timezone.now()
     return (
         SchoolSubscription.objects.select_related("plan")
         .filter(
-            school=school,
+            **{field: institution},
             status=SchoolSubscription.STATUS_ACTIVE,
             starts_at__lte=now,
             expires_at__gt=now,
@@ -49,13 +63,14 @@ def current_subscription(school):
     )
 
 
-def latest_subscription(school):
-    if school is None:
+def latest_subscription(institution):
+    field = _institution_field(institution)
+    if field is None:
         return None
-    refresh_expired(school.pk)
+    refresh_expired(institution)
     return (
         SchoolSubscription.objects.select_related("plan")
-        .filter(school=school)
+        .filter(**{field: institution})
         .order_by("-created_at")
         .first()
     )
@@ -67,9 +82,10 @@ def _within_quota(subscription, enquiry):
         return True
     from apps.admissions.models import AdmissionEnquiry
 
-    allowed = AdmissionEnquiry.objects.filter(school_id=enquiry.school_id).order_by(
-        "-created_at"
-    ).values_list("pk", flat=True)[:quota]
+    institution_field = "college" if enquiry.college_id else "school"
+    allowed = AdmissionEnquiry.objects.filter(
+        **{f"{institution_field}_id": getattr(enquiry, f"{institution_field}_id")}
+    ).order_by("-created_at").values_list("pk", flat=True)[:quota]
     return enquiry.pk in set(allowed)
 
 
@@ -83,10 +99,11 @@ def viewer_can_see_contacts(user, enquiry):
         return True
     if role != User.ROLE_SCHOOL_ADMIN:
         return False
-    own_school_id = _own_school_id(user)
-    if own_school_id is None or enquiry.school_id != own_school_id:
+    institution = _own_institution(user)
+    field = _institution_field(institution)
+    if field is None or getattr(enquiry, f"{field}_id") != institution.pk:
         return False
-    subscription = current_subscription(enquiry.school)
+    subscription = current_subscription(institution)
     if subscription is None:
         return False
     return _within_quota(subscription, enquiry)
@@ -96,9 +113,9 @@ def _iso(value):
     return value.isoformat() if value else None
 
 
-def subscription_summary(school):
-    current = current_subscription(school)
-    latest = latest_subscription(school)
+def subscription_summary(institution):
+    current = current_subscription(institution)
+    latest = latest_subscription(institution)
     chosen = current or latest
     if chosen is None:
         return {

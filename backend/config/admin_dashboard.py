@@ -327,9 +327,12 @@ def build_stats():
     from apps.admissions.models import AdmissionEnquiry, CounsellingRequest
     from apps.colleges.models import (
         College,
-        CollegeCategoryAssignment,
         CollegeProgram,
         CollegeSourceRecord,
+    )
+    from apps.dashboards.institution_counts import (
+        build_institution_counts,
+        institution_id_sets,
     )
     from apps.geography.models import City, Country, Location, State
     from apps.reviews.models import Review
@@ -344,8 +347,12 @@ def build_stats():
     from apps.users.models import User
 
     now = timezone.now()
+    institution_identity = institution_id_sets()
+    institution_counts = build_institution_counts(institution_identity)
+    boarding_school_ids = institution_identity["category_ids"]["BOARDING_SCHOOLS"]
+    boarding_schools = School.objects.filter(pk__in=boarding_school_ids)
 
-    schools = School.objects.aggregate(
+    schools = boarding_schools.aggregate(
         total=Count("pk"),
         active=Count("pk", filter=Q(status=True)),
         verified=Count("pk", filter=Q(verification_status="VERIFIED")),
@@ -361,25 +368,21 @@ def build_stats():
         unverified=Count("pk", filter=Q(verification_status="UNVERIFIED")),
     )
     institution_category_counts = {
-        "BOARDING_SCHOOLS": schools["total"],
-        "MANAGEMENT_COLLEGES": CollegeCategoryAssignment.objects.filter(
-            category__category="MANAGEMENT"
-        ).values("college_id").distinct().count(),
-        "ENGINEERING_COLLEGES": CollegeCategoryAssignment.objects.filter(
-            category__category="ENGINEERING"
-        ).values("college_id").distinct().count(),
+        "BOARDING_SCHOOLS": institution_counts["boarding_schools"],
+        "MANAGEMENT_COLLEGES": institution_counts["management_colleges"],
+        "ENGINEERING_COLLEGES": institution_counts["engineering_colleges"],
     }
     management_colleges = institution_category_counts["MANAGEMENT_COLLEGES"]
     engineering_colleges = institution_category_counts["ENGINEERING_COLLEGES"]
-    total_institutions = (
-        schools["total"] + colleges["total"]
-    )
+    total_institutions = institution_counts["total"]
     academic_programs = CollegeProgram.objects.count()
     imported_records = (
         CollegeSourceRecord.objects.count()
         + InstitutionFactSource.objects.count()
     )
-    verification_queue_count = school_verification_review_queryset().count()
+    verification_queue_count = school_verification_review_queryset(
+        boarding_schools
+    ).count()
 
     reviews = Review.objects.aggregate(
         total=Count("pk"),
@@ -413,7 +416,7 @@ def build_stats():
         row["role"]: row["n"] for row in User.objects.values("role").annotate(n=Count("pk"))
     }
 
-    gaps = School.objects.aggregate(
+    gaps = boarding_schools.aggregate(
         missing_logo=Count("pk", filter=Q(school_logo_url="") | Q(school_logo_url__isnull=True)),
         missing_cover=Count("pk", filter=Q(school_image_url="") | Q(school_image_url__isnull=True)),
         missing_about=Count("pk", filter=Q(about="") | Q(about__isnull=True)),
@@ -421,7 +424,7 @@ def build_stats():
     )
     day_boarding = {
         row["school_types__type_code"]: row["total"]
-        for row in School.objects.values("school_types__type_code").annotate(total=Count("pk", distinct=True))
+        for row in boarding_schools.values("school_types__type_code").annotate(total=Count("pk", distinct=True))
         if row["school_types__type_code"]
     }
 
@@ -430,9 +433,12 @@ def build_stats():
         _card("Boarding schools", institution_category_counts["BOARDING_SCHOOLS"], "schools_school_changelist", "brand"),
         _card("Management colleges", management_colleges, "colleges_college_changelist", "info"),
         _card("Engineering colleges", engineering_colleges, "colleges_college_changelist", "info"),
-        _card("Verified institutions", schools["verified"] + colleges["verified"], "schools_school_changelist", "info"),
-        _card("Unverified institutions", schools["unverified"] + colleges["unverified"], "colleges_college_changelist", "warn"),
-        _card("Pending verification", schools["pending_verification"] + colleges["pending"], "schools_school_changelist", "warn"),
+        _card("Verified institutions", institution_counts["verified"], "schools_school_changelist", "info"),
+        _card("Unverified institutions", institution_counts["unverified"], "colleges_college_changelist", "warn"),
+        _card("Pending verification", institution_counts["pending"], "schools_school_changelist", "warn"),
+        _card("Cross-model duplicate IDs", institution_counts["cross_model_duplicates"], None, "warn", "Same migrated institution in School and College tables"),
+        _card("Unclassified institutions", institution_counts["unclassified"], None, "warn", "No recognized directory category is assigned"),
+        _card("Multi-category institutions", institution_counts["multi_category"], None, "info", "Category totals can overlap"),
         _card("Academic programs", academic_programs, "colleges_collegeprogram_changelist", "brand"),
         _card("Imported source records", imported_records, "colleges_collegesourcerecord_changelist", "info"),
         _card("Total Schools", schools["total"], "schools_school_changelist", "info", f"{schools['active']} active"),
@@ -449,7 +455,7 @@ def build_stats():
         _card("New Enquiries", enquiries["new"], "admissions_admissionenquiry_changelist", "brand", f"{enquiries['total']} total"),
         _card("New counselling requests", counselling["new"], "admissions_counsellingrequest_changelist", "warn", f"{counselling['total']} total"),
         _card("Counselling call backs", counselling["callback"], "admissions_counsellingrequest_changelist", "info", "Call-back schedule"),
-        _card("Featured schools", School.objects.filter(is_featured=True).count(), "schools_school_changelist", "brand", "Featured directory", "is_featured__exact=1"),
+        _card("Featured schools", boarding_schools.filter(is_featured=True).count(), "schools_school_changelist", "brand", "Featured directory", "is_featured__exact=1"),
         _card("Active Users", users["active"], "users_user_changelist", "info", f"{role_counts.get('PARENT', 0)} parents"),
         _card("School administrators", role_counts.get("SCHOOL_ADMIN", 0), "users_user_changelist", "info"),
         _card("Pending Reviews", reviews["pending"], "reviews_review_changelist", "warn", "Awaiting moderation"),
@@ -468,10 +474,17 @@ def build_stats():
             "label": "Engineering Colleges",
             "value": engineering_colleges,
         },
+        {
+            "label": "Unclassified",
+            "value": institution_counts["unclassified"],
+        },
     ]
 
+    unique_school_records = School.objects.exclude(
+        pk__in=College.objects.values("pk")
+    )
     state_counts = {}
-    for row in School.objects.exclude(state__isnull=True).values(
+    for row in unique_school_records.exclude(state__isnull=True).values(
         "state__state_name"
     ).annotate(value=Count("pk")).order_by("-value"):
         label = row["state__state_name"]
@@ -491,7 +504,7 @@ def build_stats():
     ]
 
     city_counts = {}
-    for row in School.objects.exclude(city__isnull=True).values(
+    for row in unique_school_records.exclude(city__isnull=True).values(
         "city__city_name"
     ).annotate(value=Count("pk")).order_by("-value"):
         label = row["city__city_name"]
@@ -514,9 +527,12 @@ def build_stats():
     start_week = (now - timedelta(days=7 * 7)).replace(
         hour=0, minute=0, second=0, microsecond=0
     )
-    for model in (School, College):
+    for queryset in (
+        unique_school_records,
+        College.objects.all(),
+    ):
         rows = (
-            model.objects.filter(created_at__gte=start_week)
+            queryset.filter(created_at__gte=start_week)
             .annotate(bucket=TruncWeek("created_at"))
             .values("bucket")
             .annotate(value=Count("pk"))
@@ -586,9 +602,9 @@ def build_stats():
         )
     ]
     institution_verification = [
-        {"label": "Verified", "value": schools["verified"] + colleges["verified"]},
-        {"label": "Pending", "value": schools["pending_verification"] + colleges["pending"]},
-        {"label": "Unverified", "value": schools["unverified"] + colleges["unverified"]},
+        {"label": "Verified", "value": institution_counts["verified"]},
+        {"label": "Pending", "value": institution_counts["pending"]},
+        {"label": "Unverified", "value": institution_counts["unverified"]},
     ]
 
     coverage = [
@@ -731,6 +747,7 @@ def build_stats():
         "quick_links": quick_links,
         "coverage": coverage,
         "total_institutions": total_institutions,
+        "institution_counts": institution_counts,
         "management_colleges": management_colleges,
         "engineering_colleges": engineering_colleges,
         "academic_programs": academic_programs,
@@ -780,14 +797,14 @@ def build_stats():
         "total_counselling": counselling["total"],
         "new_counselling": counselling["new"],
         "popularity_rows": SchoolPopularity.objects.count(),
-        "featured_schools": School.objects.filter(is_featured=True).count(),
+        "featured_schools": boarding_schools.filter(is_featured=True).count(),
         "school_total": schools["total"],
         "enquiry_new": enquiries["new"],
         "recent_enquiries": recent_enquiries,
         "recent_reviews": recent_reviews,
         "recent_counselling": recent_counselling,
         "recent_schools": list(
-            School.objects.select_related("country", "state", "city")
+            boarding_schools.select_related("country", "state", "city")
             .prefetch_related("school_types")
             .order_by("-created_at")[:6]
         ),
@@ -814,7 +831,7 @@ def build_stats():
                 "verification_status": school.verification_status,
                 "public_url": public_school_url(school) if school.status and school.verification_status == "VERIFIED" else "",
             }
-            for school in School.objects.select_related("country", "state", "city")
+            for school in boarding_schools.select_related("country", "state", "city")
             .prefetch_related("school_types")
             .order_by("-created_at")[:50]
         ],
@@ -828,7 +845,7 @@ def build_stats():
                 "published_at": school.published_at,
                 "public_url": public_school_url(school),
             }
-            for school in School.objects.filter(verification_status="VERIFIED")
+            for school in boarding_schools.filter(verification_status="VERIFIED")
             .select_related("country", "state", "city")
             .order_by("-published_at", "-created_at")[:50]
         ],
@@ -841,7 +858,7 @@ def build_stats():
                 "state_name": school.state.state_name,
                 "verification_status": school.verification_status,
             }
-            for school in school_verification_review_queryset()
+            for school in school_verification_review_queryset(boarding_schools)
             .select_related("country", "state", "city")
             .order_by("-created_at")[:50]
         ],
@@ -855,7 +872,7 @@ def build_stats():
                 "verification_status": school.verification_status,
                 "public_url": public_school_url(school) if school.status and school.verification_status == "VERIFIED" else "",
             }
-            for school in School.objects.filter(is_featured=True)
+            for school in boarding_schools.filter(is_featured=True)
             .select_related("country", "state", "city")
             .order_by("-published_at", "-created_at")[:50]
         ],

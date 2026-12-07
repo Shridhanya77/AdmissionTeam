@@ -104,17 +104,35 @@ class Facility(models.Model):
 
 
 class SchoolFAQ(models.Model):
-    """Staff-managed answers used across directory and location listings."""
+    """Staff-managed FAQs shared by school and college directory surfaces."""
 
     CATEGORY_CHOICES = [
         ("GENERAL", "General Information"),
-        ("FINDING", "Finding and Comparing Schools"),
-        ("ADMISSIONS", "School Admissions"),
+        ("FINDING", "Finding and Comparing Institutions"),
+        ("ADMISSIONS", "Admissions"),
+        ("COLLEGE_ADMISSIONS", "College Admissions"),
         ("FEES", "Fees and Payments"),
         ("BOARDING", "Boarding and Hostel Facilities"),
+        ("COURSES", "College Courses and Programs"),
         ("PARENT_ACCOUNTS", "Parent Dashboard and Accounts"),
         ("SCHOOL_PROFILES", "School Admin and School Profiles"),
+        ("COLLEGE_PROFILES", "College Admin and Profiles"),
         ("PRIVACY", "Privacy, Security and Documents"),
+    ]
+    PAGE_SCOPE_CHOICES = [
+        ("ALL", "All directory pages"),
+        ("HOME", "Home page"),
+        ("LISTING", "Directory listings"),
+        ("PROFILE", "Institution profiles"),
+    ]
+    INSTITUTION_TYPE_CHOICES = [
+        ("ALL", "All institutions"),
+        ("SCHOOL", "Schools"),
+        ("COLLEGE", "Colleges"),
+    ]
+    COLLEGE_CATEGORY_CHOICES = [
+        ("ENGINEERING", "Engineering colleges"),
+        ("MANAGEMENT", "Management colleges"),
     ]
 
     faq_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -125,6 +143,24 @@ class SchoolFAQ(models.Model):
         choices=CATEGORY_CHOICES,
         default="GENERAL",
         db_index=True,
+    )
+    page_scope = models.CharField(
+        max_length=10,
+        choices=PAGE_SCOPE_CHOICES,
+        default="ALL",
+        db_index=True,
+    )
+    institution_type = models.CharField(
+        max_length=8,
+        choices=INSTITUTION_TYPE_CHOICES,
+        default="SCHOOL",
+        db_index=True,
+    )
+    college_category = models.CharField(
+        max_length=12,
+        choices=COLLEGE_CATEGORY_CHOICES,
+        blank=True,
+        default="",
     )
     country = models.ForeignKey(
         Country, on_delete=models.SET_NULL, null=True, blank=True, related_name="school_faqs"
@@ -152,8 +188,8 @@ class SchoolFAQ(models.Model):
     class Meta:
         db_table = "school_directory_faqs"
         ordering = ["sort_order", "question"]
-        verbose_name = "School directory FAQ"
-        verbose_name_plural = "School directory FAQs"
+        verbose_name = "Directory FAQ"
+        verbose_name_plural = "Directory FAQs"
 
     def __str__(self):
         return self.question

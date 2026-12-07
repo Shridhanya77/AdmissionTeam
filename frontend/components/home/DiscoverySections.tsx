@@ -23,6 +23,7 @@ import {
 } from "@/lib/api";
 import { schoolCoverImageUrl } from "@/lib/school-media";
 import { schoolDirectoryPath, schoolListPath } from "@/lib/school-urls";
+import { collegeDirectoryPath, collegeProfilePath } from "@/lib/college-urls";
 
 type StreamCard = {
   category: "ENGINEERING" | "MANAGEMENT";
@@ -44,12 +45,7 @@ type SpotlightInstitution = {
 };
 
 function collegeSpotlightPath(college: CollegeListItem): string {
-  if (college.categories.includes("ENGINEERING") && college.categories.includes("MANAGEMENT")) {
-    return `/colleges/${college.slug}/`;
-  }
-  return college.categories.includes("MANAGEMENT")
-    ? `/management-colleges/${college.slug}/`
-    : `/engineering-colleges/${college.slug}/`;
+  return collegeProfilePath(college.slug);
 }
 
 function streamCards(
@@ -138,7 +134,7 @@ function ExploreByStream() {
             return (
               <Link
                 className="ed-stream-card"
-                href={`/${category === "ENGINEERING" ? "engineering" : "management"}-colleges/?course=${encodeURIComponent(course.degree_type)}`}
+                href={collegeDirectoryPath(category, { course: course.degree_type })}
                 key={`${category}-${course.degree_type}`}
               >
                 <span className="ed-stream-card__icon"><Icon size={20} aria-hidden /></span>
@@ -338,13 +334,17 @@ function FeaturedCard({
 
 export default function DiscoverySections({
   showNewsletter = true,
+  showFeatured = true,
+  showStreams = false,
 }: {
   showNewsletter?: boolean;
+  showFeatured?: boolean;
+  showStreams?: boolean;
 }) {
   return (
     <div className="ed-discovery-sections">
-      <ExploreByStream />
-      <FeaturedSpotlight />
+      {showStreams && <ExploreByStream />}
+      {showFeatured && <FeaturedSpotlight />}
       {showNewsletter && <BlogNewsletter variant="spotlight" />}
     </div>
   );

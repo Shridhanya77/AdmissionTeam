@@ -28,6 +28,7 @@ from apps.colleges.models import (
     CollegeFacility,
     CollegeProgram,
     CollegeProgramSpecialization,
+    CollegeEngagement,
     CollegePhoto,
     CollegeSourceRecord,
     InstitutionAccreditation,
@@ -37,7 +38,7 @@ from apps.schools.management.commands.import_collegesearch import (
     Command as CollegeSearchImportCommand,
 )
 from apps.schools.models import Facility, School
-from apps.users.models import User
+from apps.users.models import ParentProfile, ParentShortlist, User
 
 
 class CollegeImportCodeTests(SimpleTestCase):
@@ -768,6 +769,65 @@ class CollegeCatalogueApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(college_data["review_count"], 2)
         self.assertEqual(college_data["average_rating"], 4.0)
+
+    def test_college_search_engagement_is_deduplicated_and_ranked(self):
+        college = College.objects.get(slug="verified-example-college")
+        payload = {
+            "college_id": str(college.college_id),
+            "event_type": CollegeEngagement.EVENT_SEARCH_RESULT_CLICK,
+        }
+
+        first = self.client.post("/api/colleges/engagement/", payload, format="json")
+        second = self.client.post("/api/colleges/engagement/", payload, format="json")
+        listing = self.client.get(
+            "/api/colleges/institutions/",
+            {
+                "category_assignments__category__category": "ENGINEERING",
+                "ordering": "-popular_score",
+            },
+        )
+
+        self.assertEqual(first.status_code, 200)
+        self.assertTrue(first.data["recorded"])
+        self.assertFalse(second.data["recorded"])
+        self.assertEqual(CollegeEngagement.objects.filter(college=college).count(), 1)
+        self.assertEqual(listing.data["results"][0]["search_result_click_count"], 1)
+        self.assertEqual(listing.data["results"][0]["popular_score"], 2.0)
+
+    def test_college_directory_top_choice_uses_current_shortlists(self):
+        college = College.objects.get(slug="verified-example-college")
+        other = College.objects.create(
+            college_code="CLG0002",
+            college_name="Second Example College",
+            slug="second-example-college",
+            country=college.country,
+            state=college.state,
+            city=college.city,
+            status=True,
+            verification_status="VERIFIED",
+        )
+        CollegeCategoryAssignment.objects.create(
+            college=other,
+            category=college.category_assignments.first().category,
+        )
+        parent = User.objects.create_user(username="shortlist-parent")
+        profile = ParentProfile.objects.create(user=parent)
+        ParentShortlist.objects.create(parent_profile=profile, college=college)
+
+        response = self.client.get(
+            "/api/colleges/institutions/",
+            {
+                "category_assignments__category__category": "ENGINEERING",
+                "ordering": "-shortlist_count",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [row["college_id"] for row in response.data["results"]],
+            [str(college.college_id), str(other.college_id)],
+        )
+        self.assertEqual(response.data["results"][0]["shortlist_count"], 1)
 
     def test_directory_facets_use_published_database_specializations_and_distinct_colleges(self):
         college = College.objects.get(slug="verified-example-college")

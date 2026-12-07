@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, LogIn, UserRound, Lock } from "lucide-react";
+import { ArrowLeft, CheckCircle2, GraduationCap, LogIn, UserRound, Lock } from "lucide-react";
 import { ApiError, apiErrorMessage } from "@/lib/api";
 import { dashboardPathForRole, useAuth } from "@/lib/auth";
 import TurnstileWidget from "@/components/TurnstileWidget";
@@ -89,8 +89,14 @@ export default function LoginForm() {
       <section className="account-card">
         <aside className="account-card__intro">
           <span className="section-eyebrow">ADMISSIONTEAM LOGIN</span>
+          <span className="account-card__intro-mark" aria-hidden="true"><GraduationCap size={30} /></span>
           <h1>Welcome back.</h1>
           <p>Sign in to continue your education journey. Choose the account type you registered with.</p>
+          <ul className="account-card__benefits">
+            <li><CheckCircle2 size={16} aria-hidden="true" /> Explore schools and colleges</li>
+            <li><CheckCircle2 size={16} aria-hidden="true" /> Get expert counselling and guidance</li>
+            <li><CheckCircle2 size={16} aria-hidden="true" /> Track enquiries and saved favourites</li>
+          </ul>
         </aside>
         <div className="account-card__content">
           {params.get("registered") && (

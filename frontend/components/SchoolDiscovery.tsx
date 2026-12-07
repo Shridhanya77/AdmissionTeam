@@ -56,7 +56,6 @@ import type {
 } from "@/lib/api";
 import FeeRangeFilter from "@/components/search/FeeRangeFilter";
 import SchoolSearchAutocomplete from "@/components/search/SchoolSearchAutocomplete";
-import CompareBar from "@/components/search/CompareBar";
 import HeroFinder, { type HeroFinderValue } from "@/components/home/HeroFinder";
 import CounsellingSection from "@/components/home/CounsellingSection";
 import CounsellingModal from "@/components/home/CounsellingModal";
@@ -219,7 +218,7 @@ const staticHomeFaqs: SchoolFAQListItem[] = [
     faq_id: `saved-home-faq-${index}`,
     question: item.question,
     answer: item.answer,
-    category: index === 0 || index === 1 || index === 2 || index === 5 ? "FINDING" : "ADMISSIONS",
+    category: index < 4 ? "FINDING" : "GENERAL",
   })),
   {
     faq_id: "saved-home-faq-fees",
@@ -381,7 +380,7 @@ async function currentLocationPreferences(
         };
       }),
   );
-  return createLocationPreferences(validatedCountries);
+  return createLocationPreferences(validatedCountries, preferences.last_selected);
 }
 
 function listingFeeLabel(value: string | null) {
@@ -416,6 +415,7 @@ function SchoolCard({
 }) {
   const {
     comparedSchools,
+    comparedColleges,
     limitReached,
     toggleSchool,
   } = useSearchExperience();
@@ -477,8 +477,7 @@ function SchoolCard({
         ) : null}
         <SchoolShortlistButton
           className="school-card__save school-card__save--overlay"
-          schoolId={school.school_id}
-          schoolName={school.school_name}
+          school={school}
           label=""
         />
       </div>
@@ -575,7 +574,7 @@ function SchoolCard({
                 checked={isCompared}
                 disabled={limitReached && !isCompared}
                 title={
-                  comparedSchools.length >= MAX_COMPARED_SCHOOLS && !isCompared
+                  comparedSchools.length + comparedColleges.length >= MAX_COMPARED_SCHOOLS && !isCompared
                     ? "Remove a school from comparison before adding another."
                     : undefined
                 }
@@ -605,6 +604,8 @@ const finderScrollStorageKey = "boardingeu:finder-scroll-path";
 function TopBoardingSchools({
   category,
   boardName,
+  placeName,
+  searchTerm,
   boardingSchools,
   daySchools,
   loading,
@@ -612,6 +613,8 @@ function TopBoardingSchools({
 }: {
   category: HomeSchoolCategory;
   boardName: string | null;
+  placeName: string | null;
+  searchTerm: string;
   boardingSchools: SchoolListItem[];
   daySchools: SchoolListItem[];
   loading: boolean;
@@ -626,6 +629,8 @@ function TopBoardingSchools({
         <h2 id="top-boarding-schools-heading">
           Top 10{boardName ? ` ${boardName}` : ""}{" "}
           {category === "residential-school" ? "boarding" : "day"} schools
+          {searchTerm ? ` matching "${searchTerm}"` : ""}
+          {placeName ? ` in ${placeName}` : ""}
         </h2>
       </div>
       {loading ? (
@@ -709,7 +714,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
   const pathname = usePathname();
   const [reviewsDialogOpen, setReviewsDialogOpen] = useState(false);
   const isHomePage = pathname === "/" || (pathname === "/reviews/" && reviewsDialogOpen);
-  const { comparedSchools, toggleSchool } = useSearchExperience();
+  const { comparedSchools, comparedColleges, toggleSchool } = useSearchExperience();
   const [comparePromoMessage, setComparePromoMessage] = useState("");
   const [homeReviews, setHomeReviews] = useState<ReviewListItem[]>([]);
   const [homeReviewSummary, setHomeReviewSummary] = useState<PublicRatingSummary | null>(null);
@@ -869,7 +874,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
   useEffect(() => {
     if (!isHomePage) return;
     let active = true;
-    schools.faqs()
+    schools.faqs({ page_scope: "HOME" })
       .then((rows) => {
         if (active) {
           setHomeFaqs(rows);
@@ -1838,6 +1843,8 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
     if (isHomePage || !queryRestored) return;
     let cancelled = false;
     const filters = {
+      page_scope: "LISTING",
+      institution_type: "SCHOOL",
       ...(activeCountryId ? { country: activeCountryId } : {}),
       ...(activeStateId ? { state: activeStateId } : {}),
       ...(activeCityId ? { city: activeCityId } : {}),
@@ -3211,7 +3218,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
             Open school comparison <ArrowRight size={16} />
           </Link>
           <span className="compare-promo__status" role="status" aria-live="polite">
-            {comparePromoMessage || `${comparedSchools.length} of ${MAX_COMPARED_SCHOOLS} schools in your comparison`}
+            {comparePromoMessage || `${comparedSchools.length + comparedColleges.length} of ${MAX_COMPARED_SCHOOLS} institutions in your comparison`}
           </span>
         </div>
         <div className="compare-promo__marquee">
@@ -3262,8 +3269,8 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
                   type="button"
                   className={isCompared ? "is-added" : undefined}
                   onClick={() => {
-                    if (!isCompared && comparedSchools.length >= MAX_COMPARED_SCHOOLS) {
-                      setComparePromoMessage("Remove a school from your comparison before adding another.");
+                    if (!isCompared && comparedSchools.length + comparedColleges.length >= MAX_COMPARED_SCHOOLS) {
+                      setComparePromoMessage("Remove an institution from your comparison before adding another.");
                       return;
                     }
                     toggleSchool(school);
@@ -4309,6 +4316,8 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
                   <TopBoardingSchools
                     category={topSchoolsCategory}
                     boardName={selectedTopBoardName ?? null}
+                    placeName={!isHomePage && listingPlaceLabel !== "India" ? listingPlaceLabel : null}
+                    searchTerm={!isHomePage ? search.trim() : ""}
                     boardingSchools={displayTopBoardingSchools}
                     daySchools={displayTopDaySchools}
                     loading={topBoardingSchoolsLoading}
@@ -4331,6 +4340,8 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
               <TopBoardingSchools
                 category={topSchoolsCategory}
                 boardName={selectedTopBoardName ?? null}
+                placeName={!isHomePage && listingPlaceLabel !== "India" ? listingPlaceLabel : null}
+                searchTerm={!isHomePage ? search.trim() : ""}
                 boardingSchools={displayTopBoardingSchools}
                 daySchools={displayTopDaySchools}
                 loading={topBoardingSchoolsLoading}
@@ -4350,8 +4361,12 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
           <section className="listing-top-picks-cards" aria-labelledby="listing-top-picks-cards-heading">
             <div className="listing-top-picks-cards__heading">
               <span className="section-eyebrow">TOP PICKS</span>
-              <h2 id="listing-top-picks-cards-heading">Popular {topSchoolsCategory === "residential-school" ? "boarding" : "day"} schools</h2>
-              <p>Ranked from recent engagement across AdmissionTeam, with parent reviews adding a balanced quality signal.</p>
+              <h2 id="listing-top-picks-cards-heading">
+                Top 10 {topSchoolsCategory === "residential-school" ? "boarding" : "day"} schools
+                {search.trim() ? ` matching "${search.trim()}"` : ""}
+                {listingPlaceLabel !== "India" ? ` in ${listingPlaceLabel}` : ""}
+              </h2>
+              <p>Ranked from recent engagement for this directory search, with published parent reviews adding context.</p>
             </div>
             {topBoardingSchoolsLoading ? (
               <FeaturedSchoolsSkeleton />
@@ -4619,7 +4634,6 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
           onClose={() => setBotOnboardingOpen(false)}
         />
       )}
-      {!isHomePage && !filtersOpen && <CompareBar />}
     </main>
   );
 }

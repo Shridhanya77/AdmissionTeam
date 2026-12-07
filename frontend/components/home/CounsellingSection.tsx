@@ -5,11 +5,14 @@ import type { FormEvent } from "react";
 import {
   admissions,
   ApiError,
+  colleges,
   fetchAllPages,
   geography,
   schools,
+  type CollegeListItem,
   type CityListItem,
   type GradeListItem,
+  type NewEnquiryInput,
   type StateListItem,
 } from "@/lib/api";
 import { isValidEmailAddress, normalizePhoneNumber } from "@/lib/contact-validation";
@@ -20,15 +23,52 @@ import TurnstileWidget from "@/components/TurnstileWidget";
 import { useToast } from "@/components/ui/Toast";
 
 type CounsellingTrack = "SCHOOL" | "ENGINEERING" | "MANAGEMENT";
+type CounsellingTopic =
+  | "general"
+  | "engineering"
+  | "management"
+  | "course-selection"
+  | "college-selection"
+  | "enquiry";
 
-export default function CounsellingSection() {
+const COUNSELLING_TOPICS: Record<CounsellingTopic, string> = {
+  general: "General admission counselling",
+  engineering: "Engineering admission counselling",
+  management: "Management admission counselling",
+  "course-selection": "Course selection guidance",
+  "college-selection": "College selection assistance",
+  enquiry: "Admission enquiry",
+};
+
+const COUNSELLING_TYPE_OPTIONS: { value: CounsellingTopic; label: string }[] = [
+  { value: "general", label: "Admission counselling" },
+  { value: "engineering", label: "Engineering admission counselling" },
+  { value: "management", label: "Management admission counselling" },
+  { value: "course-selection", label: "Course selection counselling" },
+  { value: "college-selection", label: "College selection counselling" },
+  { value: "enquiry", label: "Admission enquiry" },
+];
+
+type InstitutionOption = {
+  id: string;
+  name: string;
+  place: string;
+};
+
+export default function CounsellingSection({ variant = "home" }: { variant?: "home" | "page" }) {
   const { toast } = useToast();
   const [track, setTrack] = useState<CounsellingTrack>("SCHOOL");
+  const [topic, setTopic] = useState<CounsellingTopic>("general");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [gradeId, setGradeId] = useState("");
   const [courseInterest, setCourseInterest] = useState("");
+  const [institutionQuery, setInstitutionQuery] = useState("");
+  const [institutionOptions, setInstitutionOptions] = useState<InstitutionOption[]>([]);
+  const [selectedInstitution, setSelectedInstitution] = useState<InstitutionOption | null>(null);
+  const [institutionLoading, setInstitutionLoading] = useState(false);
+  const [institutionError, setInstitutionError] = useState<string | null>(null);
   const [countryId, setCountryId] = useState("");
   const [stateChoices, setStateChoices] = useState<StateListItem[]>([]);
   const [cityChoices, setCityChoices] = useState<CityListItem[]>([]);
@@ -42,10 +82,78 @@ export default function CounsellingSection() {
   const [turnstileToken, setTurnstileToken] = useState("");
 
   useEffect(() => {
-    const type = new URLSearchParams(window.location.search).get("type")?.toLowerCase();
-    if (type?.includes("engineering")) setTrack("ENGINEERING");
-    if (type?.includes("management")) setTrack("MANAGEMENT");
+    const params = new URLSearchParams(window.location.search);
+    const requestedTopic = params.get("topic")?.toLowerCase();
+    const legacyType = params.get("type")?.toLowerCase();
+    if (requestedTopic && requestedTopic in COUNSELLING_TOPICS) {
+      const selectedTopic = requestedTopic as CounsellingTopic;
+      setTopic(selectedTopic);
+      if (selectedTopic === "engineering") setTrack("ENGINEERING");
+      if (selectedTopic === "management") setTrack("MANAGEMENT");
+      if (selectedTopic === "course-selection" || selectedTopic === "college-selection") {
+        setTrack("ENGINEERING");
+      }
+    } else if (legacyType?.includes("engineering")) {
+      setTrack("ENGINEERING");
+      setTopic("engineering");
+    } else if (legacyType?.includes("management")) {
+      setTrack("MANAGEMENT");
+      setTopic("management");
+    }
   }, []);
+
+  useEffect(() => {
+    const search = institutionQuery.trim();
+    if (topic !== "enquiry" || search.length < 2) {
+      setInstitutionOptions([]);
+      setInstitutionLoading(false);
+      setInstitutionError(null);
+      return;
+    }
+
+    let active = true;
+    setInstitutionLoading(true);
+    setInstitutionError(null);
+    const request = track === "SCHOOL"
+      ? schools.list({
+          search,
+          institution_category: "BOARDING_SCHOOL",
+          status: true,
+          page_size: 6,
+          ordering: "school_name",
+        }).then((page) => page.results.map((school) => ({
+          id: school.school_id,
+          name: school.school_name,
+          place: [school.city_name, school.state_name].filter(Boolean).join(", "),
+        })))
+      : colleges.list({
+          category: track,
+          search,
+          page_size: 6,
+          ordering: "college_name",
+        }).then((page) => page.results.map((college: CollegeListItem) => ({
+          id: college.college_id,
+          name: college.college_name,
+          place: [college.city_name, college.state_name].filter(Boolean).join(", "),
+        })));
+
+    request
+      .then((options) => {
+        if (active) setInstitutionOptions(options);
+      })
+      .catch((reason: unknown) => {
+        if (!active) return;
+        setInstitutionOptions([]);
+        setInstitutionError(reason instanceof Error ? reason.message : "Could not load institutions.");
+      })
+      .finally(() => {
+        if (active) setInstitutionLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [institutionQuery, topic, track]);
 
   useEffect(() => {
     let cancelled = false;
@@ -106,47 +214,69 @@ export default function CounsellingSection() {
       setError("Please enter a valid email address.");
       return;
     }
-    if (track === "SCHOOL" && !gradeId) {
+    if (topic === "enquiry" && !selectedInstitution) {
+      setError("Search for and select a school or college for your admission enquiry.");
+      return;
+    }
+    if (topic !== "enquiry" && track === "SCHOOL" && !gradeId) {
       setError("Please select the class your child is applying for.");
       return;
     }
     const selectedStates = availableStates.filter((state) => stateIds.includes(state.state_id));
-    if (!selectedStates.length) {
+    if (topic !== "enquiry" && !selectedStates.length) {
       setError("Please select at least one preferred state.");
       return;
     }
     const selectedCities = availableCities.filter((city) => cityIds.includes(city.city_id));
-    if (!selectedCities.length) {
+    if (topic !== "enquiry" && !selectedCities.length) {
       setError("Please select at least one preferred city.");
       return;
     }
     setSubmitting(true);
     try {
-      const result = await admissions.submitCounselling({
-        parent_name: name.trim(),
-        email: email.trim(),
-        phone: digits,
-        home_city: selectedCities[0].city_name,
-        preferred_country: countryId,
-        preferred_state: selectedStates[0].state_id,
-        preferred_states: selectedStates.map((state) => state.state_id),
-        preferred_cities: selectedCities.map((city) => city.city_id),
-        grades: track === "SCHOOL" ? [gradeId] : [],
-        boards: [],
-        school_types: [],
-        message:
-          track === "SCHOOL"
-            ? ""
-            : [
-                `Counselling track: ${track === "ENGINEERING" ? "Engineering colleges" : "Management colleges"}`,
-                courseInterest.trim() ? `Course or degree: ${courseInterest.trim()}` : "",
-              ]
-                .filter(Boolean)
-                .join("\n"),
-        cf_turnstile_token: turnstileToken,
-      });
-      setSuccess(result.reference);
-      toast(`Your counselling request has been submitted successfully. Reference: ${result.reference}.`, "success");
+      const requestMessage = [
+        `Guidance topic: ${COUNSELLING_TOPICS[topic]}`,
+        `Counselling track: ${track === "SCHOOL" ? "Boarding schools" : track === "ENGINEERING" ? "Engineering colleges" : "Management colleges"}`,
+        courseInterest.trim() ? `Course or degree: ${courseInterest.trim()}` : "",
+        selectedStates.length ? `Preferred states: ${selectedStates.map((state) => state.state_name).join(", ")}` : "",
+        selectedCities.length ? `Preferred cities: ${selectedCities.map((city) => city.city_name).join(", ")}` : "",
+      ].filter(Boolean).join("\n");
+      const result = topic === "enquiry"
+        ? await admissions.createEnquiry({
+            ...(track === "SCHOOL"
+              ? { school: selectedInstitution!.id }
+              : { college: selectedInstitution!.id }),
+            parent_full_name: name.trim(),
+            parent_email: email.trim(),
+            parent_phone: digits,
+            source: "WEBSITE",
+            priority: "MEDIUM",
+            message: requestMessage,
+            cf_turnstile_token: turnstileToken,
+          } satisfies NewEnquiryInput)
+        : await admissions.submitCounselling({
+            parent_name: name.trim(),
+            email: email.trim(),
+            phone: digits,
+            request_type: topic === "course-selection"
+              ? "COURSE_SELECTION"
+              : topic === "college-selection"
+                ? "COLLEGE_SELECTION"
+                : "ADMISSION_COUNSELLING",
+            home_city: selectedCities[0].city_name,
+            preferred_country: countryId,
+            preferred_state: selectedStates[0].state_id,
+            preferred_states: selectedStates.map((state) => state.state_id),
+            preferred_cities: selectedCities.map((city) => city.city_id),
+            grades: track === "SCHOOL" ? [gradeId] : [],
+            boards: [],
+            school_types: [],
+            message: requestMessage,
+            cf_turnstile_token: turnstileToken,
+          });
+      const reference = "enquiry_code" in result ? result.enquiry_code : result.reference;
+      setSuccess(reference);
+      toast(`Your ${topic === "enquiry" ? "admission enquiry" : "counselling request"} has been submitted. Reference: ${reference}.`, "success");
       setName("");
       setEmail("");
       setPhone("");
@@ -154,6 +284,9 @@ export default function CounsellingSection() {
       setCourseInterest("");
       setStateIds([]);
       setCityIds([]);
+      setInstitutionQuery("");
+      setInstitutionOptions([]);
+      setSelectedInstitution(null);
     } catch (reason: unknown) {
       setError(
         reason instanceof ApiError
@@ -168,69 +301,118 @@ export default function CounsellingSection() {
   }
 
   return (
-    <section className="home-section counselling" id="counselling">
+    <section className={`home-section counselling${variant === "page" ? " counselling--page" : ""}`} id="counselling">
       <div className="counselling__intro">
-        <div className="section-eyebrow">PERSONAL GUIDANCE · NO COST</div>
+        <div className="section-eyebrow">ADMISSIONTEAM · FREE GUIDANCE</div>
         <h2>
-          {track === "SCHOOL"
-            ? "Make your next school decision with clarity."
-            : "Make your next college decision with clarity."}
+          {variant === "page"
+            ? "Admission & counselling forms"
+            : track === "SCHOOL"
+            ? "Find a clear next step for school."
+            : "Find a clear next step for college."}
         </h2>
         <p>
-          Tell us what matters to you. An AdmissionTeam counsellor will help you take the next step
-          with confidence.
+          {variant === "page"
+            ? "Choose admission guidance, course or college selection support, or send an enquiry to a school or college."
+            : "Choose what you&apos;re exploring and where. Our counsellor will follow up with relevant guidance."}
         </p>
-        <ul className="counselling__benefits">
-          <li>
-            <span>01</span>
-            <div>
-              <strong>Share your preferences</strong>
-              <p>Choose the locations and {track === "SCHOOL" ? "class" : "course"} you are exploring.</p>
-            </div>
-          </li>
-          <li>
-            <span>02</span>
-            <div>
-              <strong>Get a thoughtful shortlist</strong>
-              <p>We help you compare relevant school and college options.</p>
-            </div>
-          </li>
-          <li>
-            <span>03</span>
-            <div>
-              <strong>Speak to a real counsellor</strong>
-              <p>Get guidance without pressure or a service fee.</p>
-            </div>
-          </li>
-        </ul>
-        <div className="counselling__admin">
-          <strong>Your details stay private</strong>
-          <span>We use your information only to respond to this request.</span>
-        </div>
       </div>
 
       <form className="counselling__form" onSubmit={onSubmit}>
-        <h3>Request free counselling</h3>
-        <p>Complete this short form and our team will contact you. Required fields are marked *.</p>
-
+        <h3>{topic === "enquiry" ? "Admission enquiry" : COUNSELLING_TOPICS[topic]}</h3>
+        <p>{topic === "enquiry" ? "Select an institution and tell us how to reach you." : "Share a few details so we can connect you with the right team."}</p>
+        <div className="counselling__tracks" role="group" aria-label="Choose an institution category">
+          {([
+            ["SCHOOL", "Boarding schools", "general"],
+            ["ENGINEERING", "Engineering colleges", "engineering"],
+            ["MANAGEMENT", "Management colleges", "management"],
+          ] as const).map(([value, label, nextTopic]) => (
+            <button
+              type="button"
+              key={value}
+              className={track === value ? "is-selected" : ""}
+              aria-pressed={track === value}
+              disabled={submitting}
+              onClick={() => {
+                setTrack(value);
+                setSelectedInstitution(null);
+                setInstitutionQuery("");
+                setInstitutionOptions([]);
+                if (topic === "general" || topic === "engineering" || topic === "management") {
+                  setTopic(nextTopic);
+                }
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <label>
-          <span>What are you exploring? <span aria-hidden="true">*</span></span>
+          <span>What do you need help with?</span>
           <select
-            value={track}
-            required
+            value={topic}
             disabled={submitting}
             onChange={(event) => {
-              const value = event.target.value;
-              if (value === "SCHOOL" || value === "ENGINEERING" || value === "MANAGEMENT") {
-                setTrack(value);
+              const nextTopic = event.target.value as CounsellingTopic;
+              setTopic(nextTopic);
+              setSelectedInstitution(null);
+              setInstitutionQuery("");
+              setInstitutionOptions([]);
+              if (nextTopic === "engineering") setTrack("ENGINEERING");
+              if (nextTopic === "management") setTrack("MANAGEMENT");
+              if ((nextTopic === "course-selection" || nextTopic === "college-selection") && track === "SCHOOL") {
+                setTrack("ENGINEERING");
               }
             }}
           >
-            <option value="SCHOOL">School admissions</option>
-            <option value="ENGINEERING">Engineering colleges</option>
-            <option value="MANAGEMENT">Management colleges</option>
+            {COUNSELLING_TYPE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
           </select>
         </label>
+        {topic === "enquiry" && (
+          <div className="counselling__institution">
+            <label>
+              <span>Search for a {track === "SCHOOL" ? "boarding school" : "college"} <span aria-hidden="true">*</span></span>
+              <input
+                type="search"
+                value={selectedInstitution?.name ?? institutionQuery}
+                onChange={(event) => {
+                  setSelectedInstitution(null);
+                  setInstitutionQuery(event.target.value);
+                }}
+                placeholder="Type at least 2 characters"
+                autoComplete="off"
+                disabled={submitting}
+              />
+            </label>
+            {institutionLoading && <p role="status">Searching institutions…</p>}
+            {institutionError && <p className="counselling__error" role="alert">{institutionError}</p>}
+            {!institutionLoading && !institutionError && institutionQuery.trim().length >= 2 && institutionOptions.length === 0 && (
+              <p role="status">No matching institutions found.</p>
+            )}
+            {institutionOptions.length > 0 && !selectedInstitution && (
+              <div className="counselling__institution-results" role="listbox" aria-label="Matching institutions">
+                {institutionOptions.map((option) => (
+                  <button
+                    type="button"
+                    key={option.id}
+                    role="option"
+                    aria-selected={false}
+                    onClick={() => {
+                      setSelectedInstitution(option);
+                      setInstitutionQuery("");
+                      setInstitutionOptions([]);
+                    }}
+                  >
+                    <strong>{option.name}</strong>
+                    <small>{option.place || "Location not published"}</small>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <label>
           <span>Your name <span aria-hidden="true">*</span></span>
           <input
@@ -309,10 +491,10 @@ export default function CounsellingSection() {
         )}
         <TurnstileWidget onToken={setTurnstileToken} />
         <button type="submit" disabled={submitting}>
-          {submitting ? "Sending…" : "Get Free Counselling →"}
+          {submitting ? "Sending…" : topic === "enquiry" ? "Send admission enquiry →" : "Get Free Counselling →"}
         </button>
         <p className="counselling__lock">
-          We use your details only to respond to this counselling request.
+          Your details are used only to respond to this request.
         </p>
       </form>
     </section>

@@ -148,7 +148,15 @@ class SchoolTypeListSerializer(serializers.ModelSerializer):
 class SchoolFAQSerializer(serializers.ModelSerializer):
     class Meta:
         model = SchoolFAQ
-        fields = ["faq_id", "question", "answer", "category"]
+        fields = [
+            "faq_id",
+            "question",
+            "answer",
+            "category",
+            "page_scope",
+            "institution_type",
+            "college_category",
+        ]
         read_only_fields = fields
 
 
@@ -360,6 +368,7 @@ class SchoolListSerializer(
     videos_count = serializers.SerializerMethodField()
     average_rating = serializers.SerializerMethodField()
     review_count = serializers.SerializerMethodField()
+    shortlist_count = serializers.IntegerField(read_only=True)
     academics_rating = serializers.FloatField(read_only=True, allow_null=True)
     facilities_rating = serializers.FloatField(read_only=True, allow_null=True)
     safety_rating = serializers.FloatField(read_only=True, allow_null=True)
@@ -386,6 +395,7 @@ class SchoolListSerializer(
             'slug',
             'average_rating',
             'review_count',
+            'shortlist_count',
             'academics_rating',
             'facilities_rating',
             'safety_rating',

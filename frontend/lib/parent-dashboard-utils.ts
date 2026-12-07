@@ -21,8 +21,7 @@ export function shortlistItemName(item: ShortlistItem): string {
 
 export function shortlistItemHref(item: ShortlistItem): string {
   if (item.institution_type === "college" || item.college_id) {
-    const categories = (item.categories ?? ["ENGINEERING"]) as CollegeCategory[];
-    return collegeProfilePath(item.slug, categories);
+    return collegeProfilePath(item.slug);
   }
   return schoolProfilePathFromSlugs({
     countrySlug: item.country_slug ?? "india",

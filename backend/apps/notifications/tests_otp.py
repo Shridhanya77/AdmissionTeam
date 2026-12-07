@@ -15,6 +15,7 @@ SETTINGS = dict(
     OTP_EXPIRY_SECONDS=300,
     OTP_RESEND_COOLDOWN=60,
     OTP_MAX_ATTEMPTS=5,
+    OTP_EMAIL_PROVIDER="cloudflare",
 )
 
 
@@ -68,6 +69,26 @@ class EmailOtpTests(TestCase):
             format="json",
         )
         self.assertEqual(again.status_code, 400)
+
+    def test_debug_mode_requires_explicit_development_mail_fallback(self):
+        from apps.notifications.email_provider import EmailDeliveryError, get_otp_email_provider
+
+        with override_settings(
+            DEBUG=True,
+            OTP_DEV_DELIVERY=False,
+            OTP_EMAIL_PROVIDER="auto",
+            CLOUDFLARE_EMAIL_API_TOKEN="",
+            CLOUDFLARE_EMAIL_ACCOUNT_ID="",
+            BREVO_API_KEY="",
+            BREVO_SENDER_EMAIL="",
+            RESEND_API_KEY="",
+            EMAIL_HOST="",
+            DEFAULT_FROM_EMAIL="",
+        ):
+            with self.assertRaises(EmailDeliveryError) as raised:
+                get_otp_email_provider()
+
+        self.assertEqual(raised.exception.error_code, "email_not_configured")
 
     def test_wrong_expired_attempts_cooldown_and_provider_failure(self):
         with patch("apps.notifications.otp.generate_code", return_value="222222"), patch(

@@ -34,6 +34,7 @@ from .models import (
     Grade,
     Facility,
     School,
+    SchoolInstitutionCategory,
     SchoolPhoto,
     SchoolVideo,
     SchoolFacility,
@@ -57,6 +58,32 @@ from .utils import next_school_code
 BOARDINGEDU_SOURCE_NAME = "BoardingEdu"
 
 
+class InstitutionCategoryFilter(admin.SimpleListFilter):
+    title = "institution category"
+    parameter_name = "institution_category"
+
+    def lookups(self, request, model_admin):
+        return School.INSTITUTION_CATEGORY_CHOICES
+
+    def queryset(self, request, queryset):
+        if not self.value():
+            return queryset
+        return queryset.filter(
+            Q(institution_category=self.value())
+            | Q(category_links__category=self.value())
+        ).distinct()
+
+
+class SchoolInstitutionCategoryInline(TabularInline):
+    model = SchoolInstitutionCategory
+    extra = 0
+
+    def formfield_for_choice_field(self, db_field, request, **kwargs):
+        if db_field.name == "category":
+            kwargs["choices"] = [("BOARDING_SCHOOL", "Boarding School")]
+        return super().formfield_for_choice_field(db_field, request, **kwargs)
+
+
 class SchoolBulkPublishError(ValueError):
     pass
 
@@ -71,6 +98,15 @@ class SchoolAdminForm(forms.ModelForm):
     class Meta:
         model = School
         fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        category = self.fields.get("institution_category")
+        if category:
+            category.choices = [
+                ("", "---------"),
+                ("BOARDING_SCHOOL", "Boarding School"),
+            ]
 
     def clean_school_code(self):
         return (self.cleaned_data.get("school_code") or "").strip()
@@ -285,6 +321,9 @@ class SchoolFAQAdmin(ModelAdmin):
     list_display = (
         "question",
         "category",
+        "page_scope",
+        "institution_type",
+        "college_category",
         "country",
         "state",
         "city",
@@ -294,7 +333,19 @@ class SchoolFAQAdmin(ModelAdmin):
         "sort_order",
         "status",
     )
-    list_filter = ("category", "status", "country", "state", "city", "location", "board", "school_type")
+    list_filter = (
+        "page_scope",
+        "institution_type",
+        "college_category",
+        "category",
+        "status",
+        "country",
+        "state",
+        "city",
+        "location",
+        "board",
+        "school_type",
+    )
     search_fields = ("question", "answer")
     ordering = ("sort_order", "question")
 
@@ -440,6 +491,7 @@ class SchoolAdmin(AssignedSchoolAdminMixin, ModelAdmin):
     list_display = (
         "school_code",
         "school_name",
+        "institution_category_names",
         "city",
         "location",
         "board_names",
@@ -483,6 +535,18 @@ class SchoolAdmin(AssignedSchoolAdminMixin, ModelAdmin):
 
     actions = ("export_schools",)
 
+    @admin.display(description="Institution categories")
+    def institution_category_names(self, obj):
+        categories = {link.category for link in obj.category_links.all()}
+        if obj.institution_category:
+            categories.add(obj.institution_category)
+        labels = dict(School.INSTITUTION_CATEGORY_CHOICES)
+        return ", ".join(
+            labels[category]
+            for category, _label in School.INSTITUTION_CATEGORY_CHOICES
+            if category in categories
+        ) or "Unclassified"
+
     def has_delete_permission(self, request, obj=None):
         user = request.user
         if manages_own_school(user):
@@ -494,7 +558,7 @@ class SchoolAdmin(AssignedSchoolAdminMixin, ModelAdmin):
     list_filter = (
         "status",
         "verification_status",
-        "institution_category",
+        InstitutionCategoryFilter,
         "is_featured",
         "gender",
         "school_types",
@@ -687,6 +751,7 @@ class SchoolAdmin(AssignedSchoolAdminMixin, ModelAdmin):
     )
 
     inlines = [
+        SchoolInstitutionCategoryInline,
         SchoolPhotoInline,
         SchoolVideoInline,
         SchoolFacilityInline,
@@ -701,7 +766,10 @@ class SchoolAdmin(AssignedSchoolAdminMixin, ModelAdmin):
     )
 
     def get_queryset(self, request):
-        return super().get_queryset(request).prefetch_related("school_types")
+        return super().get_queryset(request).prefetch_related(
+            "school_types",
+            "category_links",
+        )
 
     def get_urls(self):
         custom_urls = [

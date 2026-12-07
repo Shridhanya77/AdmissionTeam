@@ -25,6 +25,7 @@ import { useAuth, dashboardPathForRole } from "@/lib/auth";
 import { requestSearchPalette } from "@/lib/search-palette";
 import { geography, type CityListItem } from "@/lib/api";
 import { placeListingPath, schoolDirectoryPath } from "@/lib/school-urls";
+import { collegeDirectoryPath } from "@/lib/college-urls";
 import { toSeoSlug } from "@/lib/seo-slugs";
 
 type MenuKey = "explore" | "institutions" | "counselling";
@@ -42,8 +43,8 @@ const POPULAR_CITY_NAMES = [
 ];
 
 const COLLEGE_DIRECTORY_LINKS = [
-  { label: "Engineering colleges", href: "/engineering-colleges/" },
-  { label: "Management colleges", href: "/management-colleges/" },
+  { label: "Engineering colleges", href: collegeDirectoryPath("ENGINEERING") },
+  { label: "Management colleges", href: collegeDirectoryPath("MANAGEMENT") },
 ];
 
 /** Module-level cache so popular cities are only resolved once per session. */
@@ -101,7 +102,10 @@ function citySchoolHref(city: CityListItem): string {
 }
 
 function cityCollegeHref(city: CityListItem): string {
-  return `/engineering-colleges/?state=${encodeURIComponent(city.state_id)}&city=${encodeURIComponent(city.city_id)}`;
+  return collegeDirectoryPath("ENGINEERING", {
+    state: toSeoSlug(city.state_slug || city.state_name),
+    city: toSeoSlug(city.slug || city.city_name),
+  });
 }
 
 export default function NavBar(): JSX.Element {
@@ -185,11 +189,12 @@ export default function NavBar(): JSX.Element {
     <header ref={headerRef} className="site-header site-header--sticky site-header--admission">
       <Link href="/" className="brand at-brand" aria-label="AdmissionTeam.com home">
         <Image
-          className="at-brand__image"
+          className="brand__image at-brand__image"
           src="/branding/admissionteam-logo.png"
           alt="AdmissionTeam — Discover, Compare, Get Admitted"
           width={2146}
           height={733}
+          unoptimized
           priority
         />
       </Link>
@@ -255,10 +260,10 @@ export default function NavBar(): JSX.Element {
                     ))}
                   </ul>
                   <div className="at-explore__ctas">
-                    <Link href="/engineering-colleges/" role="menuitem" onClick={() => setOpenMenu(null)}>
+                    <Link href={collegeDirectoryPath("ENGINEERING")} role="menuitem" onClick={() => setOpenMenu(null)}>
                       Search Engineering Colleges
                     </Link>
-                    <Link href="/management-colleges/" role="menuitem" onClick={() => setOpenMenu(null)}>
+                    <Link href={collegeDirectoryPath("MANAGEMENT")} role="menuitem" onClick={() => setOpenMenu(null)}>
                       Search Management Colleges
                     </Link>
                     <Link href="/colleges/" role="menuitem" onClick={() => setOpenMenu(null)}>

@@ -17,3 +17,7 @@ export function saveRecentSchoolIds(schoolIds: string[]) {
     JSON.stringify([...new Set(schoolIds)].slice(0, RECENT_SCHOOLS_LIMIT)),
   );
 }
+
+export function clearRecentSchoolIds() {
+  window.localStorage.removeItem(RECENT_SCHOOLS_STORAGE_KEY);
+}

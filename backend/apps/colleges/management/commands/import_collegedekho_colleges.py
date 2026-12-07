@@ -152,6 +152,7 @@ class Command(BaseCommand):
                 settings.R2_ACCESS_KEY_ID,
                 settings.R2_SECRET_ACCESS_KEY,
                 settings.R2_BUCKET_NAME,
+                settings.R2_COLLEGE_BUCKET_NAME,
             )
         ):
             raise CommandError("Cloudflare R2 is not fully configured; no records were imported.")

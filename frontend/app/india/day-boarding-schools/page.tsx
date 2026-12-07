@@ -10,5 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default async function DayBoardingSchoolsPage() {
-  redirect("/boarding-schools/");
+  redirect("/schools/");
 }

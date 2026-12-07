@@ -7,6 +7,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.admissions.models import AdmissionEnquiry
+from apps.colleges.models import College
 from apps.fees.models import AcademicYear
 from apps.geography.models import City, Country, State
 from apps.schools.models import School
@@ -186,3 +187,106 @@ class LeadSubscriptionAccessTests(TestCase):
         second = activate_from_provider_payment(payment, "pay_once")
         self.assertEqual(first.pk, second.pk)
         self.assertEqual(SchoolSubscription.objects.filter(school=self.own).count(), 1)
+
+    def test_college_subscription_unlocks_contacts_and_staff_can_record_refund(self):
+        college = College.objects.create(
+            college_code="SUB-COLLEGE",
+            college_name="Subscription Test College",
+            slug="subscription-test-college",
+            country=self.own.country,
+            state=self.own.state,
+            city=self.own.city,
+            verification_status="VERIFIED",
+        )
+        enquiry = AdmissionEnquiry.objects.create(
+            college=college,
+            academic_year=self.lead.academic_year,
+            guest_full_name="College Parent",
+            guest_email="college-parent@private.test",
+            guest_phone="919333333333",
+            guest_child_name="College Applicant",
+        )
+        college_admin = User.objects.create_user(
+            username="sub-college-admin",
+            email="college-sub-admin@boardingedu.test",
+            password="secret-pass",
+            role=User.ROLE_SCHOOL_ADMIN,
+        )
+        SchoolAdminProfile.objects.create(
+            user=college_admin,
+            college=college,
+            designation="Admissions Officer",
+        )
+        college_client = APIClient()
+        college_client.force_authenticate(user=college_admin)
+        payment = SubscriptionPayment.objects.create(
+            college=college,
+            plan=self.plan,
+            amount=self.plan.price,
+            currency="INR",
+            provider_order_id="order_college_test",
+        )
+        signature = hmac.new(
+            b"secret-key",
+            b"order_college_test|pay_college_test",
+            hashlib.sha256,
+        ).hexdigest()
+
+        self.assertEqual(college_client.get("/api/subscriptions/plans/").status_code, 200)
+        mine = college_client.get("/api/subscriptions/mine/")
+        self.assertEqual(mine.status_code, 200, mine.data)
+        self.assertEqual(mine.data["institution_type"], "college")
+        self.assertEqual(mine.data["institution_name"], college.college_name)
+        self.assertEqual(
+            college_client.get("/api/dashboards/college/").data["recent_enquiries"][0]["parent_email"],
+            "",
+        )
+        verified = college_client.post(
+            "/api/subscriptions/verify/",
+            {
+                "razorpay_order_id": "order_college_test",
+                "razorpay_payment_id": "pay_college_test",
+                "razorpay_signature": signature,
+            },
+            format="json",
+        )
+        self.assertEqual(verified.status_code, 200, verified.data)
+        self.assertEqual(
+            college_client.get("/api/dashboards/college/").data["recent_enquiries"][0]["parent_email"],
+            "college-parent@private.test",
+        )
+        self.assertEqual(
+            college_client.post(
+                f"/api/subscriptions/payments/{payment.payment_id}/refund/",
+                {"reference": "UNAUTHORIZED"},
+                format="json",
+            ).status_code,
+            403,
+        )
+
+        staff = User.objects.create_user(
+            username="subscription-refund-staff",
+            email="refund-staff@boardingedu.test",
+            password="secret-pass",
+            role=User.ROLE_STAFF_ADMIN,
+        )
+        staff_client = APIClient()
+        staff_client.force_authenticate(user=staff)
+        receipt = staff_client.post(
+            f"/api/subscriptions/payments/{payment.payment_id}/receipt/",
+            {"receipt_number": "AT-REC-2026-01"},
+            format="json",
+        )
+        self.assertEqual(receipt.status_code, 200, receipt.data)
+        self.assertEqual(receipt.data["receipt_number"], "AT-REC-2026-01")
+        refund = staff_client.post(
+            f"/api/subscriptions/payments/{payment.payment_id}/refund/",
+            {"reference": "BANK-REFUND-01", "notes": "Refund processed by staff."},
+            format="json",
+        )
+        self.assertEqual(refund.status_code, 200, refund.data)
+        self.assertEqual(refund.data["status"], "REFUNDED")
+        subscription = SchoolSubscription.objects.get(college=college)
+        self.assertEqual(subscription.status, "CANCELLED")
+        locked = college_client.get("/api/dashboards/college/")
+        self.assertEqual(locked.data["recent_enquiries"][0]["parent_email"], "")

@@ -38,7 +38,9 @@ import {
   type ParentProfileData,
 } from "@/lib/api";
 import { schoolProfilePathFromSlugs } from "@/lib/seo-slugs";
+import { collegeDirectoryPath } from "@/lib/college-urls";
 import { useAuth } from "@/lib/auth";
+import { useInstitutionShortlist } from "@/lib/institution-shortlist";
 
 const SECTIONS = [
   ["dashboard", "Dashboard"],
@@ -215,9 +217,9 @@ export default function ParentDashboard() {
             <StatCard label="Unread updates" value={data.stats.notifications_unread} />
           </div>
           <div className="pp-quick-links" aria-label="Quick actions">
-            <Link href="/boarding-schools/">Explore Boarding Schools</Link>
-            <Link href="/engineering-colleges/">Explore Engineering Colleges</Link>
-            <Link href="/management-colleges/">Explore Management Colleges</Link>
+            <Link href="/schools/">Explore Schools</Link>
+            <Link href={collegeDirectoryPath("ENGINEERING")}>Explore Engineering Colleges</Link>
+            <Link href={collegeDirectoryPath("MANAGEMENT")}>Explore Management Colleges</Link>
             <Link href="/compare/">Compare Institutions</Link>
             <Link href="/dashboard/parent/shortlist/">View Shortlist</Link>
             <Link href="/dashboard/parent/profile/">Manage Profile</Link>
@@ -226,7 +228,7 @@ export default function ParentDashboard() {
           <DashboardPanel
             title="Featured institutions"
             subtitle="Published directory records grouped by city. The numbers are list order, not a rating."
-            action={<Link className="dash-link" href="/boarding-schools/">View all</Link>}
+            action={<Link className="dash-link" href="/schools/">View all</Link>}
           >
             <FeaturedByCity embedded />
           </DashboardPanel>
@@ -648,6 +650,7 @@ function Shortlist({
   data: NonNullable<Awaited<ReturnType<typeof dashboards.parent>>>;
   onError: (message: string) => void;
 }) {
+  const { remove } = useInstitutionShortlist();
   const [removed, setRemoved] = useState<Record<string, boolean>>({});
   const [removing, setRemoving] = useState<string | null>(null);
   const visibleShortlist = data.shortlist.filter((item) => !removed[shortlistItemKey(item as ShortlistItem)]);
@@ -657,7 +660,7 @@ function Shortlist({
       subtitle={`${visibleShortlist.length} saved institution${visibleShortlist.length === 1 ? "" : "s"}.`}
       action={visibleShortlist.length ? (
         <Link className="pd-primary-link" href="/dashboard/parent/compare/">
-          Compare schools <ArrowRight size={16} aria-hidden />
+          Compare institutions <ArrowRight size={16} aria-hidden />
         </Link>
       ) : (
         <Link className="pd-primary-link" href="/dashboard/parent/finder/">
@@ -670,7 +673,7 @@ function Shortlist({
           className="be-empty--compact"
           icon={Bookmark}
           title="Your shortlist is ready to grow"
-          description="Save schools you like, then compare your favourites here."
+          description="Save schools and colleges you like, then compare your favourites here."
           action={<Button href="/dashboard/parent/finder/" size="sm">Explore schools</Button>}
         />
       ) : (
@@ -698,9 +701,9 @@ function Shortlist({
                 setRemoving(key);
                 try {
                   if (isCollege && row.college_id) {
-                    await dashboards.removeCollegeShortlist(row.college_id);
+                    await remove("college", row.college_id);
                   } else if (row.school_id) {
-                    await dashboards.removeShortlist(row.school_id);
+                    await remove("school", row.school_id);
                   }
                   setRemoved((current) => ({ ...current, [key]: true }));
                 } catch (reason) {

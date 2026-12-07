@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { LayoutGrid, List, MapPin } from "lucide-react";
 import SchoolShortlistButton from "@/components/SchoolShortlistButton";
+import ReadMore from "@/components/ReadMore";
 import { useToast } from "@/components/ui/Toast";
 import DirectoryPagination from "@/components/category/DirectoryPagination";
 import {
@@ -21,9 +23,10 @@ import type {
   SchoolTypeListItem,
   StateListItem,
 } from "@/lib/api";
-import { schoolEnquiryPath, schoolListPath } from "@/lib/school-urls";
+import { boardListingPath, schoolDirectoryFilteredPath, schoolEnquiryPath, schoolListPath } from "@/lib/school-urls";
 import { MAX_COMPARED_SCHOOLS, useSearchExperience } from "@/lib/search-experience";
 import { publicSchoolImageUrl } from "@/lib/school-media";
+import { toSeoSlug } from "@/lib/seo-slugs";
 
 export type InstitutionCategory = "BOARDING_SCHOOL" | "MANAGEMENT_COLLEGE" | "ENGINEERING_COLLEGE";
 
@@ -51,7 +54,10 @@ export type CategoryListingProps = {
   presetStateId?: string;
   presetCityId?: string;
   presetBoardId?: string;
+  presetGradeId?: string;
+  presetSchoolTypeId?: string;
   presetQuery?: string;
+  presetFilters?: Partial<AppliedFilters>;
   lockPlace?: boolean;
 };
 
@@ -140,27 +146,32 @@ export default function CategoryListing({
   presetStateId = "",
   presetCityId = "",
   presetBoardId = "",
+  presetGradeId = "",
+  presetSchoolTypeId = "",
   presetQuery = "",
+  presetFilters,
   lockPlace = false,
 }: CategoryListingProps) {
-  const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
   const initial = useMemo(() => {
     const applied = readApplied(searchParams);
+    Object.assign(applied, presetFilters);
     if (presetStateId && !applied.stateId) applied.stateId = presetStateId;
     if (presetCityId && !applied.cityId) applied.cityId = presetCityId;
     if (presetBoardId && !applied.boardId) applied.boardId = presetBoardId;
+    if (presetGradeId && !applied.gradeId) applied.gradeId = presetGradeId;
+    if (presetSchoolTypeId && !applied.schoolTypeId) applied.schoolTypeId = presetSchoolTypeId;
     if (presetQuery && !applied.query) applied.query = presetQuery;
     return applied;
-  }, [searchParams, presetStateId, presetCityId, presetBoardId, presetQuery]);
+  }, [searchParams, presetStateId, presetCityId, presetBoardId, presetGradeId, presetSchoolTypeId, presetQuery, presetFilters]);
   const [applied, setApplied] = useState(initial);
   const [query, setQuery] = useState(initial.query);
   const [specialization, setSpecialization] = useState(initial.specialization);
   const [entranceExam, setEntranceExam] = useState(initial.entranceExam);
   const [minFee, setMinFee] = useState(initial.minFee);
   const [maxFee, setMaxFee] = useState(initial.maxFee);
-  const [view, setView] = useState<"grid" | "list">("grid");
+  const [view, setView] = useState<"grid" | "list">("list");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sidebarScrolled, setSidebarScrolled] = useState(false);
   const [states, setStates] = useState<StateListItem[]>([]);
@@ -175,6 +186,15 @@ export default function CategoryListing({
   const wroteUrl = useRef(false);
 
   useEffect(() => {
+    setApplied(initial);
+    setQuery(initial.query);
+    setSpecialization(initial.specialization);
+    setEntranceExam(initial.entranceExam);
+    setMinFee(initial.minFee);
+    setMaxFee(initial.maxFee);
+  }, [initial]);
+
+  useEffect(() => {
     const updateScrollState = () => setSidebarScrolled(window.scrollY > 180);
     updateScrollState();
     window.addEventListener("scroll", updateScrollState, { passive: true });
@@ -186,25 +206,46 @@ export default function CategoryListing({
       wroteUrl.current = true;
       return;
     }
-    const params = new URLSearchParams();
-    if (!lockPlace && applied.stateId) params.set("state", applied.stateId);
-    if (!lockPlace && applied.cityId) params.set("city", applied.cityId);
-    if (applied.gender) params.set("gender", applied.gender);
-    if (applied.boardId) params.set("board", applied.boardId);
-    if (applied.gradeId) params.set("grade", applied.gradeId);
-    if (applied.schoolTypeId) params.set("boarding", applied.schoolTypeId);
-    if (applied.degreeType) params.set("degree", applied.degreeType);
-    if (applied.specialization) params.set("specialization", applied.specialization);
-    if (applied.entranceExam) params.set("exam", applied.entranceExam);
-    if (applied.accreditation) params.set("accreditation", applied.accreditation);
-    if (applied.minFee) params.set("min_fee", applied.minFee);
-    if (applied.maxFee) params.set("max_fee", applied.maxFee);
-    if (applied.query) params.set("q", applied.query);
-    if (applied.ordering !== "school_name") params.set("sort", applied.ordering);
-    if (applied.page > 1) params.set("page", String(applied.page));
-    const queryString = params.toString();
-    router.replace(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false });
-  }, [applied, pathname, router, lockPlace]);
+    const pathFilters: Record<string, string> = {};
+    const state = states.find((item) => item.state_id === applied.stateId);
+    const city = cities.find((item) => item.city_id === applied.cityId);
+    const board = boards.find((item) => item.board_id === applied.boardId);
+    const grade = grades.find((item) => item.grade_id === applied.gradeId);
+    const schoolType = schoolTypes.find((item) => item.school_type_id === applied.schoolTypeId);
+    if (
+      (!lockPlace && applied.stateId && !state)
+      || (!lockPlace && applied.cityId && !city)
+      || (applied.boardId && !board)
+      || (applied.gradeId && !grade)
+      || (applied.schoolTypeId && !schoolType)
+    ) return;
+    if (!lockPlace && applied.stateId) {
+      if (state) pathFilters.state = toSeoSlug(state.slug || state.state_name);
+    }
+    if (!lockPlace && applied.cityId) {
+      if (city) pathFilters.city = toSeoSlug(city.slug || city.city_name);
+    }
+    if (applied.gender) pathFilters.gender = applied.gender;
+    if (applied.boardId) {
+      if (board) pathFilters.board = toSeoSlug(board.slug || board.board_name);
+    }
+    if (applied.gradeId) {
+      if (grade) pathFilters.grade = toSeoSlug(grade.grade_code || grade.grade_name);
+    }
+    if (applied.schoolTypeId) {
+      if (schoolType) pathFilters.school_type = toSeoSlug(schoolType.slug || schoolType.type_name);
+    }
+    if (applied.degreeType) pathFilters.degree = applied.degreeType;
+    if (applied.specialization) pathFilters.specialization = applied.specialization;
+    if (applied.entranceExam) pathFilters.exam = applied.entranceExam;
+    if (applied.accreditation) pathFilters.accreditation = applied.accreditation;
+    if (applied.minFee) pathFilters.min_fee = applied.minFee;
+    if (applied.maxFee) pathFilters.max_fee = applied.maxFee;
+    if (applied.query) pathFilters.q = applied.query;
+    if (applied.ordering !== "school_name") pathFilters.sort = applied.ordering;
+    if (applied.page > 1) pathFilters.page = String(applied.page);
+    router.replace(schoolDirectoryFilteredPath(pathFilters), { scroll: false });
+  }, [applied, router, lockPlace, states, cities, boards, grades, schoolTypes]);
 
   useEffect(() => {
     let cancelled = false;
@@ -373,21 +414,52 @@ export default function CategoryListing({
   const facilityOptions = boardingTypes.length > 0 ? boardingTypes : schoolTypes;
   const pageCount = total === null ? 1 : Math.max(1, Math.ceil(total / 12));
   const stateName = states.find((state) => state.state_id === applied.stateId)?.state_name;
+  const cityName = cities.find((city) => city.city_id === applied.cityId)?.city_name;
+  const boardName = boards.find((board) => board.board_id === applied.boardId)?.board_name;
+  const locationSummary = [cityName, stateName].filter(Boolean).join(", ");
+  const institutionLabel = category === "BOARDING_SCHOOL"
+    ? "boarding schools"
+    : category === "ENGINEERING_COLLEGE"
+      ? "engineering colleges"
+      : "management colleges";
+  const readMoreText = `${intro} Browse published ${institutionLabel}${locationSummary ? ` in ${locationSummary}` : " across India"}${boardName ? ` following ${boardName}` : ""}. Use the filters to compare education boards, classes, school type, gender, and published fee details. Each profile includes the verified information currently available for that institution, so families can explore options and follow up directly.`;
+  const firstSchoolByLetter = useMemo(() => {
+    const anchors = new Map<string, string>();
+    rows.forEach((school) => {
+      const letter = school.school_name.trim().charAt(0).toUpperCase();
+      if (/^[A-Z]$/.test(letter) && !anchors.has(letter)) {
+        anchors.set(letter, school.school_id);
+      }
+    });
+    return anchors;
+  }, [rows]);
+  const alphabet = Array.from({ length: 26 }, (_, index) => String.fromCharCode(65 + index));
 
   return (
-    <main className="at-listing">
-      <header className="at-listing__hero" style={{ backgroundImage: `url(${image})` }}>
+    <main className="at-listing at-college-directory at-school-directory">
+      <header className="at-listing__hero">
         <div className="at-listing__shade">
           <nav className="at-crumbs" aria-label="Breadcrumb">
             <Link href="/">Home</Link>
             <span aria-hidden="true">/</span>
             <span>{title}</span>
           </nav>
-          <p className="at-kicker">Discover • Compare • Get Admitted</p>
-          <h1>{title}</h1>
-          <p>{intro}</p>
+          <div className="at-college-directory__hero-content">
+            <div className="at-college-directory__hero-copy">
+              <p className="at-kicker">{category === "BOARDING_SCHOOL" ? "School discovery, made clearer" : "College discovery, made clearer"}</p>
+              <h1>{title}</h1>
+              <p>{intro}</p>
+            </div>
+            <div className="at-college-directory__hero-image">
+              <Image src={image} alt="" width={900} height={600} priority />
+              <span>Explore your next step</span>
+            </div>
+          </div>
         </div>
       </header>
+      <div className="at-listing__read-more">
+        <ReadMore text={readMoreText} title={`About ${title}`} limit={190} />
+      </div>
 
       <div className="at-listing__layout">
         {filtersOpen && (
@@ -618,8 +690,8 @@ export default function CategoryListing({
               </select>
             </label>
             <div className="at-listing__view" role="group" aria-label="Result layout">
-              <button type="button" className={view === "grid" ? "is-selected" : ""} onClick={() => setView("grid")} aria-pressed={view === "grid"}>Grid</button>
-              <button type="button" className={view === "list" ? "is-selected" : ""} onClick={() => setView("list")} aria-pressed={view === "list"}>List</button>
+              <button type="button" className={view === "grid" ? "is-selected" : ""} onClick={() => setView("grid")} aria-label="Card view" title="Card view" aria-pressed={view === "grid"}><LayoutGrid size={17} aria-hidden="true" /></button>
+              <button type="button" className={view === "list" ? "is-selected" : ""} onClick={() => setView("list")} aria-label="Compact view" title="Compact view" aria-pressed={view === "list"}><List size={17} aria-hidden="true" /></button>
             </div>
           </div>
           <ActiveFilters
@@ -641,6 +713,9 @@ export default function CategoryListing({
               <InstitutionCard
                 key={school.school_id}
                 school={school}
+                anchorId={firstSchoolByLetter.get(school.school_name.trim().charAt(0).toUpperCase()) === school.school_id
+                  ? `school-letter-${school.school_name.trim().charAt(0).toUpperCase()}`
+                  : undefined}
               />
             ))}
           </div>
@@ -653,6 +728,21 @@ export default function CategoryListing({
           )}
         </section>
       </div>
+      {category === "BOARDING_SCHOOL" && (
+        <nav className="at-school-directory__alphabet" aria-label="Jump to a school by name">
+          {alphabet.map((letter) => (
+            <button
+              key={letter}
+              type="button"
+              disabled={!firstSchoolByLetter.has(letter)}
+              aria-label={`Jump to schools beginning with ${letter}`}
+              onClick={() => document.getElementById(`school-letter-${letter}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
+            >
+              {letter}
+            </button>
+          ))}
+        </nav>
+      )}
       <div className="at-directory-blocks">
         {states.some((state) => state.status) && (
           <section aria-labelledby="school-states-heading">
@@ -667,7 +757,7 @@ export default function CategoryListing({
                 .map((state) => (
                   <Link
                     key={state.state_id}
-                    href={`${pathname}?state=${encodeURIComponent(state.state_id)}`}
+                    href={schoolDirectoryFilteredPath({ state: toSeoSlug(state.slug || state.state_name) })}
                   >
                     <span>{state.state_name}</span>
                     <small className="at-directory-blocks__count">
@@ -678,15 +768,19 @@ export default function CategoryListing({
             </div>
           </section>
         )}
-        <section aria-labelledby="institution-directories-heading">
-          <p className="at-kicker">Discover more</p>
-          <h2 id="institution-directories-heading">Explore institution directories</h2>
-          <div className="at-directory-blocks__links">
-            <Link href="/boarding-schools/">Boarding schools</Link>
-            <Link href="/engineering-colleges/">Engineering colleges</Link>
-            <Link href="/management-colleges/">Management colleges</Link>
-          </div>
-        </section>
+        {category === "BOARDING_SCHOOL" && boards.length > 0 && (
+          <section aria-labelledby="school-boards-heading">
+            <p className="at-kicker">Explore by education board</p>
+            <h2 id="school-boards-heading">Find schools by board</h2>
+            <div className="at-directory-blocks__links">
+              {boards.map((board) => (
+                <Link key={board.board_id} href={boardListingPath(board.slug)}>
+                  {board.board_name}
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </main>
   );
@@ -734,13 +828,27 @@ function ActiveFilters({
 
 function InstitutionCard({
   school,
+  anchorId,
 }: {
   school: SchoolListItem;
+  anchorId?: string;
 }) {
   const { toast } = useToast();
-  const { comparedSchools, toggleSchool } = useSearchExperience();
+  const { comparedSchools, comparedColleges, toggleSchool } = useSearchExperience();
   const compared = comparedSchools.some((item) => item.school_id === school.school_id);
-  const place = [school.city_name, school.state_name].filter(Boolean).join(", ");
+  const place = [school.location_name, school.city_name, school.state_name].filter(Boolean).join(", ");
+  const hasCoordinates = school.lat !== null
+    && school.lng !== null
+    && String(school.lat).trim() !== ""
+    && String(school.lng).trim() !== ""
+    && Number.isFinite(Number(school.lat))
+    && Number.isFinite(Number(school.lng));
+  const mapQuery = hasCoordinates
+    ? `${school.lat},${school.lng}`
+    : [school.address, place].filter(Boolean).join(", ");
+  const mapUrl = mapQuery
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`
+    : null;
   const fee = feeAmount(school.annual_fee);
   const initial = (school.short_name || school.school_name || "A").trim().charAt(0).toUpperCase();
   const logo = publicSchoolImageUrl(school.school_logo_url);
@@ -749,7 +857,7 @@ function InstitutionCard({
     : null;
 
   return (
-    <article className="at-listing__card">
+    <article className="at-listing__card" id={anchorId}>
       <div className="at-listing__media">
         {logo ? (
           <Image
@@ -770,10 +878,16 @@ function InstitutionCard({
         <div className="at-listing__title">
           <div>
             <p className="at-kicker">{school.institution_category_display || "Institution"}</p>
-            <h2>{school.school_name}</h2>
+            <h2><Link href={schoolListPath(school)}>{school.school_name}</Link></h2>
           </div>
         </div>
-        {place && <p className="at-listing__place">{place}</p>}
+        {(place || school.address) && (
+          <p className="at-listing__place at-school-directory__location">
+            <MapPin size={14} aria-hidden="true" />
+            <span>{place || school.address}</span>
+            {mapUrl && <a href={mapUrl} target="_blank" rel="noreferrer" aria-label={`View ${school.school_name} on Google Maps`}>Map</a>}
+          </p>
+        )}
         {school.tagline && <p className="at-listing__tagline">{school.tagline}</p>}
         <ul>
           {school.board_name && <li>{school.board_name}</li>}
@@ -787,7 +901,7 @@ function InstitutionCard({
           <button
             type="button"
             onClick={() => {
-              if (!compared && comparedSchools.length >= MAX_COMPARED_SCHOOLS) {
+              if (!compared && comparedSchools.length + comparedColleges.length >= MAX_COMPARED_SCHOOLS) {
                 toast(`You can compare up to ${MAX_COMPARED_SCHOOLS} institutions.`, "warn");
                 return;
               }
@@ -796,7 +910,7 @@ function InstitutionCard({
           >
             {compared ? "In compare" : "Compare"}
           </button>
-          <SchoolShortlistButton schoolId={school.school_id} schoolName={school.school_name} className="" label="Shortlist" />
+          <SchoolShortlistButton school={school} className="" label="Shortlist" />
           <Link href={schoolEnquiryPath(school)}>Enquire now</Link>
           <Link href={schoolListPath(school)}>View details</Link>
         </div>

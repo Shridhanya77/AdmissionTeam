@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { blogs, colleges, fetchAllPages, geography, schools } from "@/lib/api";
-import { collegeProfilePath } from "@/lib/college-urls";
+import { collegeDirectoryPath, collegeProfilePath } from "@/lib/college-urls";
 import { guideList } from "@/lib/guides";
 import { boardListingPath, placeListingPath, schoolDirectoryPath, schoolListPath } from "@/lib/school-urls";
 import { toSeoSlug, withTrailingSlash } from "@/lib/seo-slugs";
@@ -22,10 +22,9 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [
     { url: loc("/"), changeFrequency: "daily", priority: 1 },
     { url: loc("/schools"), changeFrequency: "daily", priority: 0.9 },
-    { url: loc("/boarding-schools"), changeFrequency: "daily", priority: 0.9 },
-    { url: loc("/management-colleges"), changeFrequency: "daily", priority: 0.9 },
-    { url: loc("/engineering-colleges"), changeFrequency: "daily", priority: 0.9 },
     { url: loc("/colleges"), changeFrequency: "weekly", priority: 0.85 },
+    { url: loc(collegeDirectoryPath("ENGINEERING")), changeFrequency: "daily", priority: 0.85 },
+    { url: loc(collegeDirectoryPath("MANAGEMENT")), changeFrequency: "daily", priority: 0.85 },
     { url: loc("/states"), changeFrequency: "weekly", priority: 0.7 },
     { url: loc("/cities"), changeFrequency: "weekly", priority: 0.7 },
     { url: loc(schoolDirectoryPath("day-school")), changeFrequency: "daily", priority: 0.85 },
@@ -148,7 +147,7 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     for (const college of collegeRows) {
       if (!college.slug) continue;
       entries.push({
-        url: loc(collegeProfilePath(college.slug, college.categories)),
+        url: loc(collegeProfilePath(college.slug)),
         lastModified: lastModified((college as { updated_at?: string }).updated_at),
         changeFrequency: "weekly",
         priority: 0.55,

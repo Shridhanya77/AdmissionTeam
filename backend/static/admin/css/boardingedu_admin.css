@@ -64,12 +64,12 @@
 }
 
 .be-logo {
-  width: 36px;
-  height: 36px;
-  object-fit: cover;
-  border-radius: 10px;
-  background: #fff;
-  box-shadow: 0 0 0 2px rgb(255 255 255 / 80%);
+  width: 164px;
+  height: auto;
+  max-height: 56px;
+  object-fit: contain;
+  border-radius: 0;
+  background: transparent;
 }
 
 .be-mark-text {
@@ -751,11 +751,42 @@ textarea:focus {
 }
 
 #nav-sidebar {
-  max-height: calc(100vh - 56px);
-  border-right: 1px solid var(--hairline-color);
+  border-right: 1px solid rgb(255 255 255 / 8%);
+  background: linear-gradient(180deg, #10243a, #172f46);
+  color: #e7f0f8;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+}
+
+#nav-sidebar a {
+  margin: 2px 7px;
+  border-radius: 8px;
+  color: #dce8f2;
+  transition: background-color .15s ease, color .15s ease;
+}
+
+#nav-sidebar a:hover,
+#nav-sidebar .current-app > a,
+#nav-sidebar .current-model > a {
+  background: #0b5f8a;
+  color: #fff;
+}
+
+#nav-sidebar .current-model {
+  border-left: 3px solid #e8a317;
+  background: rgb(255 255 255 / 7%);
+}
+
+#nav-sidebar .toggle-nav-sidebar,
+#nav-sidebar input[type="search"] {
+  color: #fff;
+}
+
+#nav-sidebar input[type="search"] {
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 8%);
 }
 
 #jazzy-sidebar {
@@ -1525,11 +1556,12 @@ body.be-panel-app {
 }
 
 .be-side__brand img {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  object-fit: cover;
-  background: #fff;
+  width: 150px;
+  height: auto;
+  max-height: 52px;
+  border-radius: 0;
+  object-fit: contain;
+  background: transparent;
 }
 
 .be-side__brand strong,
@@ -1869,19 +1901,11 @@ body.be-login-page {
 }
 
 .be-login__intro img {
-  width: 72px;
-  height: 72px;
-  border-radius: 16px;
-  object-fit: cover;
-  background: #fff;
-}
-
-.be-login__intro p {
-  margin: 16px 0 0;
-  color: #ffd2b0;
-  font-weight: 700;
-  letter-spacing: .4px;
-  text-transform: uppercase;
+  width: min(280px, 100%);
+  height: auto;
+  border-radius: 0;
+  object-fit: contain;
+  background: transparent;
 }
 
 .be-login__intro h1 {
@@ -1984,47 +2008,9 @@ body.be-login-page {
   }
 }
 
-/* Friendlier Django school-admin navigation and dashboard controls. */
+/* Keep the school admin sidebar within Django's responsive navigation shell. */
 body.be-school-admin #nav-sidebar {
-  position: sticky;
-  top: 56px;
-  align-self: flex-start;
-  max-height: calc(100vh - 56px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-right: 0;
-  background: linear-gradient(180deg, #10243a, #172f46);
-  color: #e7f0f8;
-}
-
-body.be-school-admin #nav-sidebar a {
-  margin: 2px 7px;
-  border-radius: 8px;
-  color: #dce8f2;
-  transition: background-color .15s ease, color .15s ease;
-}
-
-body.be-school-admin #nav-sidebar a:hover,
-body.be-school-admin #nav-sidebar .current-app > a,
-body.be-school-admin #nav-sidebar .current-model > a {
-  background: #0b5f8a;
-  color: #fff;
-}
-
-body.be-school-admin #nav-sidebar .current-model {
-  border-left: 3px solid #e8a317;
-  background: rgb(255 255 255 / 7%);
-}
-
-body.be-school-admin #nav-sidebar .toggle-nav-sidebar,
-body.be-school-admin #nav-sidebar input[type="search"] {
-  color: #fff;
-}
-
-body.be-school-admin #nav-sidebar input[type="search"] {
-  border: 1px solid rgb(255 255 255 / 22%);
-  border-radius: 8px;
-  background: rgb(255 255 255 / 8%);
+  min-width: 0;
 }
 
 /* Keep Jazzmin user labels, dropdowns, and selected values readable. */
@@ -3338,12 +3324,8 @@ body.be-school-admin .be-table-wrap {
   }
 
   .be-login__intro img {
-    width: 56px;
-    height: 56px;
-  }
-
-  .be-login__intro p {
-    margin-top: 12px;
+    width: min(220px, 100%);
+    height: auto;
   }
 
   .be-login__intro h1 {
@@ -3817,5 +3799,30 @@ body.be-school-admin .be-table-wrap {
 @media (max-width: 900px) {
   .be-lead-desk__actions {
     min-width: 320px;
+  }
+}
+
+@media (max-width: 980px) {
+  .be-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .be-side {
+    position: relative;
+    top: auto;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .be-side nav {
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .be-main {
+    width: 100%;
+    min-width: 0;
   }
 }

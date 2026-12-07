@@ -239,7 +239,7 @@ def get_otp_email_provider():
         if getattr(settings, "EMAIL_HOST", "") and settings.DEFAULT_FROM_EMAIL:
             return DjangoSmtpEmailProvider()
 
-        if settings.DEBUG or getattr(settings, "OTP_DEV_DELIVERY", False):
+        if getattr(settings, "OTP_DEV_DELIVERY", False):
             return ConsoleEmailProvider()
 
     raise EmailDeliveryError("email_not_configured")

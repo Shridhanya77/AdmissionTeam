@@ -40,34 +40,29 @@ export const whyUsCards = [
 
 export const faqItems = [
   {
-    question: "Which are the best boarding schools in India?",
+    question: "How can I find the right boarding school?",
     answer:
       "The right school depends on your child's needs and your family's priorities. Browse boarding school profiles and compare the available location, board, fee, and facility details.",
   },
   {
-    question: "How do I find CBSE, ICSE, IB or IGCSE boarding schools?",
+    question: "How can I compare engineering colleges?",
     answer:
-      "Browse by education board or use the school directory filters to narrow results by board, location, and school type.",
+      "Explore engineering colleges by location and course, then compare published admissions, fee, and institution details before contacting a college.",
   },
   {
-    question: "Can I compare boarding schools and colleges on AdmissionTeam?",
+    question: "How can I explore management colleges?",
     answer:
-      "Yes. Use the comparison feature to review selected schools side-by-side, and filter the directory by Day School or Boarding School.",
+      "Use the management college directory to browse by location and course, and review each college's published profile and admissions information.",
   },
   {
-    question: "Is AdmissionTeam counselling free for parents?",
+    question: "Can I compare schools and colleges on AdmissionTeam?",
     answer:
-      "Parents can submit the counselling form on this page to request guidance with their school search.",
+      "Yes. Add published profiles to compare available locations, courses or classes, fees, facilities, and admission information side by side.",
   },
   {
-    question: "Can I apply to multiple schools and for more than one child?",
+    question: "What kind of guidance can I request?",
     answer:
-      "You can send enquiries to schools from their profiles. For help with options for more than one child, include that information in your counselling request.",
-  },
-  {
-    question: "Where can I find boarding schools in Dehradun, Bangalore or Uttarakhand?",
-    answer:
-      "Use the city and state links on this page, or choose a location in the school finder to see available listings for that area.",
+      "Request admission counselling, course-selection guidance, or help choosing a college. Choose the relevant institution category and location when you submit your request.",
   },
 ];
 

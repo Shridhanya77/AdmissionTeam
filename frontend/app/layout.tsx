@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { DM_Sans, DM_Serif_Display, Manrope, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import "./admission-home.css";
@@ -9,12 +10,15 @@ import NavBar from "@/components/NavBar";
 import JsonLd from "@/components/JsonLd";
 import { AuthProvider } from "@/lib/auth";
 import { SearchExperienceProvider } from "@/lib/search-experience";
+import { InstitutionShortlistProvider } from "@/lib/institution-shortlist";
 import SearchAnalyticsConsent from "@/components/SearchAnalyticsConsent";
+import LocationActivityTracker from "@/components/LocationActivityTracker";
 import PublicSiteFooter from "@/components/home/PublicSiteFooter";
 import PublicPageDiscovery from "@/components/home/PublicPageDiscovery";
 import MobileTabBar from "@/components/home/MobileTabBar";
 import { DashboardSiteChrome } from "@/components/layout/DashboardSiteChrome";
 import GlobalSearchPalette from "@/components/search/GlobalSearchPalette";
+import CompareBar from "@/components/search/CompareBar";
 import { ToastProvider } from "@/components/ui/Toast";
 import { homeSeoKeywords } from "@/lib/home-content";
 import { organizationJsonLd, websiteJsonLd } from "@/lib/structured-data";
@@ -121,12 +125,17 @@ export default function RootLayout({
         <AuthProvider>
           <SearchExperienceProvider>
             <ToastProvider>
+              <InstitutionShortlistProvider>
               <JsonLd data={organizationJsonLd()} />
               <JsonLd data={websiteJsonLd()} />
               <DashboardSiteChrome>
                 <NavBar />
               </DashboardSiteChrome>
+              <CompareBar />
               <GlobalSearchPalette />
+              <Suspense fallback={null}>
+                <LocationActivityTracker />
+              </Suspense>
               {children}
               <DashboardSiteChrome>
                 <PublicPageDiscovery />
@@ -138,6 +147,7 @@ export default function RootLayout({
               <DashboardSiteChrome>
                 <MobileTabBar />
               </DashboardSiteChrome>
+              </InstitutionShortlistProvider>
             </ToastProvider>
           </SearchExperienceProvider>
         </AuthProvider>

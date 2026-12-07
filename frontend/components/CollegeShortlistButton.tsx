@@ -2,48 +2,42 @@
 
 import { useState } from "react";
 import { Bookmark, Check } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { apiErrorMessage, dashboards } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/api";
+import type { CollegeDetail, CollegeListItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { collegeShortlistInstitution, useInstitutionShortlist } from "@/lib/institution-shortlist";
 import { useToast } from "@/components/ui/Toast";
 
 export default function CollegeShortlistButton({
-  collegeId,
-  collegeName,
+  institution,
   className,
   label = "Save",
+  labelWhenSaved = label,
 }: {
-  collegeId: string;
-  collegeName: string;
+  institution: CollegeListItem | CollegeDetail;
   className?: string;
   label?: string;
+  labelWhenSaved?: string;
 }) {
-  const router = useRouter();
   const { toast } = useToast();
   const { status, user } = useAuth();
-  const [saved, setSaved] = useState(false);
+  const { add, has, hydrated, remove } = useInstitutionShortlist();
   const [busy, setBusy] = useState(false);
+  const saved = has("college", institution.college_id);
 
   async function toggle() {
-    if (status !== "authenticated") {
-      const next = `${window.location.pathname}${window.location.search}`;
-      router.push(`/login/?next=${encodeURIComponent(next)}`);
-      return;
-    }
-    if (user?.role !== "PARENT") {
+    if (status === "authenticated" && user?.role !== "PARENT") {
       toast("Sign in with a parent account to save colleges.", "warn");
       return;
     }
     setBusy(true);
     try {
       if (saved) {
-        await dashboards.removeCollegeShortlist(collegeId);
-        setSaved(false);
-        toast(`${collegeName} removed from your shortlist.`, "info");
+        await remove("college", institution.college_id);
+        toast(`${institution.college_name} removed from your shortlist.`, "info");
       } else {
-        await dashboards.saveCollegeShortlist(collegeId);
-        setSaved(true);
-        toast(`${collegeName} saved to your shortlist.`, "success");
+        await add(collegeShortlistInstitution(institution));
+        toast(`${institution.college_name} saved to your shortlist.`, "success");
       }
     } catch (reason) {
       toast(apiErrorMessage(reason), "danger");
@@ -57,12 +51,12 @@ export default function CollegeShortlistButton({
       className={className}
       type="button"
       onClick={() => void toggle()}
-      disabled={busy}
+      disabled={busy || !hydrated}
       aria-pressed={saved}
-      aria-label={saved ? `Remove ${collegeName} from shortlist` : `Save ${collegeName} to shortlist`}
+      aria-label={saved ? `Remove ${institution.college_name} from shortlist` : `Save ${institution.college_name} to shortlist`}
     >
       {saved ? <Check size={15} aria-hidden /> : <Bookmark size={15} aria-hidden />}
-      {label}
+      {saved ? labelWhenSaved : label}
     </button>
   );
 }

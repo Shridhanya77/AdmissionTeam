@@ -95,6 +95,11 @@ class CollegeDetailInline(admin.StackedInline):
     )
 
 
+class CollegeCategoryAssignmentInline(TabularInline):
+    model = CollegeCategoryAssignment
+    extra = 0
+
+
 @admin.register(CollegeDetail)
 class CollegeDetailAdmin(ModelAdmin):
     list_display = ("college", "ownership_type", "naac_grade", "nba_accredited", "nirf_ranking", "campus_size_acres")
@@ -113,7 +118,6 @@ class CollegeAdmin(ModelAdmin):
         "state",
         "city",
         "verification_status",
-        "source_name",
         "created_at",
         "updated_at",
         "status",
@@ -124,7 +128,6 @@ class CollegeAdmin(ModelAdmin):
         "status",
         "state",
         "city",
-        "source_name",
         "created_at",
     )
     search_fields = (
@@ -132,22 +135,30 @@ class CollegeAdmin(ModelAdmin):
         "college_code",
         "slug",
         "website",
-        "source_name",
-        "source_url",
         "detail__university_affiliation",
         "detail__approval_bodies",
         "accreditations__body",
         "accreditations__grade_or_status",
     )
+    exclude = ("source_name", "source_url")
     autocomplete_fields = ["country", "state", "city"]
     change_list_template = "admin/colleges/college/change_list.html"
-    inlines = [CollegeDetailInline]
+    inlines = [CollegeCategoryAssignmentInline, CollegeDetailInline]
     list_select_related = ("state", "city")
     date_hierarchy = "created_at"
 
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related(
+            "category_assignments__category"
+        )
+
     @admin.display(description="Category")
     def category_names(self, obj):
-        names = list(obj.categories.values_list("category", flat=True)[:3])
+        names = [
+            assignment.category.category
+            for assignment in obj.category_assignments.all()
+            if assignment.category_id
+        ][:3]
         return ", ".join(dict(College.CATEGORY_CHOICES).get(name, name) for name in names) or "Unclassified"
 
     @admin.display(description="Logo")

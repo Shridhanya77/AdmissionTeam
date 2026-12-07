@@ -34,9 +34,19 @@ export default function PublicPageDiscovery() {
     ["colleges", "engineering-colleges", "management-colleges"].includes(segments[0] ?? "");
   if (isSchoolProfile || isCollegeProfile) return null;
 
+  const isCollegeDirectory = [
+    "colleges",
+    "engineering-colleges",
+    "management-colleges",
+  ].includes(segments[0] ?? "");
   const isBlogListing =
     pathname.replace(/\/+$/, "") === "/blogs" ||
     pathname.startsWith("/blogs/category/");
 
-  return <DiscoverySections showNewsletter={!isBlogListing} />;
+  return (
+    <DiscoverySections
+      showNewsletter={!isBlogListing}
+      showStreams={isCollegeDirectory}
+    />
+  );
 }

@@ -320,14 +320,25 @@
   background: #F3EBDD;
 }
 
-.at-college-directory .at-listing__grid,
+.at-college-directory .at-listing__view button {
+  display: grid;
+  width: 38px;
+  min-height: 38px;
+  padding: 0;
+  place-items: center;
+}
+
+.at-college-directory .at-listing__grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
 .at-college-directory .at-listing__grid.is-list {
   grid-template-columns: minmax(0, 1fr);
   gap: 15px;
 }
 
-.at-college-directory .at-listing__card,
-.at-college-directory .at-listing__grid.is-list .at-listing__card {
+.at-college-directory .at-listing__card {
   min-height: 148px;
   grid-template-columns: 108px minmax(0, 1fr);
   grid-template-rows: auto;
@@ -339,6 +350,15 @@
   transition: border-color 170ms ease, box-shadow 170ms ease, transform 170ms ease;
 }
 
+.at-college-directory .at-listing__grid:not(.is-list) .at-listing__card {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 154px auto;
+}
+
+.at-college-directory .at-listing__grid.is-list .at-listing__card {
+  grid-template-columns: 108px minmax(0, 1fr);
+}
+
 .at-college-directory .at-listing__card:hover {
   border-color: #E4C78D;
   box-shadow: 0 14px 32px rgb(32 50 71 / 10%);
@@ -348,6 +368,10 @@
 .at-college-directory .at-listing__media {
   min-height: 148px;
   background: linear-gradient(145deg, #E7ECE8, #FAF9F4);
+}
+
+.at-college-directory .at-listing__grid:not(.is-list) .at-listing__media {
+  min-height: 154px;
 }
 
 .at-college-directory .at-listing__media img,
@@ -456,6 +480,81 @@
   content: "·";
   margin-right: 12px;
   color: #A88443;
+}
+
+.at-school-directory .at-listing__card ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  margin: 5px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.at-school-directory .at-listing__card li {
+  color: #66786F;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.at-school-directory__location {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.at-school-directory__location a {
+  color: #A88443;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.at-school-directory__alphabet {
+  position: fixed;
+  z-index: 20;
+  top: 50%;
+  right: 4px;
+  display: flex;
+  max-height: 78vh;
+  flex-direction: column;
+  gap: 1px;
+  overflow-y: auto;
+  padding: 5px 3px;
+  transform: translateY(-50%);
+  background: rgb(255 255 255 / 94%);
+  border: 1px solid #DCE4DE;
+  border-radius: 999px;
+  box-shadow: 0 4px 16px rgb(32 50 71 / 10%);
+  scrollbar-width: thin;
+}
+
+.at-school-directory__alphabet button {
+  display: grid;
+  width: 22px;
+  min-height: 21px;
+  padding: 0;
+  place-items: center;
+  color: #52645D;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.at-school-directory__alphabet button:not(:disabled):hover,
+.at-school-directory__alphabet button:not(:disabled):focus-visible {
+  color: #fff;
+  background: #173F35;
+  outline: none;
+}
+
+.at-school-directory__alphabet button:disabled {
+  color: #C3C9C4;
+  cursor: not-allowed;
 }
 
 .at-college-directory .at-card__actions {
@@ -1012,6 +1111,13 @@
   margin-bottom: 5px;
   color: #F7F5EF;
   font-size: 13px;
+}
+
+.seo-footer--directory .footer-locations .footer-flat-list > li > a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .seo-footer--directory .footer-location-links {
@@ -1609,6 +1715,10 @@
 }
 
 @media (max-width: 900px) {
+  .at-school-directory__alphabet {
+    display: none;
+  }
+
   .at-college-compare {
     top: auto;
     right: 8px;

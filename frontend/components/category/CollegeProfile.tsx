@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
+  ArrowLeftRight,
   ArrowUpRight,
   BadgeCheck,
   BookOpen,
@@ -29,12 +30,16 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { CollegeDetail } from "@/lib/api";
+import { colleges, schools, type CollegeDetail, type SchoolFAQListItem } from "@/lib/api";
+import CollegeShortlistButton from "@/components/CollegeShortlistButton";
 import SchoolReviews from "@/components/SchoolReviews";
+import SchoolFaqList from "@/components/SchoolFaqList";
 import JsonLd from "@/components/JsonLd";
-import { collegeProfilePath } from "@/lib/college-urls";
+import { collegeDirectoryPath, collegeProfilePath } from "@/lib/college-urls";
 import { collegeJsonLd } from "@/lib/structured-data";
 import CollegeEnquiryProvider, { useCollegeEnquiry } from "./CollegeEnquiryDialog";
+import { MAX_COMPARED_INSTITUTIONS, useSearchExperience } from "@/lib/search-experience";
+import { useToast } from "@/components/ui/Toast";
 import {
   dedupeCollegePhotos,
   dedupeCollegePrograms,
@@ -293,8 +298,23 @@ function CollegeHero({
   location: string;
 }) {
   const openEnquiry = useCollegeEnquiry();
+  const { comparedSchools, comparedColleges, toggleCollege } = useSearchExperience();
+  const { toast } = useToast();
   const websiteUrl = safeWebsiteUrl(college.website);
   const badges = accreditationLabels(college);
+  const compared = comparedColleges.some((item) => item.college_id === college.college_id);
+
+  function compareCollege() {
+    if (
+      !compared &&
+      comparedSchools.length + comparedColleges.length >= MAX_COMPARED_INSTITUTIONS
+    ) {
+      toast(`Compare up to ${MAX_COMPARED_INSTITUTIONS} institutions at a time.`, "warn");
+      return;
+    }
+    toggleCollege(college);
+  }
+
   return (
     <>
       <nav className="at-college__breadcrumb" aria-label="Breadcrumb">
@@ -335,6 +355,21 @@ function CollegeHero({
               </div>
             </div>
             <div className="at-college__hero-actions">
+              <CollegeShortlistButton
+                className="at-college__button at-college__button--light"
+                institution={college}
+                label="Shortlist"
+                labelWhenSaved="Shortlisted"
+              />
+              <button
+                className="at-college__button at-college__button--light"
+                type="button"
+                onClick={compareCollege}
+                aria-pressed={compared}
+              >
+                <ArrowLeftRight size={16} aria-hidden="true" />
+                {compared ? "In compare" : "Compare"}
+              </button>
               {websiteUrl && (
                 <a className="at-college__button at-college__button--light" href={websiteUrl} target="_blank" rel="noreferrer">
                   Official website <ArrowUpRight size={17} aria-hidden="true" />
@@ -453,9 +488,6 @@ function CourseCard({
   const sourceUrl = safeSourceUrl(program.source_url);
   const eligibilitySourceUrl = safeSourceUrl(program.eligibility_source_url);
   const examSourceUrl = safeSourceUrl(program.entrance_exams_source_url);
-  const specializations = [...new Set(
-    [program.specialization, ...program.specializations].map((item) => item.trim()).filter(Boolean),
-  )];
   const hasDetails = Boolean(
     (program.eligibility_criteria && !sharedEligibility)
     || program.cutoffs.length
@@ -475,7 +507,6 @@ function CourseCard({
       <dl className="at-college__course-facts">
         {program.duration_years != null && <div><dt>Duration</dt><dd>{program.duration_years} years</dd></div>}
         {program.seats_available != null && <div><dt>Seats</dt><dd>{program.seats_available}</dd></div>}
-        {specializations.length > 0 && <div><dt>Specialization</dt><dd>{specializations.join(", ")}</dd></div>}
         {exams.length > 0 && <div><dt>Entrance exams</dt><dd>{exams.join(", ")}</dd></div>}
       </dl>
       {(program.annual_tuition_fee != null || program.total_course_fee != null) && (
@@ -523,16 +554,10 @@ function CourseCard({
 
 function CoursesSection({ programs }: { programs: CollegeDetail["programs"] }) {
   const [selectedLevel, setSelectedLevel] = useState("all");
-  const [selectedSpecialization, setSelectedSpecialization] = useState("all");
   const levels = [...new Map(programs.map((program) => {
     const value = program.degree_level_display || program.degree_type_display;
     return [value.toLocaleLowerCase(), value];
   })).values()];
-  const specializations = [...new Map(programs.flatMap((program) =>
-    [program.specialization, ...program.specializations]
-      .map((value) => value.trim())
-      .filter(Boolean),
-  ).map((value) => [value.toLocaleLowerCase(), value])).values()];
   const eligibilityCounts = new Map<string, number>();
   programs.forEach((program) => {
     const key = program.eligibility_criteria.trim().replace(/\s+/g, " ").toLocaleLowerCase();
@@ -540,13 +565,7 @@ function CoursesSection({ programs }: { programs: CollegeDetail["programs"] }) {
   });
   const visiblePrograms = programs.filter((program) => {
     const level = program.degree_level_display || program.degree_type_display;
-    const programSpecializations = [program.specialization, ...program.specializations]
-      .map((value) => value.toLocaleLowerCase());
-    return (selectedLevel === "all" || level === selectedLevel)
-      && (
-        selectedSpecialization === "all"
-        || programSpecializations.includes(selectedSpecialization.toLocaleLowerCase())
-      );
+    return selectedLevel === "all" || level === selectedLevel;
   });
 
   return (
@@ -560,28 +579,15 @@ function CoursesSection({ programs }: { programs: CollegeDetail["programs"] }) {
           <span className="at-college__result-count">{visiblePrograms.length} of {programs.length} programs</span>
         )}
       </div>
-      {(levels.length > 1 || (specializations.length > 0 && programs.length > 1)) && (
+      {levels.length > 1 && (
         <div className="at-college__filters" aria-label="Filter courses">
-          {levels.length > 1 && (
-            <label>
-              Course level
-              <select value={selectedLevel} onChange={(event) => setSelectedLevel(event.target.value)}>
-                <option value="all">All levels</option>
-                {levels.map((level) => <option key={level} value={level}>{level}</option>)}
+          <label>
+            Course level
+            <select value={selectedLevel} onChange={(event) => setSelectedLevel(event.target.value)}>
+              <option value="all">All levels</option>
+              {levels.map((level) => <option key={level} value={level}>{level}</option>)}
               </select>
-            </label>
-          )}
-          {specializations.length > 0 && programs.length > 1 && (
-            <label>
-              Specialization
-              <select value={selectedSpecialization} onChange={(event) => setSelectedSpecialization(event.target.value)}>
-                <option value="all">All specializations</option>
-                {specializations.map((specialization) => (
-                  <option key={specialization} value={specialization}>{specialization}</option>
-                ))}
-              </select>
-            </label>
-          )}
+          </label>
         </div>
       )}
       {visiblePrograms.length > 0 ? (
@@ -1063,8 +1069,7 @@ function AdditionalInformation({
   const extraTables = tables.filter((table) =>
     table.sectionType && table.sectionType !== "placement" && table.sectionType !== "cutoff",
   );
-  const nestedSourceUrl = safeSourceUrl(college.profile_details?.source_url);
-  const hasAdditional = otherRows.length > 0 || extraTables.length > 0 || nestedSourceUrl;
+  const hasAdditional = otherRows.length > 0 || extraTables.length > 0;
 
   return (
     <>
@@ -1089,13 +1094,6 @@ function AdditionalInformation({
               <SourceRecordGroups rows={otherRows} />
             </details>
           )}
-          {nestedSourceUrl && (
-            <p className="at-college__profile-source">
-              Profile source: <a href={nestedSourceUrl} target="_blank" rel="noreferrer">
-                {college.profile_details?.source_name || nestedSourceUrl} <ExternalLink size={14} aria-hidden="true" />
-              </a>
-            </p>
-          )}
         </section>
       )}
       {similarRows.length > 0 && (
@@ -1118,12 +1116,45 @@ export default function CollegeProfile({
   college: CollegeDetail;
   categoryPath?: string;
 }) {
+  const [profileFaqs, setProfileFaqs] = useState<SchoolFAQListItem[]>([]);
+  const [profileFaqError, setProfileFaqError] = useState("");
+
+  useEffect(() => {
+    colleges.trackEngagement(college.college_id, "PROFILE_VIEW").catch((reason: unknown) => {
+      console.error("Could not record this college profile view.", reason);
+    });
+  }, [college.college_id]);
+
   const isEngineering = college.categories.includes("ENGINEERING");
+  useEffect(() => {
+    let active = true;
+    schools.faqs({
+      page_scope: "PROFILE",
+      institution_type: "COLLEGE",
+      college_category: isEngineering ? "ENGINEERING" : "MANAGEMENT",
+      country: college.country_id,
+      state: college.state_id,
+      city: college.city_id,
+    })
+      .then((items) => {
+        if (active) {
+          setProfileFaqs(items);
+          setProfileFaqError("");
+        }
+      })
+      .catch((reason: unknown) => {
+        if (active) {
+          setProfileFaqs([]);
+          setProfileFaqError(reason instanceof Error ? reason.message : "Could not load college FAQs.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [college.city_id, college.country_id, college.state_id, isEngineering]);
+
   const categoryPath = requestedCategoryPath
-    ? `${requestedCategoryPath}/`
-    : isEngineering
-      ? "/engineering-colleges/"
-      : "/management-colleges/";
+    ?? collegeDirectoryPath(isEngineering ? "ENGINEERING" : "MANAGEMENT");
   const categoryLabel = college.categories
     .map((category) => category === "ENGINEERING" ? "Engineering college" : "Management college")
     .join(" · ") || "College";
@@ -1134,7 +1165,7 @@ export default function CollegeProfile({
   const tables = detailTables(college);
   const sourceFees = sourceFeeRows(tables);
   const cutoffRows = college.source_details.filter((row) => row.dataset.toLowerCase() === "cutoffs");
-  const publicPath = collegeProfilePath(college.slug, college.categories);
+  const publicPath = collegeProfilePath(college.slug);
   return (
     <CollegeEnquiryProvider college={college}>
       <JsonLd data={collegeJsonLd(college, publicPath)} />
@@ -1156,6 +1187,15 @@ export default function CollegeProfile({
             <FacilitySection college={college} />
             <GallerySection photos={photos} collegeName={college.college_name} />
             <AdditionalInformation college={college} tables={tables} />
+            {profileFaqs.length > 0 && (
+              <SchoolFaqList
+                schoolName={college.college_name}
+                city={location}
+                description={`Common questions about ${college.college_name} and its published college information.`}
+                items={profileFaqs}
+              />
+            )}
+            {profileFaqError && <p className="at-college__empty" role="alert">{profileFaqError}</p>}
             <section className="at-college__section" id="reviews">
               <div className="at-college__section-heading">
                 <p className="at-college__eyebrow">Community experiences</p>

@@ -1,7 +1,9 @@
 import uuid
 from decimal import Decimal
+from django.conf import settings
 from django.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
+from django.utils import timezone
 
 from apps.provenance import SourceEvidence
 
@@ -78,6 +80,64 @@ class College(models.Model):
 
     def __str__(self):
         return f"{self.college_code} - {self.college_name}"
+
+
+class CollegeEngagement(models.Model):
+    EVENT_PROFILE_VIEW = "PROFILE_VIEW"
+    EVENT_LISTING_CLICK = "LISTING_CLICK"
+    EVENT_SEARCH_RESULT_CLICK = "SEARCH_RESULT_CLICK"
+    EVENT_SHORTLIST_ADD = "SHORTLIST_ADD"
+    EVENT_ENQUIRY_SUBMIT = "ENQUIRY_SUBMIT"
+    EVENT_CHOICES = [
+        (EVENT_PROFILE_VIEW, "College profile view"),
+        (EVENT_LISTING_CLICK, "Directory listing click"),
+        (EVENT_SEARCH_RESULT_CLICK, "Search result click"),
+        (EVENT_SHORTLIST_ADD, "Added to shortlist"),
+        (EVENT_ENQUIRY_SUBMIT, "Admission enquiry"),
+    ]
+
+    event_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    college = models.ForeignKey(
+        College,
+        on_delete=models.CASCADE,
+        related_name="engagement_events",
+    )
+    event_type = models.CharField(max_length=24, choices=EVENT_CHOICES)
+    identity_hash = models.CharField(max_length=64)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="college_engagement_events",
+        blank=True,
+        null=True,
+    )
+    dedupe_bucket = models.DateField(
+        help_text="UTC date; at most one event per visitor, college, and event type per day.",
+    )
+    occurred_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "college_engagement_events"
+        ordering = ["-occurred_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["college", "event_type", "identity_hash", "dedupe_bucket"],
+                name="clg_eng_event_dedupe_uniq",
+            )
+        ]
+        indexes = [
+            models.Index(
+                fields=["college", "event_type", "occurred_at"],
+                name="clg_eng_college_type_time_idx",
+            ),
+            models.Index(
+                fields=["event_type", "occurred_at"],
+                name="clg_eng_type_time_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.college.college_name} · {self.get_event_type_display()}"
 
 
 class CollegeCategory(models.Model):

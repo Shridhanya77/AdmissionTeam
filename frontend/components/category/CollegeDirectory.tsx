@@ -2,16 +2,18 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { LayoutGrid, List } from "lucide-react";
 import {
   colleges,
   fetchAllPages,
   geography,
-  type CollegeDirectorySpecialization,
+  schools,
   type CollegeDirectoryCourse,
   type CollegeListItem,
   type CityListItem,
+  type SchoolFAQListItem,
   type StateListItem,
 } from "@/lib/api";
 import {
@@ -21,7 +23,12 @@ import {
 } from "@/lib/college-constants";
 import DirectoryPagination from "@/components/category/DirectoryPagination";
 import CollegeShortlistButton from "@/components/CollegeShortlistButton";
-import { collegeProfilePath } from "@/lib/college-urls";
+import { useSearchExperience, MAX_COMPARED_INSTITUTIONS } from "@/lib/search-experience";
+import { useToast } from "@/components/ui/Toast";
+import { collegeDirectoryPath, collegeProfilePath } from "@/lib/college-urls";
+import ReadMore from "@/components/ReadMore";
+import { toSeoSlug } from "@/lib/seo-slugs";
+import SchoolFaqList from "@/components/SchoolFaqList";
 
 const ACCREDITATION_OPTIONS = ["AICTE", "UGC", "NAAC", "NBA", "NIRF", "University"];
 
@@ -30,7 +37,6 @@ export type DirectoryFilters = {
   city: string;
   search: string;
   course: string;
-  specialization: string;
   ownership: string;
   affiliation: string;
   accreditation: string;
@@ -56,7 +62,6 @@ const DEFAULT_FILTERS: DirectoryFilters = {
   city: "",
   search: "",
   course: "",
-  specialization: "",
   ownership: "",
   affiliation: "",
   accreditation: "",
@@ -78,7 +83,6 @@ function filtersFrom(
     "city",
     "search",
     "course",
-    "specialization",
     "ownership",
     "affiliation",
     "accreditation",
@@ -127,16 +131,16 @@ export default function CollegeDirectory({
   image,
   initialFilters,
 }: Props) {
-  const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
   const searchQuery = searchParams.toString();
   const initial = filtersFrom(initialFilters, new URLSearchParams(searchQuery));
   const [states, setStates] = useState<StateListItem[]>([]);
   const [cities, setCities] = useState<CityListItem[]>([]);
-  const [specializations, setSpecializations] = useState<CollegeDirectorySpecialization[]>([]);
   const [courseFacets, setCourseFacets] = useState<CollegeDirectoryCourse[]>([]);
   const [facetsError, setFacetsError] = useState("");
+  const [directoryFaqs, setDirectoryFaqs] = useState<SchoolFAQListItem[]>([]);
+  const [directoryFaqError, setDirectoryFaqError] = useState("");
   const [rows, setRows] = useState<CollegeListItem[]>([]);
   const [filters, setFilters] = useState<DirectoryFilters>(initial);
   const [draft, setDraft] = useState<DirectoryFilters>(initial);
@@ -145,10 +149,10 @@ export default function CollegeDirectory({
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [comparedColleges, setComparedColleges] = useState<CollegeListItem[]>([]);
-  const [compareOpen, setCompareOpen] = useState(false);
-  const [compareMessage, setCompareMessage] = useState("");
+  const [view, setView] = useState<"grid" | "list">("list");
   const firstUrlSync = useRef(true);
+  const { comparedSchools, comparedColleges, toggleCollege } = useSearchExperience();
+  const { toast } = useToast();
   const collegeCategory = category === "ENGINEERING" ? "ENGINEERING_COLLEGE" : "MANAGEMENT_COLLEGE";
   const courseOptions = courseFacets.length > 0
     ? courseFacets.map((course) => ({
@@ -157,6 +161,13 @@ export default function CollegeDirectory({
       }))
     : degreeTypesForCategory(collegeCategory);
   const examOptions = entranceExamsForCategory(collegeCategory);
+
+  function recordDirectoryClick(college: CollegeListItem) {
+    const eventType = filters.search?.trim() ? "SEARCH_RESULT_CLICK" : "LISTING_CLICK";
+    colleges.trackEngagement(college.college_id, eventType).catch((reason: unknown) => {
+      console.error("Could not record this college directory click.", reason);
+    });
+  }
 
   useEffect(() => {
     const next = filtersFrom(initialFilters, new URLSearchParams(searchQuery));
@@ -195,22 +206,46 @@ export default function CollegeDirectory({
     colleges.directoryFacets(category)
       .then((response) => {
         if (active) {
-          setSpecializations(response.results);
           setCourseFacets(response.courses);
           setFacetsError("");
         }
       })
       .catch((reason: unknown) => {
         if (active) {
-          setSpecializations([]);
           setCourseFacets([]);
-          setFacetsError(reason instanceof Error ? reason.message : "Could not load specializations.");
+        setFacetsError(reason instanceof Error ? reason.message : "Could not load courses.");
         }
       });
     return () => {
       active = false;
     };
   }, [category]);
+
+  useEffect(() => {
+    let active = true;
+    schools.faqs({
+      page_scope: "LISTING",
+      institution_type: "COLLEGE",
+      college_category: category,
+      ...(filters.state ? { state: filters.state } : {}),
+      ...(filters.city ? { city: filters.city } : {}),
+    })
+      .then((items) => {
+        if (active) {
+          setDirectoryFaqs(items);
+          setDirectoryFaqError("");
+        }
+      })
+      .catch((reason: unknown) => {
+        if (active) {
+          setDirectoryFaqs([]);
+          setDirectoryFaqError(reason instanceof Error ? reason.message : "Could not load directory FAQs.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [category, filters.city, filters.state]);
 
   useEffect(() => {
     let active = true;
@@ -240,15 +275,20 @@ export default function CollegeDirectory({
       firstUrlSync.current = false;
       return;
     }
-    const params = new URLSearchParams();
+    const pathFilters: Record<string, string> = {};
+    const selectedState = states.find((state) => state.state_id === filters.state);
+    const selectedCity = cities.find((city) => city.city_id === filters.city);
+    if ((filters.state && !selectedState) || (filters.city && !selectedCity)) return;
+    if (selectedState) pathFilters.state = toSeoSlug(selectedState.slug || selectedState.state_name);
+    if (selectedCity) pathFilters.city = toSeoSlug(selectedCity.slug || selectedCity.city_name);
     Object.entries(filters).forEach(([key, value]) => {
+      if (key === "state" || key === "city") return;
       if (value && value !== DEFAULT_FILTERS[key as keyof DirectoryFilters]) {
-        params.set(key, String(value));
+        pathFilters[key.replace(/_/g, "-")] = String(value);
       }
     });
-    const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  }, [filters, pathname, router]);
+    router.replace(collegeDirectoryPath(category, pathFilters), { scroll: false });
+  }, [filters, router, category, states, cities]);
 
   useEffect(() => {
     let active = true;
@@ -260,7 +300,6 @@ export default function CollegeDirectory({
       city: filters.city || undefined,
       search: filters.search || undefined,
       course: filters.course || undefined,
-      specialization: filters.specialization || undefined,
       ownership: filters.ownership || undefined,
       affiliation: filters.affiliation || undefined,
       accreditation: filters.accreditation || undefined,
@@ -315,13 +354,14 @@ export default function CollegeDirectory({
   );
   const stateName = states.find((state) => state.state_id === filters.state)?.state_name;
   const cityName = cities.find((city) => city.city_id === filters.city)?.city_name;
+  const locationSummary = [cityName, stateName].filter(Boolean).join(", ");
+  const readMoreText = `${intro} Browse verified ${category === "ENGINEERING" ? "engineering" : "management"} college profiles${locationSummary ? ` in ${locationSummary}` : " across India"}. Use the directory filters to narrow results by course, ownership, accreditation, entrance exam, and published tuition fees. Compare colleges using the details available on each profile, then shortlist the options that best fit your plans.`;
   const chips = [
     ...(stateName ? [{ key: "state" as const, label: stateName }] : []),
     ...(cityName ? [{ key: "city" as const, label: cityName }] : []),
     ...([
       ["search", filters.search],
       ["course", filters.course],
-      ["specialization", filters.specialization],
       ["ownership", filters.ownership],
       ["affiliation", filters.affiliation],
       ["accreditation", filters.accreditation],
@@ -332,27 +372,16 @@ export default function CollegeDirectory({
       .filter(([, label]) => Boolean(label))
       .map(([key, label]) => ({ key, label: String(label) })),
   ];
-  const comparisonRows: { label: string; value: (college: CollegeListItem) => string }[] = [
-    { label: "Location", value: (college) => [college.city_name, college.state_name].filter(Boolean).join(", ") || "Not published" },
-    { label: "Ownership", value: (college) => college.ownership_display || "Not published" },
-    { label: "Established", value: (college) => college.established_year ? String(college.established_year) : "Not published" },
-    { label: "Rating", value: (college) => college.average_rating != null && college.review_count > 0
-      ? `${Number(college.average_rating).toFixed(1)} (${college.review_count} reviews)`
-      : "No published reviews" },
-    { label: "Categories", value: (college) => college.categories.join(", ") || "Not published" },
-  ];
-
   function toggleCompare(college: CollegeListItem) {
-    setCompareMessage("");
-    setCompareOpen(false);
     const alreadySelected = comparedColleges.some((item) => item.college_id === college.college_id);
-    if (alreadySelected) {
-      setComparedColleges((current) => current.filter((item) => item.college_id !== college.college_id));
-    } else if (comparedColleges.length >= 4) {
-      setCompareMessage("Compare up to four colleges at a time.");
-    } else {
-      setComparedColleges((current) => [...current, college]);
+    if (
+      !alreadySelected &&
+      comparedSchools.length + comparedColleges.length >= MAX_COMPARED_INSTITUTIONS
+    ) {
+      toast(`Compare up to ${MAX_COMPARED_INSTITUTIONS} institutions at a time.`, "warn");
+      return;
     }
+    toggleCollege(college);
   }
 
   return (
@@ -379,6 +408,9 @@ export default function CollegeDirectory({
           </div>
         </div>
       </header>
+      <div className="at-listing__read-more">
+        <ReadMore text={readMoreText} title={`About ${title}`} limit={190} />
+      </div>
       <div className="at-listing__layout">
         {filtersOpen && (
           <button
@@ -452,23 +484,6 @@ export default function CollegeDirectory({
               )}
               {courseOptions.map((option) => (
                 <option key={option.value} value={option.value}>{option.label}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Specialization
-            <select
-              value={draft.specialization}
-              onChange={(event) => setDraft({ ...draft, specialization: event.target.value })}
-            >
-              <option value="">Any specialization</option>
-              {draft.specialization && !specializations.some((option) => option.name === draft.specialization) && (
-                <option value={draft.specialization}>{draft.specialization}</option>
-              )}
-              {specializations.map((option) => (
-                <option key={option.name} value={option.name}>
-                  {option.name} ({option.college_count.toLocaleString("en-IN")})
-                </option>
               ))}
             </select>
           </label>
@@ -574,6 +589,10 @@ export default function CollegeDirectory({
                 {[12, 24, 48].map((size) => <option key={size} value={size}>{size}</option>)}
               </select>
             </label>
+            <div className="at-listing__view" role="group" aria-label="Result layout">
+              <button type="button" className={view === "grid" ? "is-selected" : ""} onClick={() => setView("grid")} aria-label="Card view" title="Card view" aria-pressed={view === "grid"}><LayoutGrid size={17} aria-hidden="true" /></button>
+              <button type="button" className={view === "list" ? "is-selected" : ""} onClick={() => setView("list")} aria-label="Compact view" title="Compact view" aria-pressed={view === "list"}><List size={17} aria-hidden="true" /></button>
+            </div>
           </div>
           {chips.length > 0 && (
             <div className="at-listing__chips" aria-label="Active filters">
@@ -585,70 +604,15 @@ export default function CollegeDirectory({
               <button type="button" onClick={clearFilters}>Clear all</button>
             </div>
           )}
-          {comparedColleges.length > 0 && (
-            <section className="at-college-compare" aria-label="College comparison selection">
-              <div className="at-college-compare__toolbar">
-                <div>
-                  <strong>Compare colleges ({comparedColleges.length}/4)</strong>
-                  <p>{comparedColleges.length < 2 ? "Add one more college to compare side by side." : "Compare published details side by side."}</p>
-                </div>
-                <div className="at-college-compare__actions">
-                  <button
-                    type="button"
-                    disabled={comparedColleges.length < 2}
-                    onClick={() => setCompareOpen((open) => !open)}
-                  >
-                    {compareOpen ? "Hide comparison" : "Compare selected"}
-                  </button>
-                  <button type="button" onClick={() => { setComparedColleges([]); setCompareOpen(false); }}>
-                    Clear
-                  </button>
-                </div>
-              </div>
-              <div className="at-college-compare__selected">
-                {comparedColleges.map((college) => (
-                  <button
-                    key={college.college_id}
-                    type="button"
-                    onClick={() => toggleCompare(college)}
-                    aria-label={`Remove ${college.college_name} from comparison`}
-                  >
-                    {college.college_name} ×
-                  </button>
-                ))}
-              </div>
-              {compareMessage && <p role="status">{compareMessage}</p>}
-              {compareOpen && (
-                <div className="at-college-compare__table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th scope="col">Details</th>
-                        {comparedColleges.map((college) => <th scope="col" key={college.college_id}>{college.college_name}</th>)}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {comparisonRows.map((row) => (
-                        <tr key={row.label}>
-                          <th scope="row">{row.label}</th>
-                          {comparedColleges.map((college) => <td key={college.college_id}>{row.value(college)}</td>)}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-          )}
           {error && <p className="at-empty" role="alert">{error}</p>}
           {!loading && !error && rows.length === 0 && <p className="at-empty">{emptyLabel}</p>}
           {loading && <p className="at-note" role="status">Finding colleges…</p>}
-          <div className="at-listing__grid is-list">
+          <div className={view === "list" ? "at-listing__grid is-list" : "at-listing__grid"}>
             {rows.map((college) => {
-              const href = collegeProfilePath(college.slug, college.categories);
+              const href = collegeProfilePath(college.slug);
               return (
                 <article className="at-listing__card" key={college.college_id}>
-                  <Link className="at-listing__media" href={href}>
+                  <Link className="at-listing__media" href={href} onClick={() => recordDirectoryClick(college)}>
                     {college.logo_url ? (
                       <Image
                         className="at-listing__institution-logo"
@@ -667,7 +631,7 @@ export default function CollegeDirectory({
                     <div className="at-listing__title">
                       <div>
                         <p className="at-kicker">{college.categories.join(" · ")}</p>
-                        <h2><Link href={href}>{college.college_name}</Link></h2>
+                        <h2><Link href={href} onClick={() => recordDirectoryClick(college)}>{college.college_name}</Link></h2>
                       </div>
                     </div>
                     <div className="at-listing__meta">
@@ -680,8 +644,7 @@ export default function CollegeDirectory({
                     </div>
                     <div className="at-card__actions">
                       <CollegeShortlistButton
-                        collegeId={college.college_id}
-                        collegeName={college.college_name}
+                        institution={college}
                       />
                       <button
                         type="button"
@@ -690,8 +653,8 @@ export default function CollegeDirectory({
                       >
                         {comparedColleges.some((item) => item.college_id === college.college_id) ? "Added to compare" : "Compare"}
                       </button>
-                      <Link href={`${href}#contact`}>Enquire now</Link>
-                      <Link href={href}>View details</Link>
+                      <Link href={`${href}#contact`} onClick={() => recordDirectoryClick(college)}>Enquire now</Link>
+                      <Link href={href} onClick={() => recordDirectoryClick(college)}>View details</Link>
                     </div>
                   </div>
                 </article>
@@ -719,7 +682,7 @@ export default function CollegeDirectory({
                 .map((state) => (
                   <Link
                     key={state.state_id}
-                    href={`${pathname}?state=${encodeURIComponent(state.state_id)}`}
+                    href={collegeDirectoryPath(category, { state: toSeoSlug(state.slug || state.state_name) })}
                   >
                     <span>{state.state_name}</span>
                     <small className="at-directory-blocks__count">
@@ -731,34 +694,30 @@ export default function CollegeDirectory({
           </section>
         )}
         <section aria-labelledby="college-streams-heading">
-          <p className="at-kicker">Explore by stream</p>
-          <h2 id="college-streams-heading">Browse courses and specializations</h2>
+          <p className="at-kicker">Explore by course</p>
+          <h2 id="college-streams-heading">Browse college courses</h2>
           {courseFacets.map((course) => (
             <section className="at-course-facet" key={course.degree_type}>
               <h3>
-                <Link href={`${pathname}?course=${encodeURIComponent(course.degree_type)}`}>
+                <Link href={collegeDirectoryPath(category, { course: course.degree_type })}>
                   {course.degree_type_display}
                 </Link>
                 <small>{course.college_count.toLocaleString("en-IN")} colleges</small>
               </h3>
-              <div className="at-directory-blocks__links">
-                {course.specializations.slice(0, 4).map((specialization) => (
-                  <Link
-                    key={`${course.degree_type}-${specialization.name.toLocaleLowerCase()}`}
-                    href={`${pathname}?course=${encodeURIComponent(course.degree_type)}&specialization=${encodeURIComponent(specialization.name)}`}
-                  >
-                    <span>{specialization.name}</span>
-                    <small className="at-directory-blocks__count">
-                      {specialization.college_count.toLocaleString("en-IN")} colleges
-                    </small>
-                  </Link>
-                ))}
-              </div>
             </section>
           ))}
           {facetsError && <p role="alert">{facetsError}</p>}
         </section>
       </div>
+      {directoryFaqs.length > 0 && (
+        <SchoolFaqList
+          schoolName={title}
+          city={locationSummary || "India"}
+          description={`Common questions about ${title.toLowerCase()} and how to compare options${locationSummary ? ` in ${locationSummary}` : ""}.`}
+          items={directoryFaqs}
+        />
+      )}
+      {directoryFaqError && <p className="at-empty" role="alert">{directoryFaqError}</p>}
     </main>
   );
 }

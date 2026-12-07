@@ -336,6 +336,11 @@ class AdmissionEnquiry(models.Model):
 
 
 class CounsellingRequest(models.Model):
+    REQUEST_TYPE_CHOICES = [
+        ("ADMISSION_COUNSELLING", "Admission counselling"),
+        ("COURSE_SELECTION", "Course selection counselling"),
+        ("COLLEGE_SELECTION", "College selection counselling"),
+    ]
     STATUS_CHOICES = [
         ("NEW", "New"),
         ("ASSIGNED", "Assigned"),
@@ -352,6 +357,12 @@ class CounsellingRequest(models.Model):
     parent_name = models.CharField(max_length=150)
     email = models.EmailField(blank=True)
     phone = models.CharField(max_length=30)
+    request_type = models.CharField(
+        max_length=24,
+        choices=REQUEST_TYPE_CHOICES,
+        default="ADMISSION_COUNSELLING",
+        db_index=True,
+    )
     home_city = models.CharField(max_length=100, blank=True)
     preferred_country = models.ForeignKey(
         Country, on_delete=models.SET_NULL, null=True, blank=True, related_name="counselling_requests"

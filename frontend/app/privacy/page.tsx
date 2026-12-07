@@ -27,6 +27,14 @@ export default function PrivacyPage() {
         We use this information to operate the directory, respond to requests, improve search, and contact
         you about schools you asked about. We do not sell personal information.
       </p>
+      <h2>Optional location activity</h2>
+      <p>
+        If you allow activity recommendations, selected locations, active time spent on state-specific
+        directories, and school profile views are stored in browser storage on your device for up to 60
+        days. We use this activity to recommend locations when you return. You can withdraw permission
+        and clear this activity from the location picker at any time. Location preferences you explicitly
+        save are separate from optional activity tracking and expire after 60 days.
+      </p>
       <h2>Contact</h2>
       <p>
         Questions about this policy can be sent to <a href={`mailto:${SITE_EMAIL}`}>{SITE_EMAIL}</a>.

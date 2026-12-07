@@ -141,6 +141,21 @@ class CounsellingRequestApiTests(APITestCase):
         self.assertEqual(list(request.grades.all()), [self.grade])
         self.assertEqual(list(request.boards.all()), [self.board])
         self.assertEqual(list(request.school_types.all()), [self.school_type])
+        self.assertEqual(request.request_type, "ADMISSION_COUNSELLING")
+
+    def test_public_submission_saves_selected_counselling_type(self):
+        payload = self.get_payload()
+        payload["request_type"] = "COURSE_SELECTION"
+
+        response = self.client.post(
+            "/api/admissions/counselling-requests/",
+            payload,
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201, response.data)
+        request = CounsellingRequest.objects.get(reference=response.data["reference"])
+        self.assertEqual(request.request_type, "COURSE_SELECTION")
 
     def test_public_submission_accepts_multiple_states_and_cities(self):
         payload = self.get_payload()

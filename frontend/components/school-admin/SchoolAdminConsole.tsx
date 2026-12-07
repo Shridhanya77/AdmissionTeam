@@ -139,7 +139,7 @@ function statusLabel(status: string) {
   return "Missing";
 }
 
-export default function SchoolAdminConsole() {
+function SchoolAdminConsoleContent() {
   const { status, user, logout } = useAuth();
   const { data, loading, error, reload } = useDashboardData(dashboards.school);
   const pathname = usePathname();
@@ -1681,15 +1681,18 @@ function SubscriptionAccount({ mode, onUpgrade }: { mode: "subscription" | "paym
       <article className="sa-card">
         <header><h2>Payment history</h2></header>
         <table className="sa-table">
-          <thead><tr><th>Plan</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
+          <thead><tr><th>Plan</th><th>Amount</th><th>Status</th><th>Date</th><th>Receipt</th></tr></thead>
           <tbody>
-            {record.payments.length === 0 && <tr><td colSpan={4}>No payments yet.</td></tr>}
+            {record.payments.length === 0 && <tr><td colSpan={5}>No payments yet.</td></tr>}
             {record.payments.map((payment) => (
               <tr key={payment.payment_id}>
                 <td>{payment.plan_name}</td>
                 <td>{payment.currency} {payment.amount}</td>
                 <td>{payment.status}</td>
                 <td>{new Date(payment.created_at).toLocaleString()}</td>
+                <td>{payment.receipt_number
+                  ? `${payment.receipt_number}${payment.receipt_issued_at ? ` · ${new Date(payment.receipt_issued_at).toLocaleDateString()}` : ""}`
+                  : "Not issued"}</td>
               </tr>
             ))}
           </tbody>
@@ -1820,4 +1823,103 @@ function profilePayload(data: SchoolDashboardData): SchoolPortalUpdate {
     boards: data.school.boards,
     school_types: data.school.school_type_ids,
   };
+}
+
+function CollegeAdminConsole() {
+  const { user, logout } = useAuth();
+  const { data, loading, error, reload } = useDashboardData(dashboards.college);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  return (
+    <main className="sa-app">
+      <header className="sa-header">
+        <div>
+          <p>COLLEGE ADMIN DASHBOARD</p>
+          <h1>{data?.college.college_name ?? "College account"}</h1>
+          <span>{[data?.college.city_name, data?.college.state_name].filter(Boolean).join(", ")}</span>
+        </div>
+        <button type="button" onClick={logout}>Sign out</button>
+      </header>
+      {loading && <p className="sa-state"><Loader2 className="spin" size={18} /> Loading college information…</p>}
+      {error && <p className="sa-state sa-state--error" role="alert">{error} <button type="button" onClick={reload}>Retry</button></p>}
+      {data && (
+        <>
+          <div className="sa-kpis">
+            <Kpi label="Enquiries" value={data.stats.enquiries_total} hint="Total enquiries" />
+            <Kpi label="New enquiries" value={data.stats.enquiries_new} hint={`${data.stats.enquiries_this_month} received this month`} tone="gold" />
+            <Kpi label="Subscription" value={data.subscription.status} hint={data.subscription.expires_at ? `Expires ${new Date(data.subscription.expires_at).toLocaleDateString()}` : "Lead contacts are access-controlled"} />
+          </div>
+          <PlanList onPurchased={() => setRefreshKey((key) => key + 1)} />
+          <SubscriptionAccount key={refreshKey} mode="subscription" onUpgrade={() => window.scrollTo({ top: 0, behavior: "smooth" })} />
+          <SubscriptionAccount key={`payments-${refreshKey}`} mode="payments" onUpgrade={() => window.scrollTo({ top: 0, behavior: "smooth" })} />
+          <article className="sa-card">
+            <header><h2>Recent enquiries</h2></header>
+            <div className="sa-table-wrap">
+              <table className="sa-table">
+                <thead><tr><th>Enquiry</th><th>Student</th><th>Parent contact</th><th>Status</th><th>Received</th></tr></thead>
+                <tbody>
+                  {data.recent_enquiries.length === 0 && <tr><td colSpan={5}>No enquiries yet.</td></tr>}
+                  {data.recent_enquiries.map((enquiry) => (
+                    <tr key={enquiry.enquiry_id}>
+                      <td><strong>{enquiry.enquiry_code}</strong><small>{enquiry.message || "No message provided."}</small></td>
+                      <td>{enquiry.child_name || "Not provided"}</td>
+                      <td>{enquiry.contacts_locked
+                        ? "Locked — subscription required"
+                        : <>{enquiry.parent_name}<small>{enquiry.parent_email} {enquiry.parent_phone}</small></>}</td>
+                      <td>{enquiry.status}</td>
+                      <td>{new Date(enquiry.created_at).toLocaleDateString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </>
+      )}
+      {!data && !loading && !error && <p className="sa-state">College information is unavailable.</p>}
+      <footer className="sa-footer">Signed in as {user?.email || user?.username || "college administrator"}.</footer>
+    </main>
+  );
+}
+
+export default function SchoolAdminConsole() {
+  const { status, user } = useAuth();
+  const [ownerType, setOwnerType] = useState<"school" | "college" | null>(null);
+  const [ownerError, setOwnerError] = useState<string | null>(null);
+  const [lookupAttempt, setLookupAttempt] = useState(0);
+
+  useEffect(() => {
+    if (status !== "authenticated" || user?.role !== "SCHOOL_ADMIN") return;
+    let active = true;
+    setOwnerType(null);
+    setOwnerError(null);
+    subscriptions.mine()
+      .then((record) => {
+        if (active) setOwnerType(record.institution_type);
+      })
+      .catch((reason: unknown) => {
+        if (active) {
+          setOwnerError(apiErrorMessage(reason));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [lookupAttempt, status, user?.role]);
+
+  if (status !== "authenticated" || !user || user.role !== "SCHOOL_ADMIN") {
+    return <SchoolAdminConsoleContent />;
+  }
+  if (ownerError) {
+    return (
+      <main className="sa-app">
+        <p className="sa-state sa-state--error" role="alert">{ownerError}</p>
+        <button type="button" onClick={() => setLookupAttempt((attempt) => attempt + 1)}>Retry</button>
+      </main>
+    );
+  }
+  if (ownerType === null) {
+    return <main className="sa-app"><p className="sa-state"><Loader2 className="spin" size={18} /> Checking institution account…</p></main>;
+  }
+  return ownerType === "college" ? <CollegeAdminConsole /> : <SchoolAdminConsoleContent />;
 }

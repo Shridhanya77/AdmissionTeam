@@ -21,6 +21,13 @@ class CollegeListSerializer(serializers.ModelSerializer):
     ownership_display = serializers.SerializerMethodField()
     average_rating = serializers.FloatField(read_only=True, allow_null=True)
     review_count = serializers.IntegerField(read_only=True)
+    profile_view_count = serializers.IntegerField(read_only=True)
+    listing_click_count = serializers.IntegerField(read_only=True)
+    search_result_click_count = serializers.IntegerField(read_only=True)
+    shortlist_count = serializers.IntegerField(read_only=True)
+    shortlist_add_count = serializers.IntegerField(read_only=True)
+    enquiry_count = serializers.IntegerField(read_only=True)
+    popular_score = serializers.FloatField(read_only=True)
 
     class Meta:
         model = College
@@ -47,6 +54,13 @@ class CollegeListSerializer(serializers.ModelSerializer):
             "verification_status",
             "average_rating",
             "review_count",
+            "profile_view_count",
+            "listing_click_count",
+            "search_result_click_count",
+            "shortlist_count",
+            "shortlist_add_count",
+            "enquiry_count",
+            "popular_score",
         ]
 
     def get_categories(self, obj):
@@ -189,19 +203,29 @@ class CollegeDetailViewSerializer(CollegeListSerializer):
         accreditations = obj.accreditations.select_related("fact_source")
         return CollegeAccreditationSerializer(accreditations, many=True).data
 
-    def get_source_details(self, obj):
-        records = [
-            record
-            for record in self._source_records(obj)
-            if record.dataset in {
-                "affiliations",
-                "placements",
-                "cutoffs",
-                "scholarships",
-                "faculty",
-            }
-        ]
-        return CollegeSourceDetailSerializer(records, many=True).data
+def get_source_details(self, obj):
+    records = [
+        record
+        for record in self._source_records(obj)
+        if record.dataset in {
+            "affiliations",
+            "placements",
+            "cutoffs",
+            "scholarships",
+            "faculty",
+        }
+        and not (
+            record.dataset == "placements"
+            and record.record_type == "text"
+            and record.heading
+            and record.heading.lower().startswith(
+                "promising placement opportunities"
+            )
+            and record.value
+            and not record.value.startswith("Enrollment :")
+        )
+    ]
+    return CollegeSourceDetailSerializer(records, many=True).data
 
     def get_profile_details(self, obj):
         record = next(

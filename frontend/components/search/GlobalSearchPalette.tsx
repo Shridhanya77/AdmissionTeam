@@ -13,6 +13,7 @@ import {
   boardListingPath,
   placeListingPath,
   schoolDirectoryPath,
+  schoolDirectoryFilteredPath,
   schoolListPath,
   schoolSearchPath,
 } from "@/lib/school-urls";
@@ -149,8 +150,7 @@ export default function GlobalSearchPalette() {
       router.push(schoolDirectoryPath(category));
       return;
     }
-    const params = new URLSearchParams({ school_type: type.school_type_id });
-    router.push(`${schoolDirectoryPath()}?${params.toString()}`);
+    router.push(schoolDirectoryFilteredPath({ school_type: type.school_type_id }));
   }
 
   return (

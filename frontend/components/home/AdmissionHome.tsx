@@ -6,12 +6,10 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import {
   ArrowRight,
-  Award,
   BadgeCheck,
-  Building2,
   ChevronLeft,
   ChevronRight,
-  ClipboardList,
+  CircleUserRound,
   Cog,
   GraduationCap,
   Headset,
@@ -23,28 +21,81 @@ import {
   School,
   Search,
   ShieldCheck,
-  Target,
-  Timer,
 } from "lucide-react";
 import CounsellingSection from "@/components/home/CounsellingSection";
 import DiscoverySections from "@/components/home/DiscoverySections";
-import FeaturedCategoryColumns from "@/components/home/FeaturedCategoryColumns";
+import CityInstitutionExplorer from "@/components/home/CityInstitutionExplorer";
+import FeaturedInstitutionGallery from "@/components/home/FeaturedInstitutionGallery";
 import { reviews, type ReviewListItem } from "@/lib/api";
 import {
   apiErrorMessage,
   fetchAllPages,
   geography,
   searchApi,
+  schools,
   type CityListItem,
   type SearchLocationSuggestion,
   type SearchSchoolSuggestion,
+  type SchoolFAQListItem,
   type StateListItem,
 } from "@/lib/api";
-import { placeListingPath, schoolDirectoryPath, schoolListPath, schoolSearchPath } from "@/lib/school-urls";
+import { placeListingPath, schoolDirectoryFilteredPath, schoolDirectoryPath, schoolListPath, schoolSearchPath } from "@/lib/school-urls";
+import { collegeCityPath, collegeDirectoryPath } from "@/lib/college-urls";
+import { mergeCityDirectoryRows, type CityDirectoryCard } from "@/lib/city-directory";
 import { toSeoSlug } from "@/lib/seo-slugs";
+import LocationSelectionModal from "@/components/home/LocationSelectionModal";
+import type { LocationCategory } from "@/lib/location-preferences";
+import SchoolFaqList from "@/components/SchoolFaqList";
 
 type Scope = "schools" | "colleges" | "both";
 type Category = "" | "BOARDING_SCHOOL" | "MANAGEMENT_COLLEGE" | "ENGINEERING_COLLEGE";
+const HOME_FAQ_FALLBACKS: SchoolFAQListItem[] = [
+  {
+    faq_id: "home-faq-boarding-schools",
+    question: "How can I find the right boarding school?",
+    answer: "Browse boarding schools by location, education board, classes, and published facilities. Open a school profile to review the details available to families.",
+    category: "FINDING",
+  },
+  {
+    faq_id: "home-faq-engineering-colleges",
+    question: "How can I compare engineering colleges?",
+    answer: "Explore engineering colleges by location and course, then compare published admissions, fee, and institution details before contacting a college.",
+    category: "FINDING",
+  },
+  {
+    faq_id: "home-faq-management-colleges",
+    question: "How can I explore management colleges?",
+    answer: "Use the management college directory to browse by location and course, and review each college's published profile and admissions information.",
+    category: "FINDING",
+  },
+  {
+    faq_id: "home-faq-compare",
+    question: "Can I compare schools and colleges on AdmissionTeam?",
+    answer: "Yes. Add published profiles to compare available locations, courses or classes, fees, facilities, and admission information side by side.",
+    category: "FINDING",
+  },
+  {
+    faq_id: "home-faq-published-information",
+    question: "Are fees and admission details guaranteed to be current?",
+    answer: "AdmissionTeam displays information supplied or published by institutions. Confirm current fees, eligibility, and deadlines with the school or college before applying.",
+    category: "FEES",
+  },
+  {
+    faq_id: "home-faq-counselling",
+    question: "What kind of guidance can I request?",
+    answer: "Request admission counselling, course-selection guidance, or help choosing a college. Choose the relevant institution category and location when you submit your request.",
+    category: "GENERAL",
+  },
+];
+
+function normalizeHomeFaqBrand(item: SchoolFAQListItem): SchoolFAQListItem {
+  const normalize = (text: string) => text.replace(/\b(?:BoardingEdu|Campus Bells)\b/gi, "AdmissionTeam");
+  return {
+    ...item,
+    question: normalize(item.question),
+    answer: normalize(item.answer),
+  };
+}
 
 function countrySlugFor(countryCode?: string, countryName?: string) {
   if ((countryCode ?? "").toUpperCase() === "IN" || (countryName ?? "").toLowerCase() === "india") {
@@ -53,103 +104,112 @@ function countrySlugFor(countryCode?: string, countryName?: string) {
   return toSeoSlug(countryName || "india");
 }
 
-function cityDirectoryCount(city: CityListItem) {
-  return (city.boarding_schools_count ?? city.schools_count ?? 0) + (city.colleges_count ?? 0);
-}
-
-function listingPath(category: Category, scope: Scope, params: URLSearchParams) {
-  const query = params.toString();
-  const withQuery = (path: string) => (query ? `${path}?${query}` : path);
-  if (category === "BOARDING_SCHOOL" || (scope === "schools" && !category)) return withQuery("/boarding-schools/");
-  if (category === "ENGINEERING_COLLEGE") return withQuery("/engineering-colleges/");
-  if (category === "MANAGEMENT_COLLEGE") return withQuery("/management-colleges/");
+function listingPath(
+  category: Category,
+  scope: Scope,
+  params: URLSearchParams,
+  states: StateListItem[],
+  cities: CityListItem[],
+) {
+  const filters: Record<string, string> = {};
+  const query = params.get("q");
+  if (query) filters[category === "ENGINEERING_COLLEGE" || category === "MANAGEMENT_COLLEGE" ? "search" : "q"] = query;
+  const state = states.find((item) => item.state_id === params.get("state"));
+  const city = cities.find((item) => item.city_id === params.get("city"));
+  if (state) filters.state = state.slug || toSeoSlug(state.state_name);
+  if (city) filters.city = city.slug || toSeoSlug(city.city_name);
+  if (category === "BOARDING_SCHOOL" || (scope === "schools" && !category)) {
+    return schoolDirectoryFilteredPath(filters);
+  }
+  if (category === "ENGINEERING_COLLEGE") return collegeDirectoryPath("ENGINEERING", filters);
+  if (category === "MANAGEMENT_COLLEGE") return collegeDirectoryPath("MANAGEMENT", filters);
   return "";
 }
 
 export default function AdmissionHome() {
+  const [locationPickerOpen, setLocationPickerOpen] = useState(false);
+  const [locationCategory, setLocationCategory] = useState<LocationCategory>("BOARDING_SCHOOL");
+  const openLocationPicker = (category: LocationCategory) => {
+    setLocationCategory(category);
+    setLocationPickerOpen(true);
+  };
+
   return (
     <main className="ed-home">
-      <HeroSearch />
-      <CategoryRibbon />
+      <HeroSearch
+        locationPickerOpen={locationPickerOpen}
+        onOpenLocationPicker={openLocationPicker}
+      />
+      <CategoryRibbon onOpenLocationPicker={openLocationPicker} />
+      <LocationSelectionModal
+        open={locationPickerOpen}
+        initialCategory={locationCategory}
+        onClose={() => setLocationPickerOpen(false)}
+      />
       <TrustSection />
-      <DiscoverSection />
+      <FeaturedInstitutionGallery />
       <PlacesSection />
-      <DiscoverySections />
+      <CityInstitutionExplorer />
+      <DiscoverySections showFeatured={false} />
       <ComparePromo />
-      <WhySection />
+      <QuickActionStrip />
       <section className="ed-counsel" aria-label="Admission counselling">
         <div className="ed-wrap">
           <CounsellingSection />
         </div>
       </section>
       <ReviewStrip />
+      <ManagedHomeFAQs />
     </main>
   );
 }
 
-const DISCOVERY_CATEGORIES = [
-  { value: "BOARDING_SCHOOL", label: "Boarding Schools", href: "/boarding-schools/" },
-  { value: "ENGINEERING_COLLEGE", label: "Engineering Colleges", href: "/engineering-colleges/" },
-  { value: "MANAGEMENT_COLLEGE", label: "Management Colleges", href: "/management-colleges/" },
-] as const;
+function ManagedHomeFAQs() {
+  const [items, setItems] = useState<SchoolFAQListItem[]>(HOME_FAQ_FALLBACKS);
 
-function DiscoverSection() {
-  const [category, setCategory] = useState<(typeof DISCOVERY_CATEGORIES)[number]["value"]>(
-    "BOARDING_SCHOOL",
-  );
-  const selected = DISCOVERY_CATEGORIES.find((item) => item.value === category) ?? DISCOVERY_CATEGORIES[0];
-  const content = category === "BOARDING_SCHOOL"
-    ? {
-        title: "Discover the Best Boarding Schools",
-        intro: "Explore boarding schools across India and find the right environment for your educational journey.",
-      }
-    : category === "ENGINEERING_COLLEGE"
-      ? {
-          title: "Explore Top Engineering Colleges in India",
-          intro: "Compare engineering colleges, courses, and published details to build a shortlist that fits your goals.",
+  useEffect(() => {
+    let active = true;
+    schools.faqs({ page_scope: "HOME", institution_type: "ALL" })
+      .then((rows) => {
+        if (active && rows.length) {
+          const unique = new Set<string>();
+          const combined = [...HOME_FAQ_FALLBACKS, ...rows.map(normalizeHomeFaqBrand)]
+            .filter((item) => {
+              const key = item.question.trim().toLowerCase();
+              if (unique.has(key)) return false;
+              unique.add(key);
+              return true;
+            });
+          setItems(combined.slice(0, 8));
         }
-      : {
-          title: "Explore Top Management Colleges in India",
-          intro: "Discover MBA, PGDM, and BBA programmes published by management colleges across the directory.",
-        };
+      })
+      .catch((reason: unknown) => {
+        console.error("Could not load homepage FAQs.", reason);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
-    <div className="ed-discovery">
-      <div className="ed-wrap ed-discovery__selector">
-        <p className="ed-kicker">Explore institutions</p>
-        <div className="ed-discovery__tabs" role="tablist" aria-label="Choose an institution category">
-          {DISCOVERY_CATEGORIES.map((item) => (
-            <button
-              key={item.value}
-              id={`discovery-tab-${item.value}`}
-              type="button"
-              role="tab"
-              aria-selected={category === item.value}
-              aria-controls="discovery-results"
-              className={category === item.value ? "is-active" : ""}
-              onClick={() => setCategory(item.value)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div id="discovery-results" role="tabpanel" aria-labelledby={`discovery-tab-${category}`}>
-        <FeaturedCategoryColumns
-          key={category}
-          category={category}
-          headingId="featured-institutions"
-          title={content.title}
-          intro={content.intro}
-          viewAllHref={selected.href}
-          viewAllLabel={category === "BOARDING_SCHOOL" ? "View all schools" : "View all colleges"}
-        />
-      </div>
-    </div>
+    <SchoolFaqList
+      variant="home"
+      schoolName="schools and colleges"
+      city="India"
+      items={items}
+      description="Answers about boarding schools, engineering colleges, management colleges, and getting started."
+      contactEmail="contact@admissionteam.com"
+    />
   );
 }
 
-function HeroSearch() {
+function HeroSearch({
+  locationPickerOpen,
+  onOpenLocationPicker,
+}: {
+  locationPickerOpen: boolean;
+  onOpenLocationPicker: (category: LocationCategory) => void;
+}) {
   const routerId = useId();
   const [scope, setScope] = useState<Scope>("both");
   const [category, setCategory] = useState<Category>("");
@@ -299,7 +359,7 @@ function HeroSearch() {
     if (query.trim()) params.set("q", query.trim());
     if (stateId) params.set("state", stateId);
     if (cityId) params.set("city", cityId);
-    const direct = listingPath(category, scope, params);
+    const direct = listingPath(category, scope, params, states, cities);
     if (direct) {
       window.location.assign(direct);
       return;
@@ -335,6 +395,12 @@ function HeroSearch() {
   }
 
   const tabIcon = { schools: School, colleges: GraduationCap, both: LayoutGrid } as const;
+  const locationCategory: LocationCategory =
+    category === "ENGINEERING_COLLEGE"
+      ? "ENGINEERING_COLLEGE"
+      : category === "MANAGEMENT_COLLEGE"
+        ? "MANAGEMENT_COLLEGE"
+        : "BOARDING_SCHOOL";
 
   return (
     <section className="ed-hero" id="hero-search" aria-labelledby={`${routerId}-heading`}>
@@ -389,10 +455,25 @@ function HeroSearch() {
           })}
         </div>
         <div className="ed-search__row">
-          <label className="ed-search__field">
-            <MapPin size={16} aria-hidden />
-            <span className="sr-only">State, city, or institution name</span>
+          <div className="ed-search__field">
+            <button
+              className="ed-search__location-trigger"
+              type="button"
+              aria-label="Select your location"
+              aria-haspopup="dialog"
+              aria-expanded={locationPickerOpen}
+              aria-controls="ed-location-picker"
+              onClick={() => onOpenLocationPicker(locationCategory)}
+            >
+              <MapPin size={16} aria-hidden="true" />
+            </button>
+            <label className="sr-only" htmlFor={`${routerId}-location-search`}>
+              State, city, or institution name
+            </label>
             <input
+              id={`${routerId}-location-search`}
+              role="combobox"
+              aria-haspopup="listbox"
               value={query}
               placeholder="Search by State, City or Institution Name..."
               aria-autocomplete="list"
@@ -405,10 +486,23 @@ function HeroSearch() {
               onFocus={() => setOpen(true)}
               onKeyDown={onKeyDown}
             />
-          </label>
+          </div>
           <label className="ed-search__category">
             <span className="sr-only">Category</span>
-            <select value={category} onChange={(event) => setCategory(event.target.value as Category)}>
+            <select
+              value={category}
+              onChange={(event) => {
+                const nextCategory = event.target.value as Category;
+                setCategory(nextCategory);
+                onOpenLocationPicker(
+                  nextCategory === "ENGINEERING_COLLEGE"
+                    ? "ENGINEERING_COLLEGE"
+                    : nextCategory === "MANAGEMENT_COLLEGE"
+                      ? "MANAGEMENT_COLLEGE"
+                      : "BOARDING_SCHOOL",
+                );
+              }}
+            >
               {options.map((option) => (
                 <option key={option.label} value={option.value}>{option.label}</option>
               ))}
@@ -455,27 +549,38 @@ function HeroSearch() {
 }
 
 const CATEGORY_CARDS = [
-  { key: "boarding", image: "/branding/category-boarding.jpg", alt: "Boarding school campus illustration, not a listed institution.", title: "Boarding Schools", line: "Nurturing excellence, building character", cta: "Explore schools", href: "/boarding-schools/", icon: School },
-  { key: "management", image: "/branding/category-management.jpg", alt: "Management college campus illustration, not a listed institution.", title: "Management Colleges", line: "Shape your career with the best", cta: "Explore colleges", href: "/management-colleges/", icon: Landmark },
-  { key: "engineering", image: "/branding/category-engineering.jpg", alt: "Engineering college campus illustration, not a listed institution.", title: "Engineering Colleges", line: "Innovate, learn, and excel", cta: "Explore colleges", href: "/engineering-colleges/", icon: Cog },
-];
+  { key: "boarding", category: "BOARDING_SCHOOL", image: "/branding/category-boarding.jpg", alt: "Boarding school campus illustration, not a listed institution.", title: "Boarding Schools", line: "Nurturing excellence, building character", cta: "Explore schools", icon: School },
+  { key: "management", category: "MANAGEMENT_COLLEGE", image: "/branding/category-management.jpg", alt: "Management college campus illustration, not a listed institution.", title: "Management Colleges", line: "Shape your career with the best", cta: "Explore colleges", icon: Landmark },
+  { key: "engineering", category: "ENGINEERING_COLLEGE", image: "/branding/category-engineering.jpg", alt: "Engineering college campus illustration, not a listed institution.", title: "Engineering Colleges", line: "Innovate, learn, and excel", cta: "Explore colleges", icon: Cog },
+] as const;
 
-function CategoryRibbon() {
+function CategoryRibbon({
+  onOpenLocationPicker,
+}: {
+  onOpenLocationPicker: (category: LocationCategory) => void;
+}) {
   return (
     <section className="ed-ribbon" aria-label="Institution categories">
       <div className="ed-wrap ed-ribbon__track">
         {CATEGORY_CARDS.map((card) => (
-          <Link className="ed-catcard" href={card.href} key={card.key}>
-            <div className="ed-catcard__media">
+          <button
+            type="button"
+            className="ed-catcard"
+            aria-haspopup="dialog"
+            aria-controls="ed-location-picker"
+            onClick={() => onOpenLocationPicker(card.category)}
+            key={card.key}
+          >
+            <span className="ed-catcard__media">
               <Image src={card.image} alt={card.alt} fill sizes="180px" />
-            </div>
-            <div className="ed-catcard__body">
+            </span>
+            <span className="ed-catcard__body">
               <span className="ed-catcard__icon"><card.icon size={18} aria-hidden /></span>
               <strong>{card.title}</strong>
               <span>{card.line}</span>
-              <em>{card.cta} <ArrowRight size={14} aria-hidden /></em>
-            </div>
-          </Link>
+              <span className="ed-catcard__action">{card.cta} <ArrowRight size={14} aria-hidden /></span>
+            </span>
+          </button>
         ))}
       </div>
     </section>
@@ -522,7 +627,7 @@ function CITY_SKYLINE() {
 
 function PlacesSection() {
   const rail = useRef<HTMLDivElement>(null);
-  const [cities, setCities] = useState<CityListItem[]>([]);
+  const [cities, setCities] = useState<CityDirectoryCard[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -533,11 +638,7 @@ function PlacesSection() {
       .then((page) => fetchAllPages(page, 1000))
       .then((rows) => {
         if (cancelled) return;
-        setCities(
-          rows
-            .filter((city) => city.status && cityDirectoryCount(city) > 0)
-            .sort((left, right) => cityDirectoryCount(right) - cityDirectoryCount(left)),
-        );
+        setCities(mergeCityDirectoryRows(rows));
       })
       .catch((reason: unknown) => {
         if (!cancelled) setError(apiErrorMessage(reason));
@@ -585,31 +686,49 @@ function PlacesSection() {
               <ChevronLeft size={22} aria-hidden />
             </button>
             <div className="ed-cities__rail" ref={rail}>
-              {cities.map((city, index) => {
-                const countText = [
-                  `${city.boarding_schools_count ?? city.schools_count ?? 0} boarding schools`,
-                  `${city.colleges_count ?? 0} colleges`,
-                ].join(" · ");
+              {cities.map((entry, index) => {
+                const schoolCity = entry.schoolCity;
+                const collegeCity = entry.collegeCity;
+                const boardingSchoolsPath = placeListingPath({
+                  countrySlug: schoolCity.country_slug || countrySlugFor(schoolCity.country_code, schoolCity.country_name),
+                  stateSlug: schoolCity.state_slug || toSeoSlug(schoolCity.state_name),
+                  citySlug: schoolCity.slug,
+                  category: "residential-school",
+                });
+                const collegesPath = collegeCityPath(
+                  collegeCity.state_slug || toSeoSlug(collegeCity.state_name),
+                  collegeCity.slug || toSeoSlug(collegeCity.city_name),
+                );
                 return (
-                  <Link
-                    key={city.city_id}
+                  <article
+                    key={entry.key}
                     className="ed-citycard"
                     style={{ ["--city-accent" as string]: CITY_GRADIENTS[index % CITY_GRADIENTS.length] }}
-                    href={placeListingPath({
-                      countrySlug: city.country_slug || countrySlugFor(city.country_code, city.country_name),
-                      stateSlug: city.state_slug || toSeoSlug(city.state_name),
-                      citySlug: city.slug,
-                    })}
                   >
                     <div className="ed-citycard__copy">
-                      <h3>{city.city_name}</h3>
-                      <span>{city.state_name.toUpperCase()}</span>
+                      <h3>{entry.cityName}</h3>
+                      <span>{entry.stateName.toUpperCase()}</span>
                     </div>
                     <div className="ed-citycard__skyline" aria-hidden>
                       <CITY_SKYLINE />
                     </div>
-                    <p className="ed-citycard__count">{countText}</p>
-                  </Link>
+                    <div className="ed-citycard__counts">
+                      <Link
+                        className="ed-citycard__count"
+                        href={boardingSchoolsPath}
+                        aria-label={`Browse ${entry.boardingSchools} boarding schools in ${entry.cityName}`}
+                      >
+                        {entry.boardingSchools} boarding schools
+                      </Link>
+                      <Link
+                        className="ed-citycard__college-total"
+                        href={collegesPath}
+                        aria-label={`Browse ${entry.colleges} colleges in ${entry.cityName}`}
+                      >
+                        {entry.colleges} colleges
+                      </Link>
+                    </div>
+                  </article>
                 );
               })}
             </div>
@@ -628,97 +747,24 @@ function PlacesSection() {
   );
 }
 
-function WhySection() {
-  const steps = [
-    { label: "Register", active: true },
-    { label: "Select Course", active: false },
-    { label: "Fill Application", active: false },
-    { label: "Upload Documents", active: false },
-    { label: "Make Payment", active: false },
-    { label: "Admission Confirmed", active: false },
+function QuickActionStrip() {
+  const actions = [
+    { icon: Search, title: "Explore", detail: "Browse schools and colleges.", href: "/schools/" },
+    { icon: Scale, title: "Compare", detail: "Review your shortlisted options.", href: "/compare/" },
+    { icon: Headset, title: "Get guidance", detail: "Talk with an AdmissionTeam counsellor.", href: "#counselling" },
   ];
-
-  const points = [
-    {
-      icon: Target,
-      title: "Get Your Career Match",
-      text: "Take our free career compass personality quiz and get top career options tailored for you.",
-    },
-    {
-      icon: ClipboardList,
-      title: "Apply With One Form",
-      text: "One platform to apply to 2000+ esteemed colleges and schools across India.",
-    },
-    {
-      icon: Building2,
-      title: "Track applications in one place",
-      text: "Apply to and manage all college applications through your personal dashboard.",
-    },
-    {
-      icon: Headset,
-      title: "Talk to Admission Experts",
-      text: "Get free personalised expert guidance on colleges, courses, and admissions.",
-    },
-    {
-      icon: Timer,
-      title: "Easy Apply in 5 mins",
-      text: "Fill your college applications in 5 minutes or less with our streamlined process.",
-    },
-    {
-      icon: Award,
-      title: "Get Exciting Rewards",
-      text: "Win amazing rewards and cash-backs while applying to your dream institutions.",
-    },
-  ];
-
   return (
-    <section className="ed-why" aria-labelledby="why-heading">
-      <div className="ed-wrap">
-        <div className="ed-why__header">
-          <p className="ed-kicker ed-kicker--light">Why AdmissionTeam</p>
-          <h2 id="why-heading">Choosing the right college can be confusing</h2>
-          <p className="ed-why__subtitle">
-            We&apos;re here to guide you at every step of your college journey.
-          </p>
-        </div>
-
-        <ol className="ed-why__steps" aria-label="Admission journey steps">
-          {steps.map((step, index) => (
-            <li
-              key={step.label}
-              className={`ed-why__step ${step.active ? "is-active" : ""}`}
-            >
-              <span className="ed-why__step-marker" aria-hidden="true">
-                {step.active ? (
-                  <BadgeCheck size={18} />
-                ) : (
-                  <span className="ed-why__step-num">{index + 1}</span>
-                )}
-              </span>
-              <span className="ed-why__step-label">{step.label}</span>
-            </li>
-          ))}
-        </ol>
-
-        <div className="ed-why__grid">
-          {points.map((point) => {
-            const Icon = point.icon;
-            return (
-              <article key={point.title}>
-                <div className="ed-why__card-body">
-                  <div>
-                    <h3>{point.title}</h3>
-                    <p>{point.text}</p>
-                  </div>
-                  <span className="ed-why__card-icon" aria-hidden="true">
-                    <Icon size={28} />
-                  </span>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      </div>
+    <section className="ed-wrap ed-quick-actions" aria-label="Quick ways to use AdmissionTeam">
+      {actions.map(({ icon: Icon, title, detail, href }) => (
+        <Link className="ed-quick-actions__item" href={href} key={title}>
+          <span className="ed-quick-actions__icon" aria-hidden="true"><Icon size={18} /></span>
+          <span className="ed-quick-actions__copy">
+            <strong>{title}</strong>
+            <span>{detail}</span>
+          </span>
+          <ArrowRight className="ed-quick-actions__arrow" size={17} aria-hidden="true" />
+        </Link>
+      ))}
     </section>
   );
 }

@@ -10,6 +10,7 @@ import {
   toSeoSlug,
   withTrailingSlash,
 } from "@/lib/seo-slugs";
+import { schoolDirectoryPath } from "@/lib/school-urls";
 
 describe("toSeoSlug", () => {
   it("lowercases and hyphenates labels", () => {
@@ -140,7 +141,13 @@ describe("homeSchoolCategoryFromValue", () => {
 
   it("normalizes boarding and residential values", () => {
     expect(homeSchoolCategoryFromValue("boarding-schools")).toBe("residential-school");
+    expect(homeSchoolCategoryFromValue("boarding")).toBe("residential-school");
     expect(homeSchoolCategoryFromValue("residential_school")).toBe("residential-school");
+  });
+
+  it("uses the schools route for typed directory URLs", () => {
+    expect(schoolDirectoryPath("residential-school")).toBe("/schools/boarding/");
+    expect(schoolDirectoryPath("day-school")).toBe("/schools/day/");
   });
 
   it("returns null for unsupported values", () => {

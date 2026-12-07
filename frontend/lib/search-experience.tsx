@@ -9,20 +9,27 @@ import {
   useState,
 } from "react";
 import type { ReactNode } from "react";
-import { schools, type SchoolListItem } from "@/lib/api";
+import { schools, type CollegeListItem, type SchoolListItem } from "@/lib/api";
 
 const STORAGE_KEY = "boardingeu:school-comparison:v1";
-export const MAX_COMPARED_SCHOOLS = 4;
+const COLLEGE_STORAGE_KEY = "admissionteam:college-comparison:v1";
+export const MAX_COMPARED_INSTITUTIONS = 4;
+export const MAX_COMPARED_SCHOOLS = MAX_COMPARED_INSTITUTIONS;
 
 type SearchExperienceValue = {
   comparedSchools: SchoolListItem[];
+  comparedColleges: CollegeListItem[];
   hydrated: boolean;
   limitReached: boolean;
   storageError: string | null;
   toggleSchool: (school: SchoolListItem) => void;
+  toggleCollege: (college: CollegeListItem) => void;
   assignSchoolToSlot: (index: number, school: SchoolListItem) => void;
   removeSchool: (schoolId: string) => void;
+  removeCollege: (collegeId: string) => void;
   clearSchools: () => void;
+  clearColleges: () => void;
+  clearAllComparisons: () => void;
 };
 
 const SearchExperienceContext =
@@ -43,28 +50,58 @@ function isSchoolList(value: unknown): value is SchoolListItem[] {
   );
 }
 
+function isCollegeList(value: unknown): value is CollegeListItem[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (college): college is CollegeListItem =>
+        typeof college === "object" &&
+        college !== null &&
+        "college_id" in college &&
+        typeof college.college_id === "string" &&
+        "college_name" in college &&
+        typeof college.college_name === "string"
+    )
+  );
+}
+
 export function SearchExperienceProvider({
   children,
 }: {
   children: ReactNode;
 }) {
   const [comparedSchools, setComparedSchools] = useState<SchoolListItem[]>([]);
+  const [comparedColleges, setComparedColleges] = useState<CollegeListItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [limitReached, setLimitReached] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
 
   useEffect(() => {
     try {
+      let restoredSchools: SchoolListItem[] = [];
+      let restoredColleges: CollegeListItem[] = [];
       const storedValue = window.localStorage.getItem(STORAGE_KEY);
       if (storedValue) {
         const parsed: unknown = JSON.parse(storedValue);
-        if (isSchoolList(parsed)) {
-          setComparedSchools(parsed.slice(0, MAX_COMPARED_SCHOOLS));
-          setLimitReached(parsed.length > MAX_COMPARED_SCHOOLS);
-        }
+        if (!isSchoolList(parsed)) throw new Error("Stored school comparison has an unsupported format.");
+        restoredSchools = parsed;
       }
+      const storedColleges = window.localStorage.getItem(COLLEGE_STORAGE_KEY);
+      if (storedColleges) {
+        const parsed: unknown = JSON.parse(storedColleges);
+        if (!isCollegeList(parsed)) throw new Error("Stored college comparison has an unsupported format.");
+        restoredColleges = parsed;
+      }
+      const schoolSelection = restoredSchools.slice(0, MAX_COMPARED_INSTITUTIONS);
+      const collegeSelection = restoredColleges.slice(
+        0,
+        Math.max(0, MAX_COMPARED_INSTITUTIONS - schoolSelection.length),
+      );
+      setComparedSchools(schoolSelection);
+      setComparedColleges(collegeSelection);
+      setLimitReached(restoredSchools.length + restoredColleges.length > MAX_COMPARED_INSTITUTIONS);
     } catch {
-      setStorageError("School comparison could not be restored on this device.");
+      setStorageError("Institution comparisons could not be restored on this device.");
     } finally {
       setHydrated(true);
     }
@@ -74,10 +111,11 @@ export function SearchExperienceProvider({
     if (!hydrated) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(comparedSchools));
+      window.localStorage.setItem(COLLEGE_STORAGE_KEY, JSON.stringify(comparedColleges));
     } catch {
-      setStorageError("School comparison could not be saved on this device.");
+      setStorageError("Institution comparisons could not be saved on this device.");
     }
-  }, [comparedSchools, hydrated]);
+  }, [comparedSchools, comparedColleges, hydrated]);
 
   const toggleSchool = useCallback((school: SchoolListItem) => {
     const alreadySelected = comparedSchools.some(
@@ -88,7 +126,7 @@ export function SearchExperienceProvider({
       setComparedSchools((current) =>
         current.filter((item) => item.school_id !== school.school_id)
       );
-    } else if (comparedSchools.length >= MAX_COMPARED_SCHOOLS) {
+    } else if (comparedSchools.length + comparedColleges.length >= MAX_COMPARED_INSTITUTIONS) {
       setLimitReached(true);
     } else {
       setLimitReached(false);
@@ -97,10 +135,32 @@ export function SearchExperienceProvider({
         console.error("Could not record this school comparison.", reason);
       });
     }
-  }, [comparedSchools]);
+  }, [comparedSchools, comparedColleges]);
+
+  const toggleCollege = useCallback((college: CollegeListItem) => {
+    const alreadySelected = comparedColleges.some(
+      (item) => item.college_id === college.college_id
+    );
+    if (alreadySelected) {
+      setLimitReached(false);
+      setComparedColleges((current) =>
+        current.filter((item) => item.college_id !== college.college_id)
+      );
+    } else if (comparedSchools.length + comparedColleges.length >= MAX_COMPARED_INSTITUTIONS) {
+      setLimitReached(true);
+    } else {
+      setLimitReached(false);
+      setComparedColleges((current) => [...current, college]);
+    }
+  }, [comparedSchools.length, comparedColleges]);
 
   const assignSchoolToSlot = useCallback((index: number, school: SchoolListItem) => {
-    if (index < 0 || index >= MAX_COMPARED_SCHOOLS || index > comparedSchools.length) {
+    if (
+      index < 0 ||
+      index >= MAX_COMPARED_INSTITUTIONS ||
+      index > comparedSchools.length ||
+      comparedSchools.length + comparedColleges.length >= MAX_COMPARED_INSTITUTIONS
+    ) {
       return;
     }
     if (
@@ -127,7 +187,7 @@ export function SearchExperienceProvider({
         console.error("Could not record this school comparison.", reason);
       });
     }
-  }, [comparedSchools]);
+  }, [comparedSchools, comparedColleges.length]);
 
   const removeSchool = useCallback((schoolId: string) => {
     setLimitReached(false);
@@ -136,31 +196,59 @@ export function SearchExperienceProvider({
     );
   }, []);
 
+  const removeCollege = useCallback((collegeId: string) => {
+    setLimitReached(false);
+    setComparedColleges((current) =>
+      current.filter((college) => college.college_id !== collegeId)
+    );
+  }, []);
+
   const clearSchools = useCallback(() => {
     setLimitReached(false);
     setComparedSchools([]);
   }, []);
 
+  const clearColleges = useCallback(() => {
+    setLimitReached(false);
+    setComparedColleges([]);
+  }, []);
+
+  const clearAllComparisons = useCallback(() => {
+    setLimitReached(false);
+    setComparedSchools([]);
+    setComparedColleges([]);
+  }, []);
+
   const value = useMemo(
     () => ({
       comparedSchools,
+      comparedColleges,
       hydrated,
       limitReached,
       storageError,
       toggleSchool,
+      toggleCollege,
       assignSchoolToSlot,
       removeSchool,
+      removeCollege,
       clearSchools,
+      clearColleges,
+      clearAllComparisons,
     }),
     [
       comparedSchools,
+      comparedColleges,
       hydrated,
       limitReached,
       storageError,
       toggleSchool,
+      toggleCollege,
       assignSchoolToSlot,
       removeSchool,
+      removeCollege,
       clearSchools,
+      clearColleges,
+      clearAllComparisons,
     ]
   );
 

@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -6,6 +7,7 @@ import {
   ArrowLeft,
   AtSign,
   Building2,
+  CheckCircle2,
   Mail,
   Phone,
   ShieldCheck,
@@ -112,9 +114,9 @@ export default function SignupForm() {
       <main className="st-register">
         <div className="st-register__wrap">
           <Link className="st-register__brand" href="/">
-            <span className="st-register__logo" aria-hidden="true">A</span>
-            <span className="st-register__brand-name">AdmissionTeam</span>
+            <Image src="/branding/admissionteam-logo.png" alt="AdmissionTeam" width={190} height={66} priority />
           </Link>
+          <SignupPromo />
 
           <section className="st-register__card">
             <header className="st-register__head">
@@ -164,9 +166,9 @@ export default function SignupForm() {
     <main className="st-register">
       <div className="st-register__wrap">
         <Link className="st-register__brand" href="/">
-          <span className="st-register__logo" aria-hidden="true">A</span>
-          <span className="st-register__brand-name">AdmissionTeam</span>
+          <Image src="/branding/admissionteam-logo.png" alt="AdmissionTeam" width={190} height={66} priority />
         </Link>
+        <SignupPromo />
 
         <section className="st-register__card">
           <header className="st-register__head">
@@ -399,5 +401,21 @@ export default function SignupForm() {
         </section>
       </div>
     </main>
+  );
+}
+
+function SignupPromo() {
+  return (
+    <aside className="st-register__promo">
+      <span className="section-eyebrow">YOUR ADMISSION, OUR GUIDANCE</span>
+      <h2>A brighter future starts here.</h2>
+      <p>Join AdmissionTeam to explore trusted school and college options with support at every step.</p>
+      <ul>
+        <li><CheckCircle2 size={17} aria-hidden="true" /> Expert counselling</li>
+        <li><CheckCircle2 size={17} aria-hidden="true" /> Real-time updates</li>
+        <li><CheckCircle2 size={17} aria-hidden="true" /> Shortlist and compare</li>
+        <li><CheckCircle2 size={17} aria-hidden="true" /> Dedicated support</li>
+      </ul>
+    </aside>
   );
 }

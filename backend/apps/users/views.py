@@ -170,7 +170,7 @@ class UserViewSet(ReadWriteModelViewSet):
         }
         from django.conf import settings as django_settings
 
-        if (django_settings.DEBUG or django_settings.OTP_DEV_DELIVERY) and code:
+        if django_settings.OTP_DEV_DELIVERY and code:
             payload["debug_code"] = code
         return Response(payload, status=status.HTTP_201_CREATED)
 

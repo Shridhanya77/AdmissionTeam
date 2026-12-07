@@ -1,4 +1,6 @@
 // Central AdmissionTeam DRF API client — single source of truth
+import { getSearchAnalyticsConsent } from "@/lib/search-analytics";
+
 const RAILWAY_API_BASE = "https://soothing-prosperity-production-608334f2.up.railway.app/api";
 const configuredApiBase = process.env.NEXT_PUBLIC_API_BASE?.trim();
 
@@ -81,6 +83,24 @@ function engagementSessionHeaders(): Record<string, string> {
   }
 }
 
+function trackEngagement(
+  path: string,
+  payload: Record<string, string>,
+): Promise<{ recorded: boolean } | null> {
+  if (
+    typeof window === "undefined" ||
+    getSearchAnalyticsConsent() !== "accepted"
+  ) {
+    return Promise.resolve(null);
+  }
+  return request<{ recorded: boolean }>(path, {
+    method: "POST",
+    body: JSON.stringify(payload),
+    headers: engagementSessionHeaders(),
+    keepalive: true,
+  });
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -125,7 +145,10 @@ async function parseBody(res: Response) {
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const url = apiRequestUrl(path);
 
-  const cacheKey = (init.method ?? "GET").toUpperCase() === "GET" && typeof window !== "undefined"
+  const cacheKey =
+    (init.method ?? "GET").toUpperCase() === "GET" &&
+    typeof window !== "undefined" &&
+    !init.signal
     ? url.href
     : null;
   if (cacheKey) {
@@ -398,6 +421,7 @@ export type SchoolListItem = {
   annual_fee: string | null;
   average_rating: number | null;
   review_count: number;
+  shortlist_count?: number;
   academics_rating?: number | null;
   facilities_rating?: number | null;
   safety_rating?: number | null;
@@ -514,6 +538,7 @@ export type SchoolFilters = {
     | "annual_fee" | "-annual_fee"
     | "average_rating" | "-average_rating"
     | "review_count" | "-review_count"
+    | "shortlist_count" | "-shortlist_count"
     | "is_featured" | "-is_featured"
     | "created_at" | "-created_at";
 };
@@ -556,11 +581,17 @@ export type SchoolFAQListItem = {
     | "GENERAL"
     | "FINDING"
     | "ADMISSIONS"
+    | "COLLEGE_ADMISSIONS"
     | "FEES"
     | "BOARDING"
+    | "COURSES"
     | "PARENT_ACCOUNTS"
     | "SCHOOL_PROFILES"
+    | "COLLEGE_PROFILES"
     | "PRIVACY";
+  page_scope?: "ALL" | "HOME" | "LISTING" | "PROFILE";
+  institution_type?: "ALL" | "SCHOOL" | "COLLEGE";
+  college_category?: "" | "ENGINEERING" | "MANAGEMENT";
 };
 
 export type SchoolPhotoListItem = {
@@ -759,6 +790,13 @@ export type CollegeListItem = {
   verification_status: string;
   average_rating: number | null;
   review_count: number;
+  profile_view_count?: number;
+  listing_click_count?: number;
+  search_result_click_count?: number;
+  shortlist_count?: number;
+  shortlist_add_count?: number;
+  enquiry_count?: number;
+  popular_score?: number;
 };
 
 export type CollegeDirectorySpecialization = {
@@ -905,13 +943,10 @@ export const schools = {
   trackEngagement: (
     schoolId: string,
     eventType: "SCHOOL_VIEW" | "LISTING_CLICK" | "COMPARE_ADD",
-  ) =>
-    request<{ recorded: boolean }>("/schools/engagement/", {
-      method: "POST",
-      body: JSON.stringify({ school_id: schoolId, event_type: eventType }),
-      headers: engagementSessionHeaders(),
-      keepalive: true,
-    }),
+  ) => trackEngagement("/schools/engagement/", {
+    school_id: schoolId,
+    event_type: eventType,
+  }),
   list: (filters: SchoolFilters = {}) => {
     const params = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {
@@ -931,7 +966,18 @@ export const schools = {
   boards: () => request<PaginatedResponse<BoardListItem>>("/schools/boards/"),
   facilities: () => request<PaginatedResponse<FacilityListItem>>("/schools/facilities/"),
   grades: () => request<PaginatedResponse<GradeListItem>>("/schools/grades/"),
-  faqs: (filters: Partial<Record<"country" | "state" | "city" | "location" | "board" | "school_type", string>> = {}) => {
+  faqs: (filters: Partial<Record<
+    | "country"
+    | "state"
+    | "city"
+    | "location"
+    | "board"
+    | "school_type"
+    | "page_scope"
+    | "institution_type"
+    | "college_category",
+    string
+  >> = {}) => {
     const params = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {
       if (value) params.set(key, value);
@@ -957,6 +1003,13 @@ export const schools = {
 };
 
 export const colleges = {
+  trackEngagement: (
+    collegeId: string,
+    eventType: "PROFILE_VIEW" | "LISTING_CLICK" | "SEARCH_RESULT_CLICK",
+  ) => trackEngagement("/colleges/engagement/", {
+    college_id: collegeId,
+    event_type: eventType,
+  }),
   list: (filters: {
     category: "ENGINEERING" | "MANAGEMENT";
     state?: string;
@@ -1033,7 +1086,8 @@ export const colleges = {
 // ---------- Geography (cascading dropdowns) ----------
 export const geography = {
   countries: () => request<PaginatedResponse<CountryListItem>>("/geography/countries/"),
-  states: () => request<PaginatedResponse<StateListItem>>("/geography/states/"),
+  states: (init?: RequestInit) =>
+    request<PaginatedResponse<StateListItem>>("/geography/states/", init),
   cities: () => request<PaginatedResponse<CityListItem>>("/geography/cities/"),
   locations: () => request<PaginatedResponse<LocationListItem>>("/geography/locations/"),
   statesOf: (countryId: string) =>
@@ -1042,9 +1096,10 @@ export const geography = {
     request<PaginatedResponse<CityListItem>>(`/geography/states/${stateId}/cities/`),
   locationsOf: (cityId: string) =>
     request<PaginatedResponse<LocationListItem>>(`/geography/cities/${cityId}/locations/`),
-  searchCities: (query: string) =>
+  searchCities: (query: string, init?: RequestInit) =>
     request<PaginatedResponse<CityListItem>>(
       `/geography/cities/?search=${encodeURIComponent(query)}`,
+      init,
     ),
 };
 
@@ -1166,6 +1221,7 @@ export type CounsellingRequestInput = {
   parent_name: string;
   email?: string;
   phone: string;
+  request_type?: "ADMISSION_COUNSELLING" | "COURSE_SELECTION" | "COLLEGE_SELECTION";
   home_city?: string;
   preferred_country?: string;
   preferred_state?: string;
@@ -1730,6 +1786,8 @@ export type DashboardEnquiry = {
   priority: EnquiryPriority;
   created_at: string;
   school_name: string;
+  college_name?: string;
+  institution_type?: "school" | "college" | "";
   source: string;
   grade_name: string;
   academic_year: string;
@@ -1773,6 +1831,10 @@ export type SubscriptionPaymentRow = {
   status: string;
   created_at: string;
   verified_at: string | null;
+  receipt_number: string;
+  receipt_issued_at: string | null;
+  refund_reference: string;
+  refunded_at: string | null;
 };
 
 export type PendingSchool = {
@@ -2044,27 +2106,7 @@ export type ParentDashboardData = {
     read: boolean;
     created_at: string;
   }[];
-  shortlist: {
-    shortlist_id: string;
-    note: string;
-    created_at: string;
-    institution_type?: "school" | "college";
-    school_id?: string;
-    school_name?: string;
-    college_id?: string;
-    college_name?: string;
-    categories?: ("ENGINEERING" | "MANAGEMENT")[];
-    logo_url?: string;
-    slug: string;
-    verification_status: VerificationStatus;
-    city_name: string;
-    state_name: string;
-    country_slug: string;
-    state_slug: string;
-    city_slug: string;
-    location_slug: string | null;
-    school_types_detail: SchoolTypeListItem[];
-  }[];
+  shortlist: ParentShortlistRecord[];
   recently_viewed_schools: ParentRecentSchool[];
   children: {
     child_id: string;
@@ -2073,6 +2115,28 @@ export type ParentDashboardData = {
     gender: string;
   }[];
   recent_enquiries: DashboardEnquiry[];
+};
+
+export type ParentShortlistRecord = {
+  shortlist_id: string;
+  note: string;
+  created_at: string;
+  institution_type: "school" | "college";
+  school_id?: string;
+  school_name?: string;
+  college_id?: string;
+  college_name?: string;
+  categories?: ("ENGINEERING" | "MANAGEMENT")[];
+  logo_url?: string;
+  slug: string;
+  verification_status: VerificationStatus;
+  city_name: string;
+  state_name: string;
+  country_slug: string;
+  state_slug: string;
+  city_slug: string;
+  location_slug: string | null;
+  school_types_detail?: SchoolTypeListItem[];
 };
 
 export type AdminDashboardData = {
@@ -2099,6 +2163,22 @@ export type AdminDashboardData = {
   reviews: { total: number; by_status: Record<string, number> };
   counselling: { total: number; new: number };
   coverage: { cities_covered: number };
+  institutions: {
+    total: number;
+    school_records: number;
+    college_records: number;
+    cross_model_duplicates: number;
+    boarding_schools: number;
+    engineering_colleges: number;
+    management_colleges: number;
+    multi_category: number;
+    unclassified: number;
+    college_details: number;
+    active: number;
+    verified: number;
+    pending: number;
+    unverified: number;
+  };
   school_types: { type_name: string; total: number }[];
   data_quality: {
     missing_logo: number;
@@ -2119,6 +2199,25 @@ export type AdminDashboardData = {
     updated_at: string;
   }[];
   pending_schools: PendingSchool[];
+  recent_enquiries: DashboardEnquiry[];
+};
+
+export type CollegeDashboardData = {
+  college: {
+    college_id: string;
+    college_name: string;
+    verification_status: VerificationStatus;
+    city_name: string;
+    state_name: string;
+  };
+  stats: {
+    enquiries_total: number;
+    enquiries_new: number;
+    enquiries_this_month: number;
+    reviews_published: number;
+    reviews_pending: number;
+  };
+  subscription: SubscriptionSummary;
   recent_enquiries: DashboardEnquiry[];
 };
 
@@ -2290,6 +2389,8 @@ export const dashboards = {
     }),
   shortlistStatus: (schoolId: string) =>
     authRequest<{ saved: boolean }>(`/dashboards/parent/shortlist/?school_id=${encodeURIComponent(schoolId)}`),
+  shortlistItems: () =>
+    authRequest<ParentShortlistRecord[]>("/dashboards/parent/shortlist/"),
   saveShortlist: (schoolId: string) =>
     authRequest<{ saved: boolean; shortlist_id?: string }>("/dashboards/parent/shortlist/", {
       method: "POST",
@@ -2316,6 +2417,7 @@ export const dashboards = {
       body: JSON.stringify({ college_id: collegeId }),
     }),
   admin: () => authRequest<AdminDashboardData>("/dashboards/admin/"),
+  college: () => authRequest<CollegeDashboardData>("/dashboards/college/"),
   staffAdmin: () => authRequest<StaffAdminDashboardData>("/dashboards/staff-admin/"),
 };
 
@@ -2417,7 +2519,12 @@ export const notificationPreferences = {
 export const subscriptions = {
   plans: () => authRequest<SubscriptionPlanOffer[]>("/subscriptions/plans/"),
   mine: () =>
-    authRequest<{ subscription: SubscriptionSummary; payments: SubscriptionPaymentRow[] }>(
+    authRequest<{
+      subscription: SubscriptionSummary;
+      institution_type: "school" | "college";
+      institution_name: string;
+      payments: SubscriptionPaymentRow[];
+    }>(
       "/subscriptions/mine/",
     ),
   order: (planId: string) =>
@@ -2441,6 +2548,16 @@ export const subscriptions = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  recordRefund: (paymentId: string, payload: { reference: string; notes?: string }) =>
+    authRequest<SubscriptionPaymentRow>(
+      `/subscriptions/payments/${encodeURIComponent(paymentId)}/refund/`,
+      { method: "POST", body: JSON.stringify(payload) },
+    ),
+  recordReceipt: (paymentId: string, payload: { receipt_number: string; notes?: string }) =>
+    authRequest<SubscriptionPaymentRow>(
+      `/subscriptions/payments/${encodeURIComponent(paymentId)}/receipt/`,
+      { method: "POST", body: JSON.stringify(payload) },
+    ),
 };
 
 export type ParentApplication = {

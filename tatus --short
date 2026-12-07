@@ -1,0 +1,15 @@
+[1mdiff --git a/backend/config/admin_dashboard.py b/backend/config/admin_dashboard.py[m
+[1mindex add03de..0666a99 100644[m
+[1m--- a/backend/config/admin_dashboard.py[m
+[1m+++ b/backend/config/admin_dashboard.py[m
+[36m@@ -795,10 +795,6 @@[m [mdef build_stats():[m
+             College.objects.select_related("state", "city")[m
+             .order_by("-created_at")[:6][m
+         ),[m
+[31m-        "recent_import_records": list([m
+[31m-            CollegeSourceRecord.objects.select_related("college")[m
+[31m-            .order_by("-created_at")[:8][m
+[31m-        ),[m
+         "recent_admin_activity": list([m
+             LogEntry.objects.select_related("user", "content_type")[m
+             .order_by("-action_time")[:8][m

@@ -84,18 +84,24 @@ export default function AdminDashboardPage() {
         <>
           <div className="dash-stats">
             <StatCard
-              label="Schools"
-              value={data.schools.total}
-              hint={`${data.schools.listed} publicly listed`}
+              label="Unique institutions"
+              value={data.institutions.total}
+              hint={`${data.institutions.school_records} school records · ${data.institutions.college_records} college records`}
               accent="blue"
             />
+            <StatCard label="Boarding schools" value={data.institutions.boarding_schools} />
+            <StatCard label="Engineering colleges" value={data.institutions.engineering_colleges} />
+            <StatCard label="Management colleges" value={data.institutions.management_colleges} />
+            <StatCard label="Unclassified" value={data.institutions.unclassified} hint="No directory category assigned" accent="orange" />
+            <StatCard label="Multi-category" value={data.institutions.multi_category} hint="Category totals can overlap" />
+            <StatCard label="Shared School/College IDs" value={data.institutions.cross_model_duplicates} hint="Counted once in the unique total" />
             <StatCard
               label="Awaiting verification"
-              value={data.schools.pending_verification}
-              hint="Unreviewed records and pending applications"
+              value={data.institutions.pending}
+              hint="Unique school and college records"
               accent="orange"
             />
-            <StatCard label="Verified schools" value={data.schools.verified} accent="green" />
+            <StatCard label="Verified institutions" value={data.institutions.verified} accent="green" />
             <StatCard label="Cities covered" value={data.coverage.cities_covered} />
             <StatCard
               label="Users"
@@ -118,8 +124,8 @@ export default function AdminDashboardPage() {
             hint={`${data.counselling.new} new`}
             accent="orange"
           />
-          <StatCard label="Missing logos" value={data.data_quality.missing_logo} hint="Schools without a logo" accent="orange" />
-          <StatCard label="Missing covers" value={data.data_quality.missing_cover} hint="No campus photograph" />
+          <StatCard label="Missing logos" value={data.data_quality.missing_logo} hint="Boarding schools without a logo" accent="orange" />
+          <StatCard label="Missing covers" value={data.data_quality.missing_cover} hint="Boarding schools without a campus photograph" />
           <StatCard label="Missing boards" value={data.data_quality.missing_board} hint="No education board" />
           <StatCard label="Unpublished fees" value={data.data_quality.missing_published_fees} hint="No published fee structure" />
         </div>

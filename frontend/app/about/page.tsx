@@ -47,7 +47,7 @@ export default function AboutPage() {
           management colleges into one directory, so families can explore
           published profiles before they enquire.
         </p>
-        <Link className="info-page__primary-link" href="/boarding-schools/">
+        <Link className="info-page__primary-link" href="/schools/">
           Explore institutions <ArrowRight size={17} aria-hidden="true" />
         </Link>
       </section>

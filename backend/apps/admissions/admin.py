@@ -256,8 +256,8 @@ class CounsellingRequestAdmin(AssignedSchoolAdminMixin, ModelAdmin):
     school_filter = "preferred_school"
     school_admin_can_add = False
     school_admin_can_delete = False
-    list_display = ("reference", "parent_name", "email", "phone", "status", "assigned_to", "next_followup_at", "created_at")
-    list_filter = ("status", "preferred_states", "preferred_cities", "preferred_school", "school_types", "created_at")
+    list_display = ("reference", "parent_name", "request_type", "email", "phone", "status", "assigned_to", "next_followup_at", "created_at")
+    list_filter = ("request_type", "status", "preferred_states", "preferred_cities", "preferred_school", "school_types", "created_at")
     search_fields = ("reference", "parent_name", "email", "phone", "home_city", "message")
     autocomplete_fields = ("preferred_country", "preferred_state", "preferred_school")
     filter_horizontal = ("preferred_states", "preferred_cities", "grades", "school_types", "boards")
@@ -267,6 +267,7 @@ class CounsellingRequestAdmin(AssignedSchoolAdminMixin, ModelAdmin):
         "parent_name",
         "email",
         "phone",
+        "request_type",
         "home_city",
         "preferred_country",
         "preferred_state",

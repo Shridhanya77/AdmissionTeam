@@ -1,0 +1,142 @@
+<header class="be-directory__header">
+  <h2>Platform analytics</h2>
+  <p>Directory categories are overlapping; the unique institution total is deduplicated across School and College records.</p>
+</header>
+
+<section class="be-admin-analytics" aria-label="Platform statistics and graphs">
+  <article class="be-analytics-card be-analytics-card--trend">
+    <header class="be-analytics-card__header">
+      <div><span>ADMISSIONS</span><h2>New enquiry trend</h2></div>
+      <strong>Last 6 months</strong>
+    </header>
+    <div class="be-enquiry-chart" role="img" aria-label="Monthly admission enquiries: {% for month in s.months %}{{ month.label }} {{ month.value }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+      {% for month in s.months %}
+      <div class="be-enquiry-chart__month">
+        <strong>{{ month.value }}</strong>
+        <div class="be-enquiry-chart__track"><span style="height: {{ month.pct }}%"></span></div>
+        <span class="be-enquiry-chart__label">{{ month.label }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="be-analytics-card">
+    <header class="be-analytics-card__header">
+      <div><span>DIRECTORY</span><h2>Institution categories</h2></div>
+      <strong>{{ s.total_institutions }} unique total</strong>
+    </header>
+    <div class="be-role-chart">
+      {% for item in s.institution_category_distribution %}
+      <div class="be-role-chart__row">
+        <div><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div>
+        <div class="be-role-chart__track"><span style="width: {% widthratio item.value s.total_institutions 100 %}%"></span></div>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="be-analytics-card__note">
+      {{ s.institution_counts.multi_category }} institutions have more than one category;
+      {{ s.institution_counts.cross_model_duplicates }} shared School/College IDs are counted once.
+    </p>
+  </article>
+</section>
+
+<section class="be-admin-analytics" aria-label="Feedback and user analytics">
+  <article class="be-analytics-card">
+    <header class="be-analytics-card__header">
+      <div><span>PARENT FEEDBACK</span><h2>Review moderation</h2></div>
+      <strong>{{ s.total_reviews }} total</strong>
+    </header>
+    <div
+      class="be-segmented-chart"
+      role="img"
+      aria-label="{% for status in s.review_status %}{{ status.value }} {{ status.label|lower }} reviews{% if not forloop.last %}, {% endif %}{% endfor %}"
+    >
+      {% for status in s.review_status %}
+      <span class="be-segmented-chart__review be-segmented-chart__review--{{ status.label|lower }}" style="width: {{ status.pct }}%"></span>
+      {% endfor %}
+    </div>
+    <ul class="be-chart-legend">
+      {% for status in s.review_status %}
+      <li><span class="be-chart-legend__swatch be-chart-legend__swatch--review-{{ status.label|lower }}"></span><span>{{ status.label }}</span><strong>{{ status.value }}</strong></li>
+      {% endfor %}
+    </ul>
+  </article>
+
+  <article class="be-analytics-card">
+    <header class="be-analytics-card__header">
+      <div><span>PEOPLE</span><h2>Account mix</h2></div>
+    </header>
+    <div class="be-role-chart">
+      {% for role in s.roles %}
+      <div class="be-role-chart__row">
+        <div><span>{{ role.label }}</span><strong>{{ role.value }}</strong></div>
+        <div class="be-role-chart__track"><span style="width: {{ role.pct }}%"></span></div>
+      </div>
+      {% empty %}<p class="be-empty">No user accounts yet.</p>{% endfor %}
+    </div>
+  </article>
+</section>
+
+<section class="be-admin-analytics" aria-label="Institution verification and geography">
+  <article class="be-analytics-card">
+    <header class="be-analytics-card__header">
+      <div><span>VERIFICATION</span><h2>Unique institutions</h2></div>
+      <strong>{{ s.total_institutions }} total</strong>
+    </header>
+    <div class="be-role-chart">
+      {% for item in s.institution_verification %}
+      <div class="be-role-chart__row">
+        <div><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div>
+        <div class="be-role-chart__track"><span style="width: {% widthratio item.value s.total_institutions 100 %}%"></span></div>
+      </div>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="be-analytics-card">
+    <header class="be-analytics-card__header"><div><span>GEOGRAPHY</span><h2>Institutions by state</h2></div><strong>Top 10</strong></header>
+    <div class="be-role-chart">
+      {% for item in s.institution_state_distribution %}
+      <div class="be-role-chart__row"><div><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div><div class="be-role-chart__track"><span style="width: {% widthratio item.value s.total_institutions 100 %}%"></span></div></div>
+      {% empty %}<p class="be-empty">No state data available.</p>{% endfor %}
+    </div>
+  </article>
+
+  <article class="be-analytics-card">
+    <header class="be-analytics-card__header"><div><span>GEOGRAPHY</span><h2>Institutions by city</h2></div><strong>Top 10</strong></header>
+    <div class="be-role-chart">
+      {% for item in s.institution_city_distribution %}
+      <div class="be-role-chart__row"><div><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div><div class="be-role-chart__track"><span style="width: {% widthratio item.value s.total_institutions 100 %}%"></span></div></div>
+      {% empty %}<p class="be-empty">No city data available.</p>{% endfor %}
+    </div>
+  </article>
+</section>
+
+<section class="be-admin-analytics" aria-label="Growth and academic analytics">
+  <article class="be-analytics-card be-analytics-card--trend">
+    <header class="be-analytics-card__header"><div><span>GROWTH</span><h2>Weekly institution additions</h2></div><strong>Last 8 weeks</strong></header>
+    <div class="be-enquiry-chart">
+      {% for week in s.weekly_institution_additions %}
+      <div class="be-enquiry-chart__month"><strong>{{ week.value }}</strong><div class="be-enquiry-chart__track"><span style="height: {{ week.pct }}%"></span></div><span class="be-enquiry-chart__label">{{ week.label }}</span></div>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="be-analytics-card be-analytics-card--trend">
+    <header class="be-analytics-card__header"><div><span>IMPORTS</span><h2>Monthly source activity</h2></div><strong>Last 6 months</strong></header>
+    <div class="be-enquiry-chart">
+      {% for month in s.monthly_import_activity %}
+      <div class="be-enquiry-chart__month"><strong>{{ month.value }}</strong><div class="be-enquiry-chart__track"><span style="height: {{ month.pct }}%"></span></div><span class="be-enquiry-chart__label">{{ month.label }}</span></div>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="be-analytics-card">
+    <header class="be-analytics-card__header"><div><span>ACADEMICS</span><h2>Program distribution</h2></div><strong>{{ s.academic_programs }} programs</strong></header>
+    <div class="be-role-chart">
+      {% for item in s.program_distribution %}
+      <div class="be-role-chart__row"><div><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div></div>
+      {% empty %}<p class="be-empty">No academic programs found.</p>{% endfor %}
+    </div>
+  </article>
+</section>

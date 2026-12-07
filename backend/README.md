@@ -68,6 +68,33 @@ School admins can continue managing leads and account/subscription settings
 without putting those private operational changes through public-content
 review.
 
+## Directory FAQs and institution counts
+
+Staff manage public FAQs from **Content → Institution FAQs** in Django admin.
+Each FAQ can target the home page, school or college listings, or institution
+profiles; college FAQs can be restricted to Engineering or Management. The
+public API accepts matching `page_scope`, `institution_type`, and
+`college_category` filters at `/api/schools/faqs/`.
+
+Admin totals deduplicate School and College rows by their shared institution
+UUID. Boarding, Engineering, and Management counts are separate category
+memberships and may overlap; duplicate IDs, unclassified records, and
+multi-category records are shown as separate data-quality metrics.
+
+## College subscriptions, receipts, and refunds
+
+College administrators use the institution dashboard to purchase the same
+lead-access plans as school administrators. Payment verification activates an
+entitlement for the owning College, and lead contact visibility is checked
+against that College's active plan and quota.
+
+Staff can record a receipt or a full refund from **Billing → Payments and
+refunds**. Enter the receipt number or refund reference and notes on the
+payment record, save, then use the corresponding admin action. A recorded
+refund marks the payment refunded and cancels its linked subscription; it does
+not submit a refund request to Razorpay. These are payment receipts, not tax
+invoices. Coupons and tax invoices are not supported.
+
 ## Transactional email notifications
 
 Set `RESEND_API_KEY`, `DEFAULT_FROM_EMAIL`, and `FRONTEND_URL` in the backend

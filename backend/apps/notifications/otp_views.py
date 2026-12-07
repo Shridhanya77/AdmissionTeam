@@ -118,7 +118,7 @@ class OtpResendView(APIView):
         from django.conf import settings as django_settings
 
         payload = {"detail": "A verification code was sent to that email.", "purpose": purpose}
-        if (django_settings.DEBUG or django_settings.OTP_DEV_DELIVERY) and code:
+        if django_settings.OTP_DEV_DELIVERY and code:
             payload["debug_code"] = code
         return Response(payload)
 

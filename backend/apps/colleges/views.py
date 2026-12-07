@@ -1,5 +1,7 @@
-from django.db.models import Avg, Count, F, Prefetch, Q
+from datetime import timedelta
+from django.db.models import Avg, Count, ExpressionWrapper, F, FloatField, Prefetch, Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 import django_filters
 from rest_framework import status, viewsets, permissions, filters
 from rest_framework.decorators import action
@@ -14,6 +16,7 @@ from .models import (
     CollegePlacement,
     CollegeCutoff,
     CollegeSourceRecord,
+    CollegeEngagement,
 )
 from .serializers import (
     CollegeListSerializer,
@@ -130,6 +133,55 @@ class CollegeViewSet(viewsets.ReadOnlyModelViewSet):
             filter=Q(reviews__status="APPROVED"),
             distinct=True,
         ),
+        profile_view_count=Count(
+            "engagement_events",
+            filter=Q(
+                engagement_events__event_type=CollegeEngagement.EVENT_PROFILE_VIEW,
+                engagement_events__occurred_at__gte=timezone.now() - timedelta(days=30),
+            ),
+            distinct=True,
+        ),
+        listing_click_count=Count(
+            "engagement_events",
+            filter=Q(
+                engagement_events__event_type=CollegeEngagement.EVENT_LISTING_CLICK,
+                engagement_events__occurred_at__gte=timezone.now() - timedelta(days=30),
+            ),
+            distinct=True,
+        ),
+        search_result_click_count=Count(
+            "engagement_events",
+            filter=Q(
+                engagement_events__event_type=CollegeEngagement.EVENT_SEARCH_RESULT_CLICK,
+                engagement_events__occurred_at__gte=timezone.now() - timedelta(days=30),
+            ),
+            distinct=True,
+        ),
+        shortlist_add_count=Count(
+            "engagement_events",
+            filter=Q(
+                engagement_events__event_type=CollegeEngagement.EVENT_SHORTLIST_ADD,
+                engagement_events__occurred_at__gte=timezone.now() - timedelta(days=30),
+            ),
+            distinct=True,
+        ),
+        enquiry_count=Count(
+            "engagement_events",
+            filter=Q(
+                engagement_events__event_type=CollegeEngagement.EVENT_ENQUIRY_SUBMIT,
+                engagement_events__occurred_at__gte=timezone.now() - timedelta(days=30),
+            ),
+            distinct=True,
+        ),
+        shortlist_count=Count("parent_shortlists", distinct=True),
+        popular_score=ExpressionWrapper(
+            F("profile_view_count")
+            + (2 * F("listing_click_count"))
+            + (2 * F("search_result_click_count"))
+            + (4 * F("shortlist_add_count"))
+            + (5 * F("enquiry_count")),
+            output_field=FloatField(),
+        ),
     ).select_related("country", "state", "city", "detail").prefetch_related(
         "category_assignments__category",
         "college_programs",
@@ -146,6 +198,8 @@ class CollegeViewSet(viewsets.ReadOnlyModelViewSet):
         "created_at",
         "average_rating",
         "review_count",
+        "shortlist_count",
+        "popular_score",
     ]
     ordering = ["college_name", "college_id"]
 

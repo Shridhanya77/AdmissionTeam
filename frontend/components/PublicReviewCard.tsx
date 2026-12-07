@@ -9,10 +9,7 @@ import { schoolProfilePathFromSlugs } from "@/lib/seo-slugs";
 
 function schoolHref(review: ReviewListItem) {
   if (review.college_id && review.college_slug) {
-    const categories = review.college_categories?.length
-      ? review.college_categories
-      : (["ENGINEERING"] as const);
-    return collegeProfilePath(review.college_slug, categories);
+    return collegeProfilePath(review.college_slug);
   }
   if (
     review.school_country_slug &&

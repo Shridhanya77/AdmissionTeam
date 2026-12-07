@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiErrorMessage, fetchAllPages, geography, schools } from "@/lib/api";
 import type { CityListItem, SchoolListItem, StateListItem } from "@/lib/api";
-import { schoolListPath } from "@/lib/school-urls";
+import { schoolDirectoryFilteredPath, schoolListPath } from "@/lib/school-urls";
 import { toSeoSlug } from "@/lib/seo-slugs";
+import { collegeDirectoryPath } from "@/lib/college-urls";
 
 function PlaceHero({
   kicker,
@@ -37,16 +38,13 @@ function PlaceHero({
   );
 }
 
-function CategoryLinks({ stateId, cityId }: { stateId?: string; cityId?: string }) {
-  const params = new URLSearchParams();
-  if (stateId) params.set("state", stateId);
-  if (cityId) params.set("city", cityId);
-  const suffix = params.toString() ? `?${params.toString()}` : "";
+function CategoryLinks({ stateSlug, citySlug }: { stateSlug?: string; citySlug?: string }) {
+  const filters = { state: stateSlug, city: citySlug };
   return (
     <nav className="at-listing__categories" aria-label="Institution categories">
-      <Link href={`/boarding-schools/${suffix}`}>Boarding schools</Link>
-      <Link href={`/management-colleges/${suffix}`}>Management colleges</Link>
-      <Link href={`/engineering-colleges/${suffix}`}>Engineering colleges</Link>
+      <Link href={schoolDirectoryFilteredPath(filters)}>Schools</Link>
+      <Link href={collegeDirectoryPath("MANAGEMENT", filters)}>Management colleges</Link>
+      <Link href={collegeDirectoryPath("ENGINEERING", filters)}>Engineering colleges</Link>
     </nav>
   );
 }
@@ -246,7 +244,7 @@ export function StateDetail({ slug }: { slug: string }) {
           { label: state?.state_name || "State" },
         ]}
       />
-      {state && <CategoryLinks stateId={state.state_id} />}
+      {state && <CategoryLinks stateSlug={toSeoSlug(state.slug || state.state_name)} />}
       <form className="at-listing__search" onSubmit={(event) => event.preventDefault()}>
         <input
           value={cityQuery}
@@ -341,7 +339,12 @@ export function CityDetail({ slug }: { slug: string }) {
         intro={matches.map((city) => city.state_name).filter(Boolean).join(" · ") || "Verified institutions for this city."}
         crumbs={[{ href: "/", label: "Home" }, { href: "/cities/", label: "Cities" }, { label: title }]}
       />
-      {matches[0] && <CategoryLinks stateId={matches[0].state_id} cityId={matches[0].city_id} />}
+      {matches[0] && (
+        <CategoryLinks
+          stateSlug={toSeoSlug(matches[0].state_slug || matches[0].state_name)}
+          citySlug={toSeoSlug(matches[0].slug || matches[0].city_name)}
+        />
+      )}
       {loading && <p className="at-note">Loading this city…</p>}
       {error && <p className="at-empty" role="alert">{error}</p>}
       {!loading && !error && rows.length === 0 && (

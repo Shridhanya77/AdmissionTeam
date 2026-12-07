@@ -17,6 +17,9 @@ from apps.users.permissions import (
     IsOwnChildOrHigher,
     IsOwnEnquiryOrHigher,
 )
+from apps.colleges.engagement import attach_visitor_cookie as attach_college_visitor_cookie
+from apps.colleges.engagement import record_college_engagement
+from apps.colleges.models import CollegeEngagement
 from apps.users.models import User
 from apps.schools.engagement import attach_visitor_cookie, record_school_engagement
 from apps.schools.models import SchoolEngagement
@@ -287,6 +290,13 @@ class AdmissionEnquiryViewSet(viewsets.ModelViewSet):
                 request,
             )
             attach_visitor_cookie(response, result.visitor_cookie)
+        elif not reused and serializer.instance.college_id:
+            result = record_college_engagement(
+                serializer.instance.college,
+                CollegeEngagement.EVENT_ENQUIRY_SUBMIT,
+                request,
+            )
+            attach_college_visitor_cookie(response, result.visitor_cookie)
         return response
 
 

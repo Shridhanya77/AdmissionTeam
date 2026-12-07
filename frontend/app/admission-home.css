@@ -954,6 +954,20 @@
   font-weight: 650;
 }
 
+.at-listing__read-more {
+  max-width: 1280px;
+  margin: 18px auto 0;
+  padding: 0 24px;
+}
+
+.at-listing__read-more .read-more {
+  padding: 16px 18px;
+  color: var(--charcoal);
+  background: #fff;
+  border: 1px solid #eadfcd;
+  border-radius: 14px;
+}
+
 .at-listing__filter-head button,
 .at-listing__pages button,
 .at-listing__view button,

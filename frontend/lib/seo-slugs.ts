@@ -66,8 +66,9 @@ export type HomeSchoolCategory = "day-school" | "residential-school";
 
 export function homeSchoolCategoryFromValue(value?: string | null): HomeSchoolCategory | null {
   const normalized = value?.toLowerCase().replace(/_/g, "-");
-  if (normalized === "day-school" || normalized === "day-schools") return "day-school";
+  if (normalized === "day" || normalized === "day-school" || normalized === "day-schools") return "day-school";
   if (
+    normalized === "boarding" ||
     normalized === "boarding-school" ||
     normalized === "boarding-schools" ||
     normalized === "residential-school"

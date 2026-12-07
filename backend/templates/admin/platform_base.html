@@ -18,8 +18,8 @@
   <div class="be-shell">
     <aside class="be-side">
       <a class="be-side__brand" href="{% url 'admin:index' %}">
-        <img src="{% static 'admin/img/admissionteam-icon.svg' %}" alt="AdmissionTeam" width="36" height="36">
-        <span><strong>AdmissionTeam</strong><small>Control panel</small></span>
+        <img src="{% static 'admin/img/admissionteam-logo.png' %}" alt="AdmissionTeam" width="2146" height="733">
+        <span><small>Control panel</small></span>
       </a>
       <nav>
         {% if user.is_superuser or user.role == "SUPER_ADMIN" or user.role == "STAFF_ADMIN" %}

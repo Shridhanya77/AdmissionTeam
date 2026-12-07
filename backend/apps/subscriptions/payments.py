@@ -20,6 +20,10 @@ class PaymentVerificationFailed(Exception):
     pass
 
 
+class PaymentRecordError(Exception):
+    pass
+
+
 def _keys():
     key_id = getattr(settings, "RAZORPAY_KEY_ID", "") or ""
     key_secret = getattr(settings, "RAZORPAY_KEY_SECRET", "") or ""
@@ -83,6 +87,7 @@ def activate_from_provider_payment(payment, provider_payment_id):
         now = timezone.now()
         subscription = SchoolSubscription.objects.create(
             school=locked.school,
+            college=locked.college,
             plan=locked.plan,
             status=SchoolSubscription.STATUS_ACTIVE,
             starts_at=now,
@@ -108,6 +113,66 @@ def activate_from_provider_payment(payment, provider_payment_id):
                 return locked.subscription
             raise
         return subscription
+
+
+def record_full_refund(payment, *, reference, notes="", recorded_by=None):
+    reference = (reference or "").strip()
+    if not reference:
+        raise PaymentRecordError("A refund reference is required.")
+
+    with transaction.atomic():
+        locked = SubscriptionPayment.objects.select_for_update().get(pk=payment.pk)
+        if locked.status != SubscriptionPayment.STATUS_PAID:
+            raise PaymentRecordError("Only a paid payment can be marked as refunded.")
+        now = timezone.now()
+        locked.status = SubscriptionPayment.STATUS_REFUNDED
+        locked.refund_reference = reference
+        locked.refund_notes = (notes or "").strip()
+        locked.refunded_at = now
+        locked.refunded_by = recorded_by
+        locked.save(
+            update_fields=[
+                "status",
+                "refund_reference",
+                "refund_notes",
+                "refunded_at",
+                "refunded_by",
+            ]
+        )
+        if locked.subscription_id:
+            SchoolSubscription.objects.filter(
+                pk=locked.subscription_id,
+                status=SchoolSubscription.STATUS_ACTIVE,
+            ).update(status=SchoolSubscription.STATUS_CANCELLED)
+        return locked
+
+
+def record_payment_receipt(payment, *, receipt_number, notes="", issued_by=None):
+    receipt_number = (receipt_number or "").strip()
+    if not receipt_number:
+        raise PaymentRecordError("A receipt number is required.")
+
+    with transaction.atomic():
+        locked = SubscriptionPayment.objects.select_for_update().get(pk=payment.pk)
+        if locked.status != SubscriptionPayment.STATUS_PAID:
+            raise PaymentRecordError("A receipt can only be recorded for a paid payment.")
+        if locked.receipt_issued_at:
+            raise PaymentRecordError("A receipt has already been recorded for this payment.")
+        if locked.receipt_number and locked.receipt_number != receipt_number:
+            raise PaymentRecordError("Use the receipt number already entered for this payment.")
+        locked.receipt_number = receipt_number
+        locked.receipt_notes = (notes or "").strip()
+        locked.receipt_issued_at = timezone.now()
+        locked.receipt_issued_by = issued_by
+        locked.save(
+            update_fields=[
+                "receipt_number",
+                "receipt_notes",
+                "receipt_issued_at",
+                "receipt_issued_by",
+            ]
+        )
+        return locked
 
 
 def provider_event_payment_id(body: bytes):

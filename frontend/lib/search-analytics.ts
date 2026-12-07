@@ -12,20 +12,29 @@ export type SearchEventName =
 const CONSENT_KEY = "boardingeu:search-analytics-consent";
 const SESSION_KEY = "boardingeu:search-analytics-session";
 const CONSENT_COOKIE = "boardingeu_analytics_consent";
+export const CONSENT_UPDATED_EVENT = "boardingeu:analytics-consent-updated";
+let sessionConsentOverride: "accepted" | "declined" | null = null;
+
+function parseConsent(value: string | null | undefined): "accepted" | "declined" | null {
+  if (value === "accepted-v2") return "accepted";
+  if (value === "declined-v2") return "declined";
+  return null;
+}
 
 export function getSearchAnalyticsConsent(): "accepted" | "declined" | null {
   if (typeof window === "undefined") return null;
+  if (sessionConsentOverride) return sessionConsentOverride;
   const readCookie = () => {
     const cookie = document.cookie
       .split(";")
       .map((part) => part.trim())
       .find((part) => part.startsWith(`${CONSENT_COOKIE}=`))
       ?.slice(CONSENT_COOKIE.length + 1);
-    return cookie === "accepted" || cookie === "declined" ? cookie : null;
+    return parseConsent(cookie);
   };
   try {
     const value = window.localStorage.getItem(CONSENT_KEY);
-    return value === "accepted" || value === "declined" ? value : readCookie();
+    return parseConsent(value) ?? readCookie();
   } catch {
     return readCookie();
   }
@@ -33,22 +42,25 @@ export function getSearchAnalyticsConsent(): "accepted" | "declined" | null {
 
 export function setSearchAnalyticsConsent(value: "accepted" | "declined") {
   if (typeof window === "undefined") return;
+  sessionConsentOverride = value;
   let persisted = false;
+  const storedValue = `${value}-v2`;
   try {
-    window.localStorage.setItem(CONSENT_KEY, value);
+    window.localStorage.setItem(CONSENT_KEY, storedValue);
     persisted = true;
   } catch {
     // Use the first-party cookie below when mobile/private browsing blocks storage.
   }
   try {
-    document.cookie = `${CONSENT_COOKIE}=${value}; Path=/; Max-Age=31536000; SameSite=Lax${window.location.protocol === "https:" ? "; Secure" : ""}`;
+    document.cookie = `${CONSENT_COOKIE}=${storedValue}; Path=/; Max-Age=31536000; SameSite=Lax${window.location.protocol === "https:" ? "; Secure" : ""}`;
     persisted = document.cookie
       .split(";")
       .map((part) => part.trim())
-      .some((part) => part === `${CONSENT_COOKIE}=${value}`) || persisted;
+      .some((part) => part === `${CONSENT_COOKIE}=${storedValue}`) || persisted;
   } catch {
     if (!persisted) throw new Error("Your analytics preference could not be saved in this browser.");
   }
+  window.dispatchEvent(new Event(CONSENT_UPDATED_EVENT));
   if (!persisted) throw new Error("Your analytics preference could not be saved in this browser.");
 }
 

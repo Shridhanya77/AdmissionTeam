@@ -63,6 +63,7 @@ def upload_school_media(
         filename,
         "schools",
         "/media/schools",
+        settings.R2_BUCKET_NAME,
         content_type=content_type,
         skip_existing=skip_existing,
     )
@@ -80,6 +81,7 @@ def upload_college_media(
         filename,
         "colleges",
         "/media/colleges",
+        settings.R2_COLLEGE_BUCKET_NAME,
         content_type=content_type,
         skip_existing=skip_existing,
     )
@@ -90,6 +92,7 @@ def _upload_media(
     filename: str,
     namespace: str,
     route: str,
+    destination_bucket: str,
     *,
     content_type: str,
     skip_existing: bool,
@@ -98,7 +101,7 @@ def _upload_media(
         settings.R2_ACCOUNT_ID,
         settings.R2_ACCESS_KEY_ID,
         settings.R2_SECRET_ACCESS_KEY,
-        settings.R2_BUCKET_NAME,
+        destination_bucket,
     )
     if not all(required):
         raise RuntimeError("Destination Cloudflare R2 is not configured.")
@@ -108,13 +111,13 @@ def _upload_media(
     try:
         if skip_existing:
             try:
-                client.head_object(Bucket=settings.R2_BUCKET_NAME, Key=key)
+                client.head_object(Bucket=destination_bucket, Key=key)
             except ClientError as exc:
                 code = exc.response.get("Error", {}).get("Code")
                 if code not in {"NoSuchKey", "404", "NotFound"}:
                     raise
                 client.put_object(
-                    Bucket=settings.R2_BUCKET_NAME,
+                    Bucket=destination_bucket,
                     Key=key,
                     Body=image_bytes,
                     ContentType=content_type,
@@ -122,7 +125,7 @@ def _upload_media(
                 )
         else:
             client.put_object(
-                Bucket=settings.R2_BUCKET_NAME,
+                Bucket=destination_bucket,
                 Key=key,
                 Body=image_bytes,
                 ContentType=content_type,

@@ -47,7 +47,6 @@
                   <strong>{{ college.college_name }}</strong>
                 </a>
                 <br><small>{{ college.college_code }}</small>
-                {% if college.source_name %}<br><small>Source: {{ college.source_name }}</small>{% endif %}
               </td>
               <td>
                 {% for category in college.categories.all %}

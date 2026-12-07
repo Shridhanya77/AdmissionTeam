@@ -65,6 +65,21 @@ class SchoolFAQViewSet(viewsets.ReadOnlyModelViewSet):
         category = self.request.query_params.get("category")
         if category:
             queryset = queryset.filter(category=category.upper())
+        page_scope = self.request.query_params.get("page_scope")
+        if page_scope:
+            page_scope = page_scope.upper()
+            queryset = queryset.filter(Q(page_scope=page_scope) | Q(page_scope="ALL"))
+        institution_type = self.request.query_params.get("institution_type")
+        if institution_type:
+            institution_type = institution_type.upper()
+            queryset = queryset.filter(
+                Q(institution_type=institution_type) | Q(institution_type="ALL")
+            )
+        college_category = self.request.query_params.get("college_category")
+        if college_category:
+            queryset = queryset.filter(
+                Q(college_category="") | Q(college_category=college_category.upper())
+            )
         for field in ("country", "state", "city", "location", "board", "school_type"):
             value = self.request.query_params.get(field)
             if value:
@@ -453,7 +468,7 @@ class SchoolViewSet(ReadWriteModelViewSet):
     ordering_fields = [
         'school_name', 'school_code', 'established_year',
         'created_at', 'published_at', 'annual_fee',
-        'average_rating', 'review_count', 'is_featured',
+        'average_rating', 'review_count', 'shortlist_count', 'is_featured',
     ]
     ordering = ['school_name']
 
@@ -499,6 +514,7 @@ class SchoolViewSet(ReadWriteModelViewSet):
                 ),
             )
             .annotate(
+                shortlist_count=Count('parent_shortlists', distinct=True),
                 videos_count=Coalesce(
                     Subquery(
                         SchoolVideo.objects.filter(

@@ -52,6 +52,7 @@ import SchoolTravelPanel from "./SchoolTravelPanel";
 import ReadMore from "./ReadMore";
 import type { SchoolSectionId } from "@/lib/school-sections";
 import { publicBrandText, SITE_PHONE } from "@/lib/site";
+import { isBoardingOnlySelection } from "@/lib/location-preferences";
 
 async function loadReviewData(schoolId: string): Promise<{
   reviews: ReviewListItem[];
@@ -210,11 +211,29 @@ export default async function SchoolProfile({
   const selectedBoard = school.boards_detail.length === 1
     ? school.boards_detail[0]
     : school.boards_detail.find((board) => board.board_id === selectedBoardId) ?? null;
-  const [reviewData, nearbySchools, recommendedSchools] = await Promise.all([
+  const [reviewData, nearbySchools, recommendedSchools, managedFaqResult] = await Promise.all([
     loadReviewData(school.school_id),
     loadNearbySchools(school, selectedBoard),
     loadPopularRecommendations(school, selectedBoard),
+    schools.faqs({
+      page_scope: "PROFILE",
+      institution_type: "SCHOOL",
+      country: school.country_detail.country_id,
+      state: school.state_detail.state_id,
+      city: school.city_detail.city_id,
+      ...(school.location_detail
+        ? { location: school.location_detail.location_id }
+        : {}),
+      ...(selectedBoard ? { board: selectedBoard.board_id } : {}),
+    }).then((faqs) => ({ faqs, error: null as string | null }))
+      .catch((reason: unknown) => {
+        const message = reason instanceof Error ? reason.message : "Could not load managed school profile FAQs.";
+        console.error("Could not load managed school profile FAQs.", reason);
+        return { faqs: [], error: message };
+      }),
   ]);
+  const managedFaqs = managedFaqResult.faqs;
+  const managedFaqError = managedFaqResult.error;
   const nearbyFeaturedSchools = nearbySchools?.items
     .filter((item) => item.is_featured)
     .slice(0, 4) ?? [];
@@ -279,7 +298,10 @@ export default async function SchoolProfile({
         }]
       : []),
   ];
-  const profileFaqs = schoolProfileFaqs(school, selectedBoard);
+  const profileFaqs = [...managedFaqs, ...schoolProfileFaqs(school, selectedBoard)]
+    .filter((item, index, entries) => entries.findIndex(
+      (candidate) => candidate.question.trim().toLowerCase() === item.question.trim().toLowerCase(),
+    ) === index);
   // Group facilities by category for cleaner grid display
   const facilitiesByCategory = new Map<string, SchoolDetail["facilities_detail"][number][]>();
   for (const facility of school.facilities_detail ?? []) {
@@ -358,7 +380,25 @@ export default async function SchoolProfile({
 
   return (
     <main className="school-detail-page school-detail-page--polished">
-      <RecentSchoolTracker schoolId={school.school_id} />
+      <RecentSchoolTracker
+        schoolId={school.school_id}
+        schoolSlug={school.slug || toSeoSlug(school.school_name)}
+        location={isBoardingOnlySelection(
+          school.school_types_detail.map((type) => type.school_type_id),
+          school.school_types_detail,
+        )
+          ? {
+              country_id: school.country_detail.country_id,
+              state_id: school.state_detail.state_id,
+              state_name: school.state_detail.state_name,
+              state_slug: school.state_detail.slug || toSeoSlug(school.state_detail.state_name),
+              city_id: school.city_detail.city_id,
+              city_name: school.city_detail.city_name,
+              city_slug: school.city_detail.slug || toSeoSlug(school.city_detail.city_name),
+              category: "BOARDING_SCHOOL",
+            }
+          : null}
+      />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqStructuredData }} />
       <SchoolEnquiryProvider school={school} initialOpen={initialEnquiryOpen}>
@@ -849,6 +889,11 @@ export default async function SchoolProfile({
             </div>
           </nav>
         )}
+        {managedFaqError && (
+          <p className="school-faq-error" role="status">
+            Staff-managed FAQs could not be loaded: {managedFaqError}
+          </p>
+        )}
         <SchoolFaqList schoolName={school.school_name} city={cityName} items={profileFaqs} />
       </div>
 
@@ -862,8 +907,7 @@ export default async function SchoolProfile({
         </a>
         <SchoolShortlistButton
           className="school-sticky-cta__save"
-          schoolId={school.school_id}
-          schoolName={school.school_name}
+          school={school}
           label="Save"
         />
         <SchoolEnquiryButton className="school-sticky-cta__enquire">

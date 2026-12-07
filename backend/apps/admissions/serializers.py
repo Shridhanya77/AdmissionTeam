@@ -456,6 +456,7 @@ class CounsellingRequestSerializer(serializers.ModelSerializer):
             "parent_name",
             "email",
             "phone",
+            "request_type",
             "home_city",
             "preferred_country",
             "preferred_state",

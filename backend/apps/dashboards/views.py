@@ -15,6 +15,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admissions.models import AdmissionEnquiry, Child, CounsellingRequest
+from apps.colleges.engagement import attach_visitor_cookie, record_college_engagement
+from apps.colleges.models import College, CollegeEngagement
 from apps.reviews.models import Review
 from apps.schools.engagement import attach_visitor_cookie, record_school_engagement
 from apps.schools.models import School, SchoolEngagement
@@ -452,10 +454,18 @@ class ParentShortlistView(APIView):
                 college=college,
                 defaults={"school": None},
             )
-            return Response(
+            response = Response(
                 {"saved": True, "shortlist_id": str(item.shortlist_id)},
                 status=201 if created else 200,
             )
+            if created:
+                result = record_college_engagement(
+                    college,
+                    CollegeEngagement.EVENT_SHORTLIST_ADD,
+                    request,
+                )
+                attach_visitor_cookie(response, result.visitor_cookie)
+            return response
         school = School.objects.filter(
             school_id=school_id,
             status=True,
@@ -760,8 +770,23 @@ class AdminDashboardView(APIView):
         verification_queue = school_verification_review_queryset(schools)
         enquiries = AdmissionEnquiry.objects.all()
         reviews = Review.objects.all()
+        from apps.dashboards.institution_counts import (
+            build_institution_counts,
+            institution_id_sets,
+        )
 
-        cities = set(public_schools.values_list("city_id", flat=True).distinct())
+        institution_identity = institution_id_sets()
+        institution_counts = build_institution_counts(institution_identity)
+        institution_ids = institution_identity["school_ids"] | institution_identity["college_ids"]
+        cities = set(
+            School.objects.filter(pk__in=institution_ids, status=True)
+            .values_list("city_id", flat=True)
+        )
+        cities.update(
+            College.objects.filter(pk__in=institution_ids, status=True)
+            .values_list("city_id", flat=True)
+        )
+        cities.discard(None)
 
         return Response(
             {
@@ -812,6 +837,7 @@ class AdminDashboardView(APIView):
                     "new": CounsellingRequest.objects.filter(status="NEW").count(),
                 },
                 "coverage": {"cities_covered": len(cities)},
+                "institutions": institution_counts,
                 "school_types": [
                     {"type_name": row["school_types__type_name"], "total": row["total"]}
                     for row in School.objects.values("school_types__type_name")

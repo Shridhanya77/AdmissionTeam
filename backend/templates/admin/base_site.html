@@ -21,14 +21,16 @@
 {% endif %}
 {% endblock %}
 
-{% block extrastyle %}{{ block.super }}{% endblock %}
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'admin/css/boardingedu_admin.css' %}">
+{% endblock %}
 
 {% block branding %}
 <div id="site-name">
   <a href="{% url 'admin:index' %}">
-    <img class="be-logo" src="{% static 'admin/img/admissionteam-icon.svg' %}" alt="AdmissionTeam" width="36" height="36">
+    <img class="be-logo" src="{% static 'admin/img/admissionteam-logo.png' %}" alt="AdmissionTeam" width="2146" height="733">
     <span class="be-mark-text">
-      <strong>AdmissionTeam</strong>
       <small>Admin</small>
     </span>
   </a>
