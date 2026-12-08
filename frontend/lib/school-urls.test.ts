@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { placeListingPath, schoolCityDirectoryPath, schoolDirectoryFilteredPath } from "@/lib/school-urls";
+import {
+  placeListingPath,
+  schoolCityDirectoryPath,
+  schoolDirectoryFilteredPath,
+  schoolStateDirectoryPath,
+} from "@/lib/school-urls";
 
 describe("school filtered directory URLs", () => {
   it("uses readable path segments and a trailing slash", () => {
@@ -11,16 +16,23 @@ describe("school filtered directory URLs", () => {
     })).toBe("/schools/filter/state/karnataka/city/bengaluru/board/cbse/sort/descending-average-rating/");
   });
 
-  it("uses the state/city/schools route for a city listing", () => {
+  it("includes the country before the state for a school city listing", () => {
     expect(schoolCityDirectoryPath("Karnataka", "Bengaluru")).toBe(
-      "/karnataka/bengaluru/schools/",
+      "/india/karnataka/bengaluru/schools/",
     );
+  });
+
+  it("builds a country/state schools listing path", () => {
+    expect(schoolStateDirectoryPath("Tamil Nadu")).toBe("/india/tamil-nadu/schools/");
+  });
+
+  it("uses the school directory path for residential city listings", () => {
     expect(placeListingPath({
       countrySlug: "India",
       stateSlug: "Karnataka",
       citySlug: "Bengaluru",
       category: "residential-school",
-    })).toBe("/karnataka/bengaluru/schools/");
+    })).toBe("/india/karnataka/bengaluru/schools/");
     expect(placeListingPath({
       countrySlug: "India",
       stateSlug: "Karnataka",

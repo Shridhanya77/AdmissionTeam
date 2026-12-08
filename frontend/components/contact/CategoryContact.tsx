@@ -60,16 +60,14 @@ export function ContactStrip() {
 
   return (
     <div className="border-b border-[#C6A15B]/40 bg-[#173F35] text-white">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-end gap-2 px-4 py-2 text-sm">
         <p className="min-w-0 truncate">
-          <span className="text-[#C6A15B]">{label}</span>
-          <span className="mx-2 hidden sm:inline">·</span>
           <a
             className="inline-flex rounded-full border border-white/40 bg-white px-3 py-1 font-semibold tracking-wide text-[#173F35]"
             href={`tel:${tel}`}
             aria-label={`Call ${label} at ${phone}`}
           >
-            {phone}
+            Contact: {phone}
           </a>
         </p>
         {whatsappDigits ? (

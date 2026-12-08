@@ -32,11 +32,12 @@ export function canonicalSchoolSlug(slug: string, schoolName = ""): string {
 }
 
 /**
- * Canonical school profile path: /{state}/{city}/school/{school}/.
+ * Canonical school profile path: /{country}/{state}/{city}/school/{school}/.
  * Day and boarding schools share the same shape — the school type is never a
  * path segment, so each school has exactly one indexable URL.
  */
 export function schoolProfilePathFromSlugs({
+  countrySlug,
   stateSlug,
   citySlug,
   schoolSlug,
@@ -53,7 +54,7 @@ export function schoolProfilePathFromSlugs({
   schoolTypeNames?: string[];
 }) {
   const canonicalSlug = canonicalSchoolSlug(schoolSlug, schoolName);
-  const slugs = [stateSlug, citySlug, "school", canonicalSlug];
+  const slugs = [countrySlug, stateSlug, citySlug, "school", canonicalSlug];
   return withTrailingSlash(`/${slugs
     .filter((slug): slug is string => Boolean(slug))
     .map((slug) => toSeoSlug(slug))

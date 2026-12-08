@@ -13,6 +13,7 @@ import SchoolFeesAndGrades from "@/components/SchoolFeesAndGrades";
 import { publicBrandText } from "@/lib/site";
 import { collegeDirectoryPath } from "@/lib/college-urls";
 import InstitutionProfileFAQs from "@/components/category/InstitutionProfileFAQs";
+import DirectoryMapPreview from "@/components/category/DirectoryMapPreview";
 
 type Fact = { label: string; value: string };
 type Block =
@@ -72,6 +73,9 @@ export default async function CategoryInstitutionProfile({
       ? collegeDirectoryPath("ENGINEERING")
       : "/schools/";
   const place = [school.location_detail?.location_name, school.city_detail.city_name, school.state_detail.state_name].filter(Boolean).join(", ");
+  const mapQuery = school.lat != null && school.lng != null
+    ? `${school.lat},${school.lng}`
+    : [school.address, place].filter(Boolean).join(", ");
   const programs = school.college_programs ?? [];
   const placements = (school.college_placements ?? []).filter((row) =>
     row.highest_package_lpa || row.average_package_lpa || row.median_package_lpa || row.placement_percentage || row.total_offers || row.total_recruiters || row.top_recruiters,
@@ -467,6 +471,11 @@ export default async function CategoryInstitutionProfile({
                 </li>
               )}
             </ul>
+            <DirectoryMapPreview
+              variant="profile"
+              institutionName={school.school_name}
+              query={mapQuery}
+            />
             <ProfileCardActions school={school} />
             <h2>Quick facts</h2>
             <dl className="at-dossier__quick">

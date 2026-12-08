@@ -19,8 +19,9 @@ import CollegeCityDirectory from "@/components/category/CollegeCityDirectory";
 import CollegeDirectory, { type DirectoryFilters } from "@/components/category/CollegeDirectory";
 import CategoryListing from "@/components/category/CategoryListing";
 import PlaceDirectory from "@/components/category/PlaceDirectory";
+import StateSchoolHighlights from "@/components/category/StateSchoolHighlights";
 import { listingCopy, pageMetadata } from "@/lib/seo";
-import { boardListingPath, indiaRegionBoardListingPath, indiaRegionListingPath, schoolCityDirectoryPath, schoolDirectoryPath, schoolSearchPath, withCategorySegment } from "@/lib/school-urls";
+import { boardListingPath, indiaRegionBoardListingPath, indiaRegionListingPath, schoolCityDirectoryPath, schoolDirectoryPath, schoolSearchPath, schoolStateDirectoryPath, withCategorySegment } from "@/lib/school-urls";
 import { collegeCityPath, collegeDirectoryPath, collegeProfilePath } from "@/lib/college-urls";
 import { isSchoolSectionId, schoolSectionPath, schoolSectionSeo, type SchoolSectionId } from "@/lib/school-sections";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
@@ -489,13 +490,44 @@ function parseCollegeDirectoryRoute(segments: string[]): CollegeDirectoryRoute |
 async function generateFallbackMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const segments = params.segments ?? [];
   const enquiryRoute = segments[segments.length - 1]?.toLowerCase() === "enquiry";
-  if (
+  const isIndiaStateSchoolListing =
     segments.length === 3 &&
-    (segments[2] === "schools" || segments[2] === "colleges")
+    toSeoSlug(segments[0] ?? "") === "india" &&
+    segments[2] === "schools";
+  if (isIndiaStateSchoolListing) {
+    try {
+      const place = await resolvePlace(["india", segments[1]!]);
+      if (!place.state) notFound();
+      return pageMetadata({
+        title: `Schools in ${place.state.state_name}, India | AdmissionTeam`,
+        description: `Explore popular boarding schools in ${place.state.state_name}, compare education boards, and browse published school profiles.`,
+        path: schoolStateDirectoryPath(place.state.slug || place.state.state_name),
+        keywords: ["schools", place.state.state_name, "boarding schools"],
+      });
+    } catch {
+      return unavailableMetadata("School directory | AdmissionTeam");
+    }
+  }
+  const isIndiaSchoolCityListing =
+    segments.length === 4 &&
+    toSeoSlug(segments[0] ?? "") === "india" &&
+    segments[3] === "schools";
+  const isLegacySchoolCityListing =
+    segments.length === 3 &&
+    segments[2] === "schools" &&
+    toSeoSlug(segments[0] ?? "") !== "india";
+  if (
+    isIndiaSchoolCityListing ||
+    isLegacySchoolCityListing ||
+    (segments.length === 3 && segments[2] === "colleges")
   ) {
     try {
-      const { state, city } = await resolveStateCity(segments[0]!, segments[1]!);
-      if (segments[2] === "schools") {
+      const stateIndex = isIndiaSchoolCityListing ? 1 : 0;
+      const { state, city } = await resolveStateCity(
+        segments[stateIndex]!,
+        segments[stateIndex + 1]!,
+      );
+      if (isIndiaSchoolCityListing || isLegacySchoolCityListing) {
         return pageMetadata({
           title: `Schools in ${city.city_name}, ${state.state_name} | AdmissionTeam`,
           description: `Explore published schools in ${city.city_name}, ${state.state_name}. Compare profiles, facilities, and admissions information.`,
@@ -843,18 +875,67 @@ export default async function LocationRoute({ params, searchParams }: Props) {
     redirect("/sitemap.xml");
   }
   const collegeCategory = collegeCategoryFromSegment(segments[0]);
-  if (
+  const isIndiaStateSchoolListing =
     segments.length === 3 &&
-    (segments[2] === "schools" || segments[2] === "colleges")
+    toSeoSlug(segments[0] ?? "") === "india" &&
+    segments[2] === "schools";
+  if (isIndiaStateSchoolListing) {
+    const place = await resolvePlace(["india", segments[1]!]);
+    if (!place.state) notFound();
+    const stateSlug = place.state.slug || toSeoSlug(place.state.state_name);
+    const canonicalPath = schoolStateDirectoryPath(stateSlug);
+    if (withTrailingSlash(`/${segments.join("/")}`) !== canonicalPath) {
+      redirect(listingRedirectTarget(canonicalPath, null, searchParams));
+    }
+    const breadcrumbs = [
+      { name: "Home", url: "/" },
+      { name: place.country.country_name, url: `/${toSeoSlug(place.country.slug)}/` },
+      { name: `Schools in ${place.state.state_name}`, url: canonicalPath },
+    ];
+    return (
+      <>
+        <JsonLd data={breadcrumbJsonLd(breadcrumbs)} />
+        <StateSchoolHighlights
+          stateId={place.state.state_id}
+          stateName={place.state.state_name}
+          stateSlug={stateSlug}
+        />
+        <Suspense fallback={<main className="at-listing"><p className="at-note">Loading published schools…</p></main>}>
+          <PlaceDirectory
+            title={`Schools in ${place.state.state_name}`}
+            intro={`Explore published boarding schools in ${place.state.state_name}. Compare schools by board, facilities, and admissions information.`}
+            stateId={place.state.state_id}
+          />
+        </Suspense>
+      </>
+    );
+  }
+  const isIndiaSchoolCityListing =
+    segments.length === 4 &&
+    toSeoSlug(segments[0] ?? "") === "india" &&
+    segments[3] === "schools";
+  const isLegacySchoolCityListing =
+    segments.length === 3 &&
+    segments[2] === "schools" &&
+    toSeoSlug(segments[0] ?? "") !== "india";
+  if (
+    isIndiaSchoolCityListing ||
+    isLegacySchoolCityListing ||
+    (segments.length === 3 && segments[2] === "colleges")
   ) {
-    const { state, city } = await resolveStateCity(segments[0]!, segments[1]!);
-    const canonicalPath = segments[2] === "schools"
+    const stateIndex = isIndiaSchoolCityListing ? 1 : 0;
+    const { state, city } = await resolveStateCity(
+      segments[stateIndex]!,
+      segments[stateIndex + 1]!,
+    );
+    const isSchoolCityListing = isIndiaSchoolCityListing || isLegacySchoolCityListing;
+    const canonicalPath = isSchoolCityListing
       ? schoolCityDirectoryPath(state.slug || state.state_name, city.slug || city.city_name)
       : collegeCityPath(state.slug || state.state_name, city.slug || city.city_name);
     if (withTrailingSlash(`/${segments.join("/")}`) !== canonicalPath) {
       redirect(canonicalPath);
     }
-    if (segments[2] === "schools") {
+    if (isSchoolCityListing) {
       return (
         <Suspense fallback={<main className="at-listing"><p className="at-note">Loading published schools…</p></main>}>
           <PlaceDirectory

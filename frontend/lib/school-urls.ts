@@ -117,11 +117,23 @@ export function schoolSearchPath(query: string): string {
   return slug ? withTrailingSlash(`/schools/search/${slug}`) : schoolDirectoryPath();
 }
 
-export function schoolCityDirectoryPath(stateSlug: string, citySlug: string): string {
-  return withTrailingSlash(`/${toSeoSlug(stateSlug)}/${toSeoSlug(citySlug)}/schools`);
+export function schoolCityDirectoryPath(
+  stateSlug: string,
+  citySlug: string,
+  countrySlug = "india",
+): string {
+  return withTrailingSlash(
+    `/${toSeoSlug(countrySlug)}/${toSeoSlug(stateSlug)}/${toSeoSlug(citySlug)}/schools`,
+  );
 }
 
-/** Geographical listing URL. Boarding and unfiltered city directories use /{state}/{city}/schools/. */
+export function schoolStateDirectoryPath(stateSlug: string, countrySlug = "india"): string {
+  return withTrailingSlash(
+    `/${toSeoSlug(countrySlug)}/${toSeoSlug(stateSlug)}/schools`,
+  );
+}
+
+/** Geographical listing URL. Boarding and unfiltered city directories use /{country}/{state}/{city}/schools/. */
 export function placeListingPath(parts: {
   countrySlug: string;
   stateSlug?: string | null;
@@ -135,7 +147,7 @@ export function placeListingPath(parts: {
     !parts.locationSlug &&
     (!parts.category || parts.category === "residential-school")
   ) {
-    return schoolCityDirectoryPath(parts.stateSlug, parts.citySlug);
+    return schoolCityDirectoryPath(parts.stateSlug, parts.citySlug, parts.countrySlug);
   }
   const slugs = [
     parts.countrySlug,

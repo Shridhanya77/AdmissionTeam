@@ -32,6 +32,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { colleges, schools, type CollegeDetail, type SchoolFAQListItem } from "@/lib/api";
 import { publicCollegeImageUrl } from "@/lib/school-media";
+import DirectoryMapPreview from "@/components/category/DirectoryMapPreview";
 import CollegeShortlistButton from "@/components/CollegeShortlistButton";
 import SchoolReviews from "@/components/SchoolReviews";
 import SchoolFaqList from "@/components/SchoolFaqList";
@@ -416,6 +417,7 @@ function CollegeContactCard({
 }) {
   const openEnquiry = useCollegeEnquiry();
   const websiteUrl = safeWebsiteUrl(college.website);
+  const mapQuery = [college.address, location].filter(Boolean).join(", ");
   return (
     <aside id="contact" className="at-college__contact-card" aria-label="College contact information">
       <div className="at-college__contact-heading">
@@ -440,6 +442,11 @@ function CollegeContactCard({
         {college.email && <div><dt>Email</dt><dd><a href={`mailto:${college.email}`}>{college.email}</a></dd></div>}
         {websiteUrl && <div><dt>Website</dt><dd><a href={websiteUrl} target="_blank" rel="noreferrer">{college.website.replace(/^https?:\/\//i, "")}</a></dd></div>}
       </dl>
+      <DirectoryMapPreview
+        variant="profile"
+        institutionName={college.college_name}
+        query={mapQuery}
+      />
       <button
         className="at-college__button at-college__button--primary at-college__contact-cta"
         type="button"

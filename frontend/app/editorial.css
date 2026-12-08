@@ -1381,6 +1381,29 @@ main.at-listing:not(.at-college-directory) .at-card__actions a:last-child {
   color: #F7F5EF;
 }
 
+.at-dossier__card .at-dossier__contact a {
+  padding: 0;
+  color: #173F35;
+  background: transparent;
+  border-radius: 0;
+  text-decoration: underline;
+}
+
+.at-dossier__card .at-dossier__action-row button {
+  color: #173F35;
+  background: #fff;
+}
+
+.at-dossier__card .at-dossier__action-row button:last-child {
+  color: #fff;
+  background: #C6A15B;
+}
+
+.at-dossier__card .at-dossier__map .at-map-preview__link {
+  background: #fff;
+  color: #173F35;
+}
+
 .compare-page,
 .dash-page,
 .info-page {

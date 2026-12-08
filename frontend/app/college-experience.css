@@ -1556,6 +1556,10 @@
 
 .at-dossier--boarding .at-dossier__contact a {
   color: #173F35;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  text-decoration: underline;
 }
 
 .at-dossier--boarding .at-dossier__actions {
@@ -1569,6 +1573,7 @@
 
 .at-dossier--boarding .at-dossier__action-row button {
   color: #173F35;
+  background: #fff;
   border-color: #DCE4DE;
 }
 

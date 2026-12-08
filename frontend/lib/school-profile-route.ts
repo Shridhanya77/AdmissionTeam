@@ -1,7 +1,7 @@
 import type { SchoolDetail } from "@/lib/api";
 import { schoolSlugFromName, toSeoSlug } from "@/lib/seo-slugs";
 
-/** Root country segment used by legacy school-first profile URLs. */
+/** Root country segment used by country-first profile URLs. */
 const ROOT_COUNTRY_SLUGS = new Set(["india"]);
 type ProfileCategory = "boarding-schools" | "day-schools";
 
@@ -13,7 +13,7 @@ function profileCategory(segments: string[]): ProfileCategory | null {
 }
 
 /**
- * Canonical school profile path: /{state}/{city}/school/{slug}/ — the
+ * Canonical school profile path: /{country}/{state}/{city}/school/{slug}/ — the
  * school type is never a path segment, so day and boarding schools share one
  * shape. Legacy forms are still parsed so they can redirect:
  * - /boarding-schools/{country}/{state}/{school}/
@@ -37,6 +37,13 @@ export function schoolSlugFromProfileSegments(segments: string[]): string | null
   const category = profileCategory(normalized);
   if (normalized.length === 4 && toSeoSlug(normalized[2] ?? "") === "school") {
     return toSeoSlug(normalized[3] ?? "") || null;
+  }
+  if (
+    normalized.length === 5 &&
+    ROOT_COUNTRY_SLUGS.has(toSeoSlug(normalized[0] ?? "")) &&
+    toSeoSlug(normalized[3] ?? "") === "school"
+  ) {
+    return toSeoSlug(normalized[4] ?? "") || null;
   }
   if (
     (category === "boarding-schools" && normalized.length === 4) ||
@@ -66,6 +73,18 @@ export function isSchoolProfileSegmentPath(segments: string[]): boolean {
 export function schoolFirstProfileGeo(segments: string[]) {
   const normalized = profileSegmentsWithoutTypeSuffix(segments);
   const category = profileCategory(normalized);
+  if (
+    normalized.length === 5 &&
+    ROOT_COUNTRY_SLUGS.has(toSeoSlug(normalized[0] ?? "")) &&
+    toSeoSlug(normalized[3] ?? "") === "school"
+  ) {
+    return {
+      localitySlug: null as string | null,
+      citySlug: toSeoSlug(normalized[2] ?? ""),
+      stateSlug: toSeoSlug(normalized[1] ?? ""),
+      countrySlug: toSeoSlug(normalized[0] ?? ""),
+    };
+  }
   if (normalized.length === 4 && toSeoSlug(normalized[2] ?? "") === "school") {
     return {
       localitySlug: null as string | null,

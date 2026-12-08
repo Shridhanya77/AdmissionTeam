@@ -23,8 +23,14 @@ import {
 } from "lucide-react";
 import { useAuth, dashboardPathForRole } from "@/lib/auth";
 import { requestSearchPalette } from "@/lib/search-palette";
-import { geography, type CityListItem } from "@/lib/api";
-import { placeListingPath, schoolDirectoryPath } from "@/lib/school-urls";
+import {
+  apiErrorMessage,
+  fetchAllPages,
+  geography,
+  type CityListItem,
+  type StateListItem,
+} from "@/lib/api";
+import { schoolDirectoryPath, schoolStateDirectoryPath } from "@/lib/school-urls";
 import { collegeDirectoryPath } from "@/lib/college-urls";
 import { toSeoSlug } from "@/lib/seo-slugs";
 import { useCmsConfig } from "@/components/CmsConfigProvider";
@@ -50,14 +56,7 @@ const COLLEGE_DIRECTORY_LINKS = [
 
 /** Module-level cache so popular cities are only resolved once per session. */
 let popularCityCache: CityListItem[] | null = null;
-
-function countrySlugFor(city: CityListItem): string {
-  if (city.country_slug) return city.country_slug;
-  if ((city.country_code ?? "").toUpperCase() === "IN" || city.country_name.toLowerCase() === "india") {
-    return "india";
-  }
-  return toSeoSlug(city.country_name || "india");
-}
+let popularStateCache: StateListItem[] | null = null;
 
 function usePopularCities(active: boolean): CityListItem[] {
   const [cities, setCities] = useState<CityListItem[]>(popularCityCache ?? []);
@@ -94,12 +93,42 @@ function usePopularCities(active: boolean): CityListItem[] {
   return cities;
 }
 
-function citySchoolHref(city: CityListItem): string {
-  return placeListingPath({
-    countrySlug: countrySlugFor(city),
-    stateSlug: city.state_slug || toSeoSlug(city.state_name),
-    citySlug: city.slug,
-  });
+function usePopularStates(active: boolean): { states: StateListItem[]; error: string } {
+  const [states, setStates] = useState<StateListItem[]>(popularStateCache ?? []);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!active || popularStateCache) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const rows = await fetchAllPages(await geography.states());
+        const populated = rows
+          .filter((state) =>
+            state.status &&
+            state.country_code.toUpperCase() === "IN" &&
+            (state.schools_count ?? 0) > 0,
+          )
+          .sort((a, b) =>
+            (b.boarding_schools_count ?? 0) - (a.boarding_schools_count ?? 0) ||
+            (b.schools_count ?? 0) - (a.schools_count ?? 0) ||
+            a.state_name.localeCompare(b.state_name),
+          )
+          .slice(0, 8);
+        if (cancelled) return;
+        popularStateCache = populated;
+        setStates(populated);
+        if (populated.length === 0) setError("No states with published schools are available.");
+      } catch (cause) {
+        if (!cancelled) setError(apiErrorMessage(cause));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [active]);
+
+  return { states, error };
 }
 
 function cityCollegeHref(city: CityListItem): string {
@@ -119,14 +148,18 @@ export default function NavBar(): JSX.Element {
   const headerRef = useRef<HTMLElement>(null);
 
   const exploreActive = openMenu === "explore";
+  const mobileExploreActive = mobileOpen && mobileSection === "explore";
   const popularCities = usePopularCities(exploreActive);
+  const { states: popularStates, error: popularStatesError } = usePopularStates(
+    exploreActive || mobileExploreActive,
+  );
 
   const isInstitutionAdmin =
     user?.role === "SCHOOL_ADMIN" || user?.role === "STAFF_ADMIN" || user?.role === "SUPER_ADMIN";
 
   const exploreActiveLink = pathname.startsWith("/states") || pathname.startsWith("/cities") ||
     pathname.startsWith("/schools") || pathname.startsWith("/boarding-schools") ||
-    pathname.startsWith("/colleges") || pathname.startsWith("/engineering-colleges") ||
+    pathname.startsWith("/india") || pathname.startsWith("/colleges") || pathname.startsWith("/engineering-colleges") ||
     pathname.startsWith("/management-colleges");
   const institutionsActive = pathname.startsWith("/signup/school") || pathname.startsWith("/dashboard/school");
   const counsellingActive = pathname.startsWith("/counselling");
@@ -231,15 +264,21 @@ export default function NavBar(): JSX.Element {
                   <h3 className="at-explore__title">
                     <School size={16} aria-hidden /> Schools
                   </h3>
-                  <p className="at-explore__label">Popular cities</p>
+                  <p className="at-explore__label">Popular states</p>
                   <ul className="at-explore__list">
-                    {cityList.length === 0 && (
-                      <li className="at-explore__muted">Resolving cities…</li>
+                    {popularStates.length === 0 && (
+                      <li className="at-explore__muted">
+                        {popularStatesError || "Resolving states…"}
+                      </li>
                     )}
-                    {cityList.map((city) => (
-                      <li key={`school-${city.city_id}`}>
-                        <Link href={citySchoolHref(city)} role="menuitem" onClick={() => setOpenMenu(null)}>
-                          Boarding schools in {city.city_name}
+                    {popularStates.map((state) => (
+                      <li key={`school-${state.state_id}`}>
+                        <Link
+                          href={schoolStateDirectoryPath(state.slug || toSeoSlug(state.state_name))}
+                          role="menuitem"
+                          onClick={() => setOpenMenu(null)}
+                        >
+                          Schools in {state.state_name}
                         </Link>
                       </li>
                     ))}
@@ -467,9 +506,19 @@ export default function NavBar(): JSX.Element {
             </button>
             {mobileSection === "explore" && (
               <div className="mobile-navigation__sub">
-                {cityList.map((city) => (
-                  <Link key={`m-school-${city.city_id}`} href={citySchoolHref(city)} className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>
-                    Boarding schools in {city.city_name}
+                {popularStates.length === 0 && (
+                  <p className="mobile-navigation__link">
+                    {popularStatesError || "Resolving states…"}
+                  </p>
+                )}
+                {popularStates.map((state) => (
+                  <Link
+                    key={`m-school-${state.state_id}`}
+                    href={schoolStateDirectoryPath(state.slug || toSeoSlug(state.state_name))}
+                    className="mobile-navigation__link"
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    Schools in {state.state_name}
                   </Link>
                 ))}
                 {COLLEGE_DIRECTORY_LINKS.map((course) => (

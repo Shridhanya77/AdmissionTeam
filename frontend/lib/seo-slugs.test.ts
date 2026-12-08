@@ -77,7 +77,7 @@ describe("canonicalSchoolSlug", () => {
 });
 
 describe("schoolProfilePathFromSlugs", () => {
-  it("builds a hierarchical state/city/school path with a trailing slash", () => {
+  it("includes country, state, and city in the canonical school path", () => {
     expect(
       schoolProfilePathFromSlugs({
         countrySlug: "India",
@@ -85,7 +85,7 @@ describe("schoolProfilePathFromSlugs", () => {
         citySlug: "Pune",
         schoolSlug: "Green Valley School",
       }),
-    ).toBe("/maharashtra/pune/school/green-valley-school/");
+    ).toBe("/india/maharashtra/pune/school/green-valley-school/");
   });
 });
 
