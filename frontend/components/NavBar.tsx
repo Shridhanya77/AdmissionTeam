@@ -27,6 +27,7 @@ import { geography, type CityListItem } from "@/lib/api";
 import { placeListingPath, schoolDirectoryPath } from "@/lib/school-urls";
 import { collegeDirectoryPath } from "@/lib/college-urls";
 import { toSeoSlug } from "@/lib/seo-slugs";
+import { useCmsConfig } from "@/components/CmsConfigProvider";
 
 type MenuKey = "explore" | "institutions" | "counselling";
 
@@ -110,6 +111,7 @@ function cityCollegeHref(city: CityListItem): string {
 
 export default function NavBar(): JSX.Element {
   const pathname = usePathname() ?? "/";
+  const cms = useCmsConfig();
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState<MenuKey | null>(null);
@@ -190,8 +192,18 @@ export default function NavBar(): JSX.Element {
       <Link href="/" className="brand at-brand" aria-label="AdmissionTeam.com home">
         <Image
           className="brand__image at-brand__image"
-          src="/branding/admissionteam-logo.png"
-          alt="AdmissionTeam — Discover, Compare, Get Admitted"
+          src={
+            typeof cms?.branding.header_logo === "string" && cms.branding.header_logo
+              ? cms.branding.header_logo
+              : typeof cms?.branding.logo === "string" && cms.branding.logo
+                ? cms.branding.logo
+                : "/branding/admissionteam-logo.png"
+          }
+          alt={
+            typeof cms?.branding.brand_name === "string"
+              ? `${cms.branding.brand_name} — logo`
+              : "AdmissionTeam — Discover, Compare, Get Admitted"
+          }
           width={2146}
           height={733}
           unoptimized

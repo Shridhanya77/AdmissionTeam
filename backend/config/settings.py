@@ -111,6 +111,7 @@ INSTALLED_APPS = [
     'apps.dashboards.apps.DashboardsConfig',
     'apps.guides.apps.GuidesConfig',
     'apps.blogs.apps.BlogsConfig',
+    'apps.cms.apps.CmsConfig',
 ]
 
 UNFOLD = {
@@ -201,6 +202,24 @@ UNFOLD = {
                 {"title": "Institution FAQs", "icon": "help", "link": "/admin/schools/schoolfaq/"},
                 {"title": "Blog posts", "icon": "article", "link": "/admin/blogs/blogpost/"},
                 {"title": "Blog categories", "icon": "category", "link": "/admin/blogs/blogcategory/"},
+            ],
+        },
+        {
+            "title": "WEBSITE CONTROL CENTER",
+            "separator": True,
+            "items": [
+                {"title": "Platform Settings", "icon": "settings", "link": "/admin/cms/sitesettings/"},
+                {"title": "Branding & Logos", "icon": "palette", "link": "/admin/cms/brandingsettings/"},
+                {"title": "Website Pages", "icon": "article", "link": "/admin/cms/websitepage/"},
+                {"title": "Header & Navigation", "icon": "menu", "link": "/admin/cms/navigationmenu/"},
+                {"title": "Footer Management", "icon": "view_column", "link": "/admin/cms/footersettings/"},
+                {"title": "Legal & Policies", "icon": "gavel", "link": "/admin/cms/legaldocument/"},
+                {"title": "SEO Management", "icon": "search", "link": "/admin/cms/seosettings/"},
+                {"title": "Media Library", "icon": "perm_media", "link": "/admin/cms/mediaasset/"},
+                {"title": "Email Templates", "icon": "mail", "link": "/admin/cms/emailtemplate/"},
+                {"title": "Announcements", "icon": "campaign", "link": "/admin/cms/announcement/"},
+                {"title": "Content Versions", "icon": "history", "link": "/admin/cms/contentversion/"},
+                {"title": "CMS Audit Logs", "icon": "fact_check", "link": "/admin/cms/auditlog/"},
             ],
         },
         {

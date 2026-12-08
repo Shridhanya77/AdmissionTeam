@@ -23,6 +23,7 @@ import { ToastProvider } from "@/components/ui/Toast";
 import { homeSeoKeywords } from "@/lib/home-content";
 import { organizationJsonLd, websiteJsonLd } from "@/lib/structured-data";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
+import CmsConfigProvider from "@/components/CmsConfigProvider";
 
 const manrope = Manrope({
   subsets: ["latin"],
@@ -117,6 +118,7 @@ export default function RootLayout({
       className={`${manrope.variable} ${playfair.variable} ${collegeSans.variable} ${collegeDisplay.variable}`}
     >
       <body>
+        <CmsConfigProvider>
         {/*
           AuthProvider wraps the whole site because:
           1. NavBar reads useAuth() to show Login/Signup vs. user menu.
@@ -151,6 +153,7 @@ export default function RootLayout({
             </ToastProvider>
           </SearchExperienceProvider>
         </AuthProvider>
+        </CmsConfigProvider>
       </body>
     </html>
   );

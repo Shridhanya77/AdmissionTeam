@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { colleges, schools, type CollegeDetail, type SchoolFAQListItem } from "@/lib/api";
+import { publicCollegeImageUrl } from "@/lib/school-media";
 import CollegeShortlistButton from "@/components/CollegeShortlistButton";
 import SchoolReviews from "@/components/SchoolReviews";
 import SchoolFaqList from "@/components/SchoolFaqList";
@@ -330,7 +331,7 @@ function CollegeHero({
             <div className="at-college__identity">
               {college.logo_url && (
                 <div className="at-college__logo-frame">
-                  <Image src={college.logo_url} alt={`${college.college_name} logo`} width={92} height={92} unoptimized />
+                  <Image src={publicCollegeImageUrl(college.logo_url)} alt={`${college.college_name} logo`} width={92} height={92} unoptimized />
                 </div>
               )}
               <div>
@@ -418,7 +419,13 @@ function CollegeContactCard({
     <aside id="contact" className="at-college__contact-card" aria-label="College contact information">
       <div className="at-college__contact-heading">
         {college.logo_url && (
-          <Image src={college.logo_url} alt="" width={54} height={54} unoptimized />
+          <Image
+            src={publicCollegeImageUrl(college.logo_url)}
+            alt=""
+            width={54}
+            height={54}
+            unoptimized
+          />
         )}
         <div>
           <span>College information</span>
@@ -1159,8 +1166,13 @@ export default function CollegeProfile({
     .map((category) => category === "ENGINEERING" ? "Engineering college" : "Management college")
     .join(" · ") || "College";
   const location = formatLocation(college);
-  const cover = college.cover_image_url || college.photos[0]?.image_url || "";
-  const photos = dedupeCollegePhotos(college.photos, cover);
+  const cover = publicCollegeImageUrl(
+    college.cover_image_url || college.photos[0]?.image_url || ""
+  );
+  const photos = dedupeCollegePhotos(college.photos, cover).map((photo) => ({
+    ...photo,
+    image_url: publicCollegeImageUrl(photo.image_url),
+  }));
   const programs = dedupeCollegePrograms(college.programs);
   const tables = detailTables(college);
   const sourceFees = sourceFeeRows(tables);

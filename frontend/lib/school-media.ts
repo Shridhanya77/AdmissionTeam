@@ -113,3 +113,47 @@ export function publicSchoolImageUrl(value?: string | null): string {
     return raw;
   }
 }
+
+
+const RAW_COLLEGE_MEDIA_BASE = (
+  process.env.NEXT_PUBLIC_COLLEGE_MEDIA_BASE ??
+  process.env.NEXT_PUBLIC_SCHOOL_MEDIA_BASE ??
+  ""
+).replace(/\/+$/, "");
+
+const PUBLIC_COLLEGE_MEDIA_BASE =
+  RAW_COLLEGE_MEDIA_BASE.replace(/\/(?:schools|colleges)$/i, "") +
+  "/colleges";
+
+export function publicCollegeImageUrl(value?: string | null): string {
+  const raw = value?.trim() ?? "";
+  if (!raw) return "";
+
+  try {
+    const url = new URL(raw, API_ORIGIN || "http://127.0.0.1");
+    const filename = schoolMediaFilename(url.pathname);
+    const isR2 =
+      url.hostname.endsWith(".r2.dev") ||
+      url.hostname.endsWith(".r2.cloudflarestorage.com");
+
+    if (isR2 && filename) {
+      return url.toString();
+    }
+
+    if (
+      url.pathname.includes("/media/colleges/") ||
+      url.pathname.includes("/colleges/")
+    ) {
+      if (PUBLIC_COLLEGE_MEDIA_BASE && filename) {
+        return `${PUBLIC_COLLEGE_MEDIA_BASE}/${filename}`;
+      }
+      if (API_ORIGIN && filename) {
+        return `${API_ORIGIN}/media/colleges/${filename}`;
+      }
+    }
+
+    return url.toString();
+  } catch {
+    return raw;
+  }
+}

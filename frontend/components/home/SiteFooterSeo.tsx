@@ -15,6 +15,7 @@ import { boardListingPath, schoolDirectoryFilteredPath } from "@/lib/school-urls
 import { collegeDirectoryPath } from "@/lib/college-urls";
 import { toSeoSlug } from "@/lib/seo-slugs";
 import { SITE_EMAIL, SITE_NAME } from "@/lib/site";
+import { useCmsConfig } from "@/components/CmsConfigProvider";
 
 type Props = {
   cities?: CityListItem[];
@@ -60,6 +61,7 @@ export default function SiteFooterSeo({
   dataError,
   showCallbackDock = true,
 }: Props) {
+  const cms = useCmsConfig();
   const [callbackOpen, setCallbackOpen] = useState(false);
   const [openPanels, setOpenPanels] = useState<Record<string, boolean>>({});
 
@@ -259,8 +261,18 @@ export default function SiteFooterSeo({
         <div className="footer-brand-strip__inner">
           <div className="footer-brand">
             <Image
-              src="/branding/admissionteam-logo.png"
-              alt="AdmissionTeam — Discover, Compare, Get Admitted"
+              src={
+                typeof cms?.footer.logo === "string" && cms.footer.logo
+                  ? cms.footer.logo
+                  : typeof cms?.branding.footer_logo === "string" && cms.branding.footer_logo
+                    ? cms.branding.footer_logo
+                    : "/branding/admissionteam-logo.png"
+              }
+              alt={
+                typeof cms?.branding.brand_name === "string"
+                  ? `${cms.branding.brand_name} — logo`
+                  : "AdmissionTeam — Discover, Compare, Get Admitted"
+              }
               className="footer-brand__logo"
               width={2146}
               height={733}
@@ -269,7 +281,9 @@ export default function SiteFooterSeo({
               unoptimized
             />
             <p className="footer-brand__tagline">
-              Helping learners discover schools and colleges across India
+              {typeof cms?.branding.brand_tagline === "string" && cms.branding.brand_tagline
+                ? cms.branding.brand_tagline
+                : "Helping learners discover schools and colleges across India"}
             </p>
           </div>
           <div className="footer-contact">
@@ -349,7 +363,11 @@ export default function SiteFooterSeo({
 
       {/* Legal */}
       <div className="seo-footer__legal">
-        <p>© {new Date().getFullYear()} {SITE_NAME} · All rights reserved.</p>
+        <p>
+          {typeof cms?.footer.copyright_text === "string" && cms.footer.copyright_text
+            ? cms.footer.copyright_text
+            : `© ${new Date().getFullYear()} ${SITE_NAME} · All rights reserved.`}
+        </p>
         <nav aria-label="Legal">
           <Link href="/blogs/">Blogs</Link>
           <Link href="/privacy/">Privacy</Link>
