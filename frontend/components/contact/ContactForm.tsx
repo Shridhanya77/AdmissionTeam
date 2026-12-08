@@ -20,6 +20,8 @@ import { admissions, apiErrorMessage } from "@/lib/api";
 import { normalizePhoneNumber } from "@/lib/contact-validation";
 import TurnstileWidget from "@/components/TurnstileWidget";
 import { useToast } from "@/components/ui/Toast";
+import { getCmsField, getCmsForm } from "@/lib/cms";
+import { useCmsConfig } from "@/components/CmsConfigProvider";
 
 type Role = "student" | "institution";
 
@@ -72,6 +74,17 @@ const INSTITUTION_MEDIA = [
 ];
 
 export default function ContactForm() {
+  const cms = useCmsConfig();
+  const studentForm = getCmsForm(cms, "student-contact");
+  const institutionForm = getCmsForm(cms, "institution-contact");
+  const studentField = (key: string, label: string, placeholder = "") =>
+    getCmsField(studentForm, key, { label, placeholder, help_text: "", options: [] });
+  const institutionField = (key: string, label: string, placeholder = "") =>
+    getCmsField(institutionForm, key, { label, placeholder, help_text: "", options: [] });
+  const options = (formKey: string, key: string, fallback: string[]) => {
+    const form = formKey === "student-contact" ? studentForm : institutionForm;
+    return getCmsField(form, key, { label: "", placeholder: "", help_text: "", options: fallback }).options;
+  };
   const params = useSearchParams();
   const initialRole: Role = params.get("role") === "college" ? "institution" : "student";
   const [role, setRole] = useState<Role>(initialRole);
@@ -151,7 +164,7 @@ export default function ContactForm() {
         message: messageParts.join("\n") || "Student enquiry from contact page.",
         cf_turnstile_token: turnstileToken,
       });
-      setSuccess(`Thank you! Your enquiry has been submitted. Reference: ${result.reference}.`);
+      setSuccess(`${studentForm?.success_message || "Thank you! Your enquiry has been submitted."} Reference: ${result.reference}.`);
       toast("Your enquiry has been submitted successfully.", "success");
       setStudent({
         full_name: "",
@@ -215,7 +228,7 @@ export default function ContactForm() {
         message: messageParts.join("\n"),
         cf_turnstile_token: turnstileToken,
       });
-      setSuccess(`Thank you! Your institution enquiry has been submitted. Reference: ${result.reference}.`);
+      setSuccess(`${institutionForm?.success_message || "Thank you! Your institution enquiry has been submitted."} Reference: ${result.reference}.`);
       toast("Your institution enquiry has been submitted successfully.", "success");
       setInstitution({
         name: "",
@@ -280,26 +293,24 @@ export default function ContactForm() {
       {role === "student" && (
         <form className="st-contact__form" onSubmit={handleStudentSubmit} noValidate>
           <div className="st-contact__intro">
-            <h2 className="st-contact__form-title">AdmissionTeam Student Information Form</h2>
-            <p className="st-contact__form-tagline">Explore Institutions. Understand Opportunities. Make Better Choices.</p>
+            <h2 className="st-contact__form-title">{studentForm?.heading || "AdmissionTeam Student Information Form"}</h2>
+            <p className="st-contact__form-tagline">{studentField("tagline", "Explore Institutions. Understand Opportunities. Make Better Choices.").label}</p>
             <p className="st-contact__form-desc">
-              Welcome to AdmissionTeam, a platform helping students explore colleges, universities, and
-              educational institutions through verified information, campus photos, courses, facilities,
-              and institutional insights.
+              {studentForm?.description || "Welcome to AdmissionTeam, a platform helping students explore colleges, universities, and educational institutions through verified information, campus photos, courses, facilities, and institutional insights."}
             </p>
           </div>
 
           <fieldset className="st-fieldset">
-            <legend>Student Details</legend>
+            <legend>{studentField("student_details", "Student Details").label}</legend>
 
             <div className="st-form__row">
               <label className="st-field">
-                <span className="st-field__label">Full Name <em>*</em></span>
+                <span className="st-field__label">{studentField("full_name", "Full Name").label} <em>*</em></span>
                 <span className="st-field__wrap">
                   <UserRound size={18} className="st-field__icon" aria-hidden="true" />
                   <input
                     type="text"
-                    placeholder="e.g. Jane Doe"
+                    placeholder={studentField("full_name", "Full Name", "e.g. Jane Doe").placeholder}
                     value={student.full_name}
                     onChange={(e) => setStudent({ ...student, full_name: e.target.value })}
                     disabled={submitting}
@@ -309,12 +320,12 @@ export default function ContactForm() {
               </label>
 
               <label className="st-field">
-                <span className="st-field__label">Email Address <em>*</em></span>
+                <span className="st-field__label">{studentField("email", "Email Address").label} <em>*</em></span>
                 <span className="st-field__wrap">
                   <Mail size={18} className="st-field__icon" aria-hidden="true" />
                   <input
                     type="email"
-                    placeholder="e.g. jane.doe@example.com"
+                    placeholder={studentField("email", "Email Address", "e.g. jane.doe@example.com").placeholder}
                     value={student.email}
                     onChange={(e) => setStudent({ ...student, email: e.target.value })}
                     disabled={submitting}
@@ -326,12 +337,12 @@ export default function ContactForm() {
 
             <div className="st-form__row">
               <label className="st-field">
-                <span className="st-field__label">Contact Number (WhatsApp) <em>*</em></span>
+                <span className="st-field__label">{studentField("phone", "Contact Number (WhatsApp)").label} <em>*</em></span>
                 <span className="st-field__wrap">
                   <Phone size={18} className="st-field__icon" aria-hidden="true" />
                   <input
                     type="tel"
-                    placeholder="e.g. +91 98765 43210"
+                    placeholder={studentField("phone", "Contact Number (WhatsApp)", "e.g. +91 98765 43210").placeholder}
                     value={student.phone}
                     onChange={(e) => setStudent({ ...student, phone: e.target.value })}
                     disabled={submitting}
@@ -341,12 +352,12 @@ export default function ContactForm() {
               </label>
 
               <label className="st-field">
-                <span className="st-field__label">Country/Region <em>*</em></span>
+                <span className="st-field__label">{studentField("country", "Country/Region").label} <em>*</em></span>
                 <span className="st-field__wrap">
                   <Globe size={18} className="st-field__icon" aria-hidden="true" />
                   <input
                     type="text"
-                    placeholder="e.g. India"
+                    placeholder={studentField("country", "Country/Region", "e.g. India").placeholder}
                     value={student.country}
                     onChange={(e) => setStudent({ ...student, country: e.target.value })}
                     disabled={submitting}
@@ -357,9 +368,9 @@ export default function ContactForm() {
             </div>
 
             <div className="st-radio-group">
-              <span className="st-fieldset__sub">Current Education Level <em>*</em></span>
+              <span className="st-fieldset__sub">{studentField("education_level", "Current Education Level").label} <em>*</em></span>
               <div className="st-radio-grid">
-                {["High School Student", "Undergraduate Student", "Graduate Student", "Other"].map((level) => (
+                {options("student-contact", "education_level", ["High School Student", "Undergraduate Student", "Graduate Student", "Other"]).map((level) => (
                   <label key={level} className="st-radio-card">
                     <input
                       type="radio"
@@ -377,9 +388,9 @@ export default function ContactForm() {
           </fieldset>
 
           <fieldset className="st-fieldset">
-            <legend>Areas of Interest</legend>
+            <legend>{studentField("interests", "Areas of Interest").label}</legend>
             <div className="st-check-grid">
-              {STUDENT_INTERESTS.map((item) => (
+              {options("student-contact", "interests", STUDENT_INTERESTS).map((item) => (
                 <label key={item} className="st-check-card">
                   <input
                     type="checkbox"
@@ -396,9 +407,9 @@ export default function ContactForm() {
           </fieldset>
 
           <fieldset className="st-fieldset">
-            <legend>What Information Are You Looking For?</legend>
+            <legend>{studentField("info_needs", "What Information Are You Looking For?").label}</legend>
             <div className="st-check-grid">
-              {STUDENT_INFO_NEEDS.map((item) => (
+              {options("student-contact", "info_needs", STUDENT_INFO_NEEDS).map((item) => (
                 <label key={item} className="st-check-card">
                   <input
                     type="checkbox"
@@ -415,14 +426,14 @@ export default function ContactForm() {
           </fieldset>
 
           <fieldset className="st-fieldset">
-            <legend>Additional Fields</legend>
+            <legend>{studentField("additional_fields", "Additional Fields").label}</legend>
             <label className="st-field">
-              <span className="st-field__label">Preferred Country / Institution (Optional)</span>
+              <span className="st-field__label">{studentField("preferred", "Preferred Country / Institution (Optional)").label}</span>
               <span className="st-field__wrap">
                 <Building2 size={18} className="st-field__icon" aria-hidden="true" />
                 <input
                   type="text"
-                  placeholder="e.g. United Kingdom, Harvard University"
+                  placeholder={studentField("preferred", "Preferred Country / Institution (Optional)", "e.g. United Kingdom, Harvard University").placeholder}
                   value={student.preferred}
                   onChange={(e) => setStudent({ ...student, preferred: e.target.value })}
                   disabled={submitting}
@@ -431,10 +442,10 @@ export default function ContactForm() {
             </label>
 
             <label className="st-field">
-              <span className="st-field__label">Your Questions / Requirements</span>
+              <span className="st-field__label">{studentField("message", "Your Questions / Requirements").label}</span>
               <span className="st-field__wrap st-field__wrap--textarea">
                 <textarea
-                  placeholder="Explain your queries or custom requirements..."
+                  placeholder={studentField("message", "Your Questions / Requirements", "Explain your queries or custom requirements...").placeholder}
                   value={student.message}
                   onChange={(e) => setStudent({ ...student, message: e.target.value })}
                   disabled={submitting}
@@ -450,12 +461,12 @@ export default function ContactForm() {
             {submitting ? (
               <><LoaderCircle className="spin" size={18} /> Submitting…</>
             ) : (
-              <><Send size={18} /> Submit Enquiry</>
+              <><Send size={18} /> {studentForm?.submit_label || "Submit Enquiry"}</>
             )}
           </button>
 
           <p className="st-contact__footnote">
-            AdmissionTeam helps you explore. Your decisions remain yours.
+          {studentField("footnote", "AdmissionTeam helps you explore. Your decisions remain yours.").label}
           </p>
         </form>
       )}
@@ -464,26 +475,24 @@ export default function ContactForm() {
       {role === "institution" && (
         <form className="st-contact__form" onSubmit={handleInstitutionSubmit} noValidate>
           <div className="st-contact__intro">
-            <h2 className="st-contact__form-title">AdmissionTeam Institution Information Form</h2>
-            <p className="st-contact__form-tagline">Showcasing Your Institution Globally</p>
+            <h2 className="st-contact__form-title">{institutionForm?.heading || "AdmissionTeam Institution Information Form"}</h2>
+            <p className="st-contact__form-tagline">{institutionField("tagline", "Showcasing Your Institution Globally").label}</p>
             <p className="st-contact__form-desc">
-              Join AdmissionTeam and present your institution to students nationwide through a detailed
-              profile featuring courses, campus facilities, videos, photos, accreditation, affiliations,
-              and academic information.
+              {institutionForm?.description || "Join AdmissionTeam and present your institution to students nationwide through a detailed profile featuring courses, campus facilities, videos, photos, accreditation, affiliations, and academic information."}
             </p>
           </div>
 
           <fieldset className="st-fieldset">
-            <legend>Institution Details / Information</legend>
+            <legend>{institutionField("institution_details", "Institution Details / Information").label}</legend>
 
             <div className="st-form__row">
               <label className="st-field">
-                <span className="st-field__label">Institution/College Name <em>*</em></span>
+                <span className="st-field__label">{institutionField("name", "Institution/College Name").label} <em>*</em></span>
                 <span className="st-field__wrap">
                   <Building2 size={18} className="st-field__icon" aria-hidden="true" />
                   <input
                     type="text"
-                    placeholder="e.g. Oxford University"
+                    placeholder={institutionField("name", "Institution/College Name", "e.g. Oxford University").placeholder}
                     value={institution.name}
                     onChange={(e) => setInstitution({ ...institution, name: e.target.value })}
                     disabled={submitting}
@@ -493,12 +502,12 @@ export default function ContactForm() {
               </label>
 
               <label className="st-field">
-                <span className="st-field__label">Established Year <em>*</em></span>
+                <span className="st-field__label">{institutionField("established_year", "Established Year").label} <em>*</em></span>
                 <span className="st-field__wrap">
                   <Calendar size={18} className="st-field__icon" aria-hidden="true" />
                   <input
                     type="number"
-                    placeholder="e.g. 1998"
+                    placeholder={institutionField("established_year", "Established Year", "e.g. 1998").placeholder}
                     value={institution.established_year}
                     onChange={(e) => setInstitution({ ...institution, established_year: e.target.value })}
                     disabled={submitting}
@@ -510,12 +519,12 @@ export default function ContactForm() {
 
             <div className="st-form__row">
               <label className="st-field">
-                <span className="st-field__label">Accreditation Details</span>
+                <span className="st-field__label">{institutionField("accreditation", "Accreditation Details").label}</span>
                 <span className="st-field__wrap">
                   <Award size={18} className="st-field__icon" aria-hidden="true" />
                   <input
                     type="text"
-                    placeholder="e.g. AACSB, NAAC A++"
+                    placeholder={institutionField("accreditation", "Accreditation Details", "e.g. AACSB, NAAC A++").placeholder}
                     value={institution.accreditation}
                     onChange={(e) => setInstitution({ ...institution, accreditation: e.target.value })}
                     disabled={submitting}
@@ -524,12 +533,12 @@ export default function ContactForm() {
               </label>
 
               <label className="st-field">
-                <span className="st-field__label">Affiliations / Partnerships</span>
+                <span className="st-field__label">{institutionField("affiliations", "Affiliations / Partnerships").label}</span>
                 <span className="st-field__wrap">
                   <LinkIcon size={18} className="st-field__icon" aria-hidden="true" />
                   <input
                     type="text"
-                    placeholder="e.g. Erasmus+, IAU"
+                    placeholder={institutionField("affiliations", "Affiliations / Partnerships", "e.g. Erasmus+, IAU").placeholder}
                     value={institution.affiliations}
                     onChange={(e) => setInstitution({ ...institution, affiliations: e.target.value })}
                     disabled={submitting}
@@ -540,12 +549,12 @@ export default function ContactForm() {
 
             <div className="st-form__row">
               <label className="st-field">
-                <span className="st-field__label">Country <em>*</em></span>
+                <span className="st-field__label">{institutionField("country", "Country").label} <em>*</em></span>
                 <span className="st-field__wrap">
                   <Globe size={18} className="st-field__icon" aria-hidden="true" />
                   <input
                     type="text"
-                    placeholder="e.g. United Kingdom"
+                    placeholder={institutionField("country", "Country", "e.g. United Kingdom").placeholder}
                     value={institution.country}
                     onChange={(e) => setInstitution({ ...institution, country: e.target.value })}
                     disabled={submitting}
@@ -555,12 +564,12 @@ export default function ContactForm() {
               </label>
 
               <label className="st-field">
-                <span className="st-field__label">City/State <em>*</em></span>
+                <span className="st-field__label">{institutionField("city_state", "City/State").label} <em>*</em></span>
                 <span className="st-field__wrap">
                   <Building2 size={18} className="st-field__icon" aria-hidden="true" />
                   <input
                     type="text"
-                    placeholder="e.g. Oxford, Oxfordshire"
+                    placeholder={institutionField("city_state", "City/State", "e.g. Oxford, Oxfordshire").placeholder}
                     value={institution.city_state}
                     onChange={(e) => setInstitution({ ...institution, city_state: e.target.value })}
                     disabled={submitting}
@@ -571,12 +580,12 @@ export default function ContactForm() {
             </div>
 
             <label className="st-field">
-              <span className="st-field__label">Official Website</span>
+              <span className="st-field__label">{institutionField("website", "Official Website").label}</span>
               <span className="st-field__wrap">
                 <LinkIcon size={18} className="st-field__icon" aria-hidden="true" />
                 <input
                   type="url"
-                  placeholder="e.g. https://www.ox.ac.uk"
+                  placeholder={institutionField("website", "Official Website", "e.g. https://www.ox.ac.uk").placeholder}
                   value={institution.website}
                   onChange={(e) => setInstitution({ ...institution, website: e.target.value })}
                   disabled={submitting}
@@ -586,12 +595,12 @@ export default function ContactForm() {
 
             <div className="st-form__row">
               <label className="st-field">
-                <span className="st-field__label">Contact Person <em>*</em></span>
+                <span className="st-field__label">{institutionField("contact_person", "Contact Person").label} <em>*</em></span>
                 <span className="st-field__wrap">
                   <UserCircle size={18} className="st-field__icon" aria-hidden="true" />
                   <input
                     type="text"
-                    placeholder="e.g. Prof. David Miller"
+                    placeholder={institutionField("contact_person", "Contact Person", "e.g. Prof. David Miller").placeholder}
                     value={institution.contact_person}
                     onChange={(e) => setInstitution({ ...institution, contact_person: e.target.value })}
                     disabled={submitting}
@@ -601,12 +610,12 @@ export default function ContactForm() {
               </label>
 
               <label className="st-field">
-                <span className="st-field__label">Email Address <em>*</em></span>
+                <span className="st-field__label">{institutionField("email", "Email Address").label} <em>*</em></span>
                 <span className="st-field__wrap">
                   <Mail size={18} className="st-field__icon" aria-hidden="true" />
                   <input
                     type="email"
-                    placeholder="e.g. admissions@oxford.edu"
+                    placeholder={institutionField("email", "Email Address", "e.g. admissions@oxford.edu").placeholder}
                     value={institution.email}
                     onChange={(e) => setInstitution({ ...institution, email: e.target.value })}
                     disabled={submitting}
@@ -617,9 +626,9 @@ export default function ContactForm() {
             </div>
 
             <div className="st-radio-group">
-              <span className="st-fieldset__sub">Institution Category <em>*</em></span>
+              <span className="st-fieldset__sub">{institutionField("category", "Institution Category").label} <em>*</em></span>
               <div className="st-radio-grid">
-                {INSTITUTION_CATEGORIES.map((cat) => (
+                {options("institution-contact", "category", INSTITUTION_CATEGORIES).map((cat) => (
                   <label key={cat} className="st-radio-card">
                     <input
                       type="radio"
@@ -637,9 +646,9 @@ export default function ContactForm() {
           </fieldset>
 
           <fieldset className="st-fieldset">
-            <legend>Programs / Fields Offered</legend>
+            <legend>{institutionField("programs", "Programs / Fields Offered").label}</legend>
             <div className="st-check-grid">
-              {INSTITUTION_PROGRAMS.map((item) => (
+              {options("institution-contact", "programs", INSTITUTION_PROGRAMS).map((item) => (
                 <label key={item} className="st-check-card">
                   <input
                     type="checkbox"
@@ -656,9 +665,9 @@ export default function ContactForm() {
           </fieldset>
 
           <fieldset className="st-fieldset">
-            <legend>Media &amp; Information Submission</legend>
+            <legend>{institutionField("media", "Media & Information Submission").label}</legend>
             <div className="st-check-grid">
-              {INSTITUTION_MEDIA.map((item) => (
+              {options("institution-contact", "media", INSTITUTION_MEDIA).map((item) => (
                 <label key={item} className="st-check-card">
                   <input
                     type="checkbox"
@@ -675,12 +684,12 @@ export default function ContactForm() {
           </fieldset>
 
           <fieldset className="st-fieldset">
-            <legend>About Your Institution</legend>
+            <legend>{institutionField("about_section", "About Your Institution").label}</legend>
             <label className="st-field">
-              <span className="st-field__label">Why should students explore your institution?</span>
+              <span className="st-field__label">{institutionField("about", "Why should students explore your institution?").label}</span>
               <span className="st-field__wrap st-field__wrap--textarea">
                 <textarea
-                  placeholder="Share a compelling overview of your academic programs, campus culture, infrastructure..."
+                  placeholder={institutionField("about", "Why should students explore your institution?", "Share a compelling overview of your academic programs, campus culture, infrastructure...").placeholder}
                   value={institution.about}
                   onChange={(e) => setInstitution({ ...institution, about: e.target.value })}
                   disabled={submitting}
@@ -696,12 +705,12 @@ export default function ContactForm() {
             {submitting ? (
               <><LoaderCircle className="spin" size={18} /> Submitting…</>
             ) : (
-              <><Send size={18} /> Submit Form</>
+              <><Send size={18} /> {institutionForm?.submit_label || "Submit Form"}</>
             )}
           </button>
 
           <p className="st-contact__footnote">
-            AdmissionTeam — Connecting students with authentic educational information.
+            {institutionField("footnote", "AdmissionTeam — Connecting students with authentic educational information.").label}
           </p>
         </form>
       )}

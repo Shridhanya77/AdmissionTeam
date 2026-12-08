@@ -31,6 +31,12 @@ export default function CmsConfigProvider({ children }: { children: React.ReactN
         if (typeof branding.background_color === "string") {
           document.documentElement.style.setProperty("--cms-background", branding.background_color);
         }
+        if (typeof branding.text_color === "string") {
+          document.documentElement.style.setProperty("--cms-text", branding.text_color);
+        }
+        if (typeof branding.button_radius === "string") {
+          document.documentElement.style.setProperty("--cms-radius", branding.button_radius);
+        }
       })
       .catch(() => {
         // CMS configuration is optional; existing hardcoded fallback content remains usable.

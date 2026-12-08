@@ -9,6 +9,7 @@ export default function PlaceDirectory({
   cityId = "",
   boardId = "",
   query = "",
+  contactCategory = "BOARDING_SCHOOL",
 }: {
   title: string;
   intro: string;
@@ -16,10 +17,12 @@ export default function PlaceDirectory({
   cityId?: string;
   boardId?: string;
   query?: string;
+  contactCategory?: "BOARDING_SCHOOL" | "DAY_SCHOOL";
 }) {
   return (
     <CategoryListing
       category="BOARDING_SCHOOL"
+      contactCategory={contactCategory}
       title={title}
       intro={intro}
       emptyLabel="No verified boarding schools are published for this search yet."

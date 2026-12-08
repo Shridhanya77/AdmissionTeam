@@ -1,8 +1,14 @@
+import re
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
 from django.db import models
 from django.utils import timezone
 from django.utils.text import slugify
+
+HEX_COLOR = RegexValidator(r"^#[0-9A-Fa-f]{6}$", "Enter a hex colour such as #173F35.")
+PHONE = RegexValidator(r"^\+?[0-9][0-9\s-]{6,18}$", "Enter a valid phone number.")
 
 
 class SingletonModel(models.Model):
@@ -38,6 +44,34 @@ class SiteSettings(SingletonModel):
     feature_toggles = models.JSONField(default=dict, blank=True)
     announcement_bar = models.JSONField(default=dict, blank=True)
     default_pagination = models.PositiveSmallIntegerField(default=20)
+    website_tagline = models.CharField(max_length=180, blank=True)
+    website_description = models.TextField(blank=True)
+    primary_domain = models.CharField(max_length=255, blank=True)
+    canonical_website_url = models.URLField(max_length=500, blank=True)
+    frontend_base_url = models.URLField(max_length=500, blank=True)
+    backend_api_base_url = models.URLField(max_length=500, blank=True)
+    default_language = models.CharField(max_length=12, default="en")
+    copyright_text = models.CharField(max_length=300, blank=True)
+    copyright_year_mode = models.CharField(
+        max_length=12,
+        choices=[("automatic", "Automatic"), ("manual", "Manual")],
+        default="automatic",
+    )
+    copyright_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    maintenance_message = models.TextField(blank=True)
+    default_contact_email = models.EmailField(blank=True)
+    default_whatsapp_number = models.CharField(max_length=40, blank=True, validators=[PHONE])
+    contact_strip_enabled = models.BooleanField(default=True)
+    cookie_consent_text = models.CharField(max_length=500, blank=True)
+    search_verification = models.JSONField(default=dict, blank=True)
+
+    def clean(self):
+        if self.default_pagination < 6 or self.default_pagination > 48:
+            raise ValidationError({"default_pagination": "Use a page size between 6 and 48."})
+        if self.copyright_year_mode == "manual" and not self.copyright_year:
+            raise ValidationError({"copyright_year": "Enter a year when copyright year is manual."})
+        if self.maintenance_mode and not self.maintenance_message.strip():
+            raise ValidationError({"maintenance_message": "A maintenance message is required while maintenance mode is on."})
 
     def __str__(self):
         return self.website_name
@@ -60,11 +94,25 @@ class BrandingSettings(SingletonModel):
     registration_branding = models.JSONField(default=dict, blank=True)
     dashboard_branding = models.JSONField(default=dict, blank=True)
     email_branding = models.JSONField(default=dict, blank=True)
-    primary_color = models.CharField(max_length=20, default="#173F35")
-    secondary_color = models.CharField(max_length=20, default="#A67C26")
-    accent_color = models.CharField(max_length=20, default="#C6A15B")
-    background_color = models.CharField(max_length=20, default="#FFFFFF")
+    primary_color = models.CharField(max_length=20, default="#173F35", validators=[HEX_COLOR])
+    secondary_color = models.CharField(max_length=20, default="#A67C26", validators=[HEX_COLOR])
+    accent_color = models.CharField(max_length=20, default="#C6A15B", validators=[HEX_COLOR])
+    background_color = models.CharField(max_length=20, default="#FFFFFF", validators=[HEX_COLOR])
+    text_color = models.CharField(max_length=20, default="#173F35", validators=[HEX_COLOR])
+    button_radius = models.CharField(max_length=12, default="12px")
+    font_family = models.CharField(
+        max_length=40,
+        choices=[
+            ("manrope", "Manrope"),
+            ("playfair", "Playfair Display"),
+            ("dm-sans", "DM Sans"),
+        ],
+        default="manrope",
+    )
     typography = models.JSONField(default=dict, blank=True)
+    apple_touch_icon = models.ImageField(upload_to="cms/branding/", blank=True)
+    og_image = models.ImageField(upload_to="cms/branding/", blank=True)
+    logo_alt = models.CharField(max_length=180, blank=True, default="AdmissionTeam")
 
     def __str__(self):
         return self.brand_name
@@ -158,6 +206,7 @@ class LegalDocument(models.Model):
     def save(self, *args, **kwargs):
         if not self.slug:
             self.slug = slugify(self.title)
+        self.content = _sanitize_html(self.content)
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -290,7 +339,12 @@ class EmailTemplate(models.Model):
     name = models.CharField(max_length=180)
     subject = models.CharField(max_length=300)
     content = models.TextField()
+    html_body = models.TextField(blank=True)
+    text_body = models.TextField(blank=True)
     sender_name = models.CharField(max_length=180, blank=True)
+    sender_email = models.EmailField(blank=True)
+    reply_to = models.EmailField(blank=True)
+    allowed_variables = models.JSONField(default=list, blank=True)
     enabled = models.BooleanField(default=True)
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -318,6 +372,42 @@ class Announcement(models.Model):
 
     class Meta:
         ordering = ["sort_order", "-created_at"]
+
+
+class FormConfiguration(models.Model):
+    key = models.SlugField(max_length=100, unique=True)
+    name = models.CharField(max_length=180)
+    heading = models.CharField(max_length=240, blank=True)
+    description = models.TextField(blank=True)
+    submit_label = models.CharField(max_length=120, blank=True)
+    success_message = models.TextField(blank=True)
+    error_message = models.TextField(blank=True)
+    enabled = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class FormFieldConfiguration(models.Model):
+    form = models.ForeignKey(FormConfiguration, on_delete=models.CASCADE, related_name="fields")
+    key = models.SlugField(max_length=100)
+    label = models.CharField(max_length=180, blank=True)
+    placeholder = models.CharField(max_length=240, blank=True)
+    help_text = models.CharField(max_length=500, blank=True)
+    options = models.JSONField(default=list, blank=True)
+    visible = models.BooleanField(default=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "pk"]
+        unique_together = ("form", "key")
+
+    def __str__(self):
+        return f"{self.form.name}: {self.key}"
 
 
 class ContentVersion(models.Model):
@@ -355,3 +445,241 @@ class AuditLog(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+def _image_within_limit(image, max_mb=4):
+    if image and getattr(image, "size", 0) > max_mb * 1024 * 1024:
+        raise ValidationError(f"Images must be {max_mb} MB or smaller.")
+
+
+class HomepageBanner(models.Model):
+    AUDIENCE_ALL = "all"
+    STATUS_DRAFT = "draft"
+    STATUS_PUBLISHED = "published"
+    STATUS_SCHEDULED = "scheduled"
+    STATUS_ARCHIVED = "archived"
+    number = models.PositiveSmallIntegerField()
+    internal_name = models.CharField(max_length=160)
+    heading = models.CharField(max_length=80, blank=True)
+    subheading = models.CharField(max_length=140, blank=True)
+    description = models.CharField(max_length=280, blank=True)
+    desktop_image = models.ImageField(upload_to="cms/banners/", blank=True)
+    mobile_image = models.ImageField(upload_to="cms/banners/", blank=True)
+    background_image = models.ImageField(upload_to="cms/banners/", blank=True)
+    cta_text = models.CharField(max_length=40, blank=True)
+    cta_url = models.CharField(max_length=500, blank=True)
+    secondary_cta_text = models.CharField(max_length=40, blank=True)
+    secondary_cta_url = models.CharField(max_length=500, blank=True)
+    alt_text = models.CharField(max_length=180, blank=True)
+    display_order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    starts_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    audience = models.CharField(
+        max_length=20,
+        choices=[(AUDIENCE_ALL, "Everyone"), ("parents", "Parents"), ("institutions", "Institutions")],
+        default=AUDIENCE_ALL,
+    )
+    status = models.CharField(
+        max_length=12,
+        choices=[
+            (STATUS_DRAFT, "Draft"),
+            (STATUS_PUBLISHED, "Published"),
+            (STATUS_SCHEDULED, "Scheduled"),
+            (STATUS_ARCHIVED, "Archived"),
+        ],
+        default=STATUS_DRAFT,
+    )
+
+    class Meta:
+        ordering = ["display_order", "number"]
+        constraints = [models.UniqueConstraint(fields=["number"], name="uq_cms_banner_number")]
+
+    def clean(self):
+        for image in (self.desktop_image, self.mobile_image, self.background_image):
+            _image_within_limit(image)
+        if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
+            raise ValidationError({"ends_at": "The end date must be after the start date."})
+        if self.cta_text and not self.cta_url:
+            raise ValidationError({"cta_url": "A button needs a destination."})
+
+    def __str__(self):
+        return f"Banner {self.number}: {self.internal_name}"
+
+
+class ContentField(models.Model):
+    key = models.SlugField(max_length=120, unique=True)
+    label = models.CharField(max_length=180)
+    group = models.CharField(max_length=80, default="homepage")
+    value = models.TextField(blank=True)
+    max_chars = models.PositiveSmallIntegerField(default=80)
+    min_limit = models.PositiveSmallIntegerField(default=20)
+    max_limit = models.PositiveSmallIntegerField(default=120)
+    status = models.CharField(
+        max_length=12,
+        choices=[("draft", "Draft"), ("published", "Published"), ("archived", "Archived")],
+        default="published",
+    )
+
+    class Meta:
+        ordering = ["group", "label"]
+
+    def clean(self):
+        if self.min_limit > self.max_limit:
+            raise ValidationError({"min_limit": "The minimum limit cannot exceed the maximum limit."})
+        if not self.min_limit <= self.max_chars <= self.max_limit:
+            raise ValidationError({"max_chars": f"Choose a limit between {self.min_limit} and {self.max_limit}."})
+        if len(self.value) > self.max_chars:
+            raise ValidationError({"value": f"This text is {len(self.value)} characters. The limit is {self.max_chars}."})
+
+    @property
+    def characters_used(self):
+        return len(self.value)
+
+    @property
+    def characters_remaining(self):
+        return max(self.max_chars - len(self.value), 0)
+
+    def __str__(self):
+        return self.label
+
+
+class CategoryConfiguration(models.Model):
+    CATEGORY_CHOICES = [
+        ("BOARDING_SCHOOL", "Boarding Schools"),
+        ("DAY_SCHOOL", "Day Schools"),
+        ("ENGINEERING_COLLEGE", "Engineering Colleges"),
+        ("MANAGEMENT_COLLEGE", "Management Colleges"),
+    ]
+    category = models.CharField(max_length=32, choices=CATEGORY_CHOICES, unique=True)
+    display_name = models.CharField(max_length=120)
+    title = models.CharField(max_length=160)
+    description = models.TextField(blank=True)
+    heading = models.CharField(max_length=90)
+    subtitle = models.CharField(max_length=180, blank=True)
+    banner = models.ImageField(upload_to="cms/categories/", blank=True)
+    logo = models.ImageField(upload_to="cms/categories/", blank=True)
+    seo_title = models.CharField(max_length=180, blank=True)
+    meta_description = models.CharField(max_length=320, blank=True)
+    canonical_url = models.CharField(max_length=500, blank=True)
+    contact_number = models.CharField(max_length=40, validators=[PHONE])
+    whatsapp_number = models.CharField(max_length=40, blank=True)
+    enquiry_email = models.EmailField(blank=True)
+    cta_text = models.CharField(max_length=40, blank=True)
+    cta_url = models.CharField(max_length=500, blank=True)
+    is_active = models.BooleanField(default=True)
+    display_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["display_order", "display_name"]
+
+    def clean(self):
+        _image_within_limit(self.banner)
+        _image_within_limit(self.logo)
+        if len(self.heading) > 90:
+            raise ValidationError({"heading": "Headings are limited to 90 characters."})
+        if len(self.meta_description) > 160:
+            raise ValidationError({"meta_description": "Meta descriptions are limited to 160 characters."})
+
+    def __str__(self):
+        return self.display_name
+
+
+class SocialLink(models.Model):
+    platform = models.CharField(max_length=40)
+    url = models.URLField(max_length=500)
+    icon = models.CharField(max_length=40, default="link")
+    display_order = models.PositiveSmallIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    open_in_new_tab = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["display_order", "platform"]
+
+    def __str__(self):
+        return self.platform
+
+
+class UrlTemplate(models.Model):
+    key = models.SlugField(max_length=80, unique=True)
+    label = models.CharField(max_length=160)
+    pattern = models.CharField(max_length=240)
+    trailing_slash = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["label"]
+
+    def __str__(self):
+        return self.label
+
+
+class UrlRedirect(models.Model):
+    source_path = models.CharField(max_length=500, unique=True)
+    target_path = models.CharField(max_length=500)
+    is_permanent = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True)
+    note = models.CharField(max_length=240, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["source_path"]
+
+    def clean(self):
+        source = _normalise_path(self.source_path)
+        target = _normalise_path(self.target_path)
+        self.source_path = source
+        self.target_path = target
+        if source == target:
+            raise ValidationError({"target_path": "A redirect cannot point at itself."})
+        seen = {source}
+        cursor = target
+        for _ in range(20):
+            nxt = UrlRedirect.objects.filter(source_path=cursor, is_active=True).exclude(pk=self.pk).first()
+            if nxt is None:
+                return
+            if nxt.target_path in seen:
+                raise ValidationError({"target_path": "This redirect would create a loop."})
+            seen.add(nxt.target_path)
+            cursor = nxt.target_path
+
+    def __str__(self):
+        return f"{self.source_path} → {self.target_path}"
+
+
+class EmailTemplateVersion(models.Model):
+    template = models.ForeignKey(EmailTemplate, on_delete=models.CASCADE, related_name="versions")
+    subject = models.CharField(max_length=300)
+    html_body = models.TextField(blank=True)
+    text_body = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+def _sanitize_html(value):
+    text = value or ""
+    text = re.sub(r"<\s*script\b[^>]*>.*?<\s*/\s*script\s*>", "", text, flags=re.I | re.S)
+    text = re.sub(r"<\s*(iframe|object|embed|form)\b[^>]*>.*?<\s*/\s*\1\s*>", "", text, flags=re.I | re.S)
+    text = re.sub(r"""\s+on\w+\s*=\s*(['"]).*?\1""", "", text, flags=re.I | re.S)
+    text = re.sub(r"""(?i)(href|src)\s*=\s*(['"])\s*javascript:.*?""", r'\1=\2#', text)
+    return text
+
+
+def _normalise_path(value):
+    text = (value or "").strip()
+    if not text.startswith("/"):
+        text = f"/{text}"
+    text = re.sub(r"/{2,}", "/", text)
+    if text != "/" and not text.endswith("/"):
+        text = f"{text}/"
+    return text

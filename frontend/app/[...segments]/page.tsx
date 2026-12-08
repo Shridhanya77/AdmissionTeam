@@ -28,6 +28,9 @@ import JsonLd from "@/components/JsonLd";
 import { indiaRegionBySlug } from "@/lib/india-regions";
 import { publicSchoolImageUrl } from "@/lib/school-media";
 import { entranceExamsForCategory, OWNERSHIP_TYPES } from "@/lib/college-constants";
+import { cmsMetadata, getPublicRedirect } from "@/lib/cms";
+import { PageCategory } from "@/components/contact/CategoryContact";
+import { contactCategoryForSchool } from "@/lib/contact-category";
 import {
   isSchoolProfileSegmentPath,
   profileSegmentsWithoutTypeSuffix,
@@ -367,21 +370,27 @@ function renderInstitutionProfile(
     || school.institution_category === "ENGINEERING_COLLEGE"
   ) {
     return (
-      <CategoryInstitutionProfile
-        key={school.school_id}
-        school={school}
-        initialEnquiryOpen={Boolean(options.initialEnquiryOpen)}
-      />
+      <>
+        <PageCategory category={contactCategoryForSchool(school)} />
+        <CategoryInstitutionProfile
+          key={school.school_id}
+          school={school}
+          initialEnquiryOpen={Boolean(options.initialEnquiryOpen)}
+        />
+      </>
     );
   }
   return (
-    <SchoolProfile
-      key={school.school_id}
-      school={school}
-      initialSection={options.initialSection ?? "overview"}
-      initialEnquiryOpen={Boolean(options.initialEnquiryOpen)}
-      selectedBoardId={options.selectedBoardId}
-    />
+    <>
+      <PageCategory category={contactCategoryForSchool(school)} />
+      <SchoolProfile
+        key={school.school_id}
+        school={school}
+        initialSection={options.initialSection ?? "overview"}
+        initialEnquiryOpen={Boolean(options.initialEnquiryOpen)}
+        selectedBoardId={options.selectedBoardId}
+      />
+    </>
   );
 }
 
@@ -477,7 +486,7 @@ function parseCollegeDirectoryRoute(segments: string[]): CollegeDirectoryRoute |
   return null;
 }
 
-export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+async function generateFallbackMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const segments = params.segments ?? [];
   const enquiryRoute = segments[segments.length - 1]?.toLowerCase() === "enquiry";
   if (
@@ -815,8 +824,20 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   }
 }
 
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const segments = props.params.segments ?? [];
+  const path = segments.length ? `/${segments.join("/")}` : "/";
+  const fallback = await generateFallbackMetadata(props);
+  return cmsMetadata(path, fallback);
+}
+
 export default async function LocationRoute({ params, searchParams }: Props) {
   const segments = params.segments ?? [];
+  const requestedPath = `/${segments.join("/")}`;
+  const redirectTarget = await getPublicRedirect(requestedPath);
+  if (redirectTarget && redirectTarget !== requestedPath && redirectTarget !== `${requestedPath}/`) {
+    redirect(redirectTarget);
+  }
   const enquiryRoute = segments[segments.length - 1]?.toLowerCase() === "enquiry";
   if (segments[segments.length - 1]?.toLowerCase() === "sitemap.xml") {
     redirect("/sitemap.xml");
@@ -1336,6 +1357,7 @@ export default async function LocationRoute({ params, searchParams }: Props) {
           <PlaceDirectory
             title={category === "day-school" ? "Day schools in India" : "Boarding schools in India"}
             intro="Explore verified boarding schools published on AdmissionTeam."
+            contactCategory={category === "day-school" ? "DAY_SCHOOL" : "BOARDING_SCHOOL"}
           />
         </Suspense>
       </>

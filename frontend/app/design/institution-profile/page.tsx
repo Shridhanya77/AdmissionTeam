@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import CategoryInstitutionProfile from "@/components/category/CategoryInstitutionProfile";
 import type { SchoolDetail } from "@/lib/api";
+import { cmsMetadata } from "@/lib/cms";
 
-export const metadata: Metadata = {
+const fallbackMetadata: Metadata = {
   title: "Institution profile layout | AdmissionTeam",
   robots: { index: false, follow: false },
 };
+
+export async function generateMetadata(): Promise<Metadata> {
+  return cmsMetadata("/design/institution-profile", fallbackMetadata);
+}
 
 const preview = {
   school_id: "00000000-0000-0000-0000-000000000000",

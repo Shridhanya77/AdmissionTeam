@@ -355,8 +355,8 @@
   grid-template-rows: 154px auto;
 }
 
-.at-college-directory .at-listing__grid.is-list .at-listing__card {
-  grid-template-columns: 108px minmax(0, 1fr);
+.at-college-directory .at-listing__grid.is-list .at-listing__card.has-map {
+  grid-template-columns: 108px minmax(0, 1fr) 220px;
 }
 
 .at-college-directory .at-listing__card:hover {
@@ -1894,7 +1894,8 @@
   }
 
   .at-college-directory .at-listing__card,
-  .at-college-directory .at-listing__grid.is-list .at-listing__card {
+  .at-college-directory .at-listing__grid.is-list .at-listing__card,
+  .at-college-directory .at-listing__grid.is-list .at-listing__card.has-map {
     grid-template-columns: 88px minmax(0, 1fr);
     grid-template-rows: auto;
     min-height: 138px;

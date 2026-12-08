@@ -11,6 +11,7 @@ import {
 } from "@/lib/blog-listing";
 import { pageMetadata } from "@/lib/seo";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
+import { cmsMetadata } from "@/lib/cms";
 
 const description =
   "Read AdmissionTeam articles on boarding schools, day schools, admissions, education boards, and student life. The guides are written to help parents compare options with clearer questions.";
@@ -22,19 +23,23 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const query = parseBlogQuery(searchParams.q);
   if (query) {
-    return pageMetadata({
+    const fallback = pageMetadata({
       title: "Search education articles | AdmissionTeam",
       description,
       path: `/blogs?q=${encodeURIComponent(query)}`,
       index: false,
     });
+    const metadata = await cmsMetadata("/blogs", fallback);
+    metadata.robots = { index: false, follow: true };
+    return metadata;
   }
-  return pageMetadata({
+  const fallback = pageMetadata({
     title: "Education Blogs | AdmissionTeam",
     description,
     path: "/blogs",
     keywords: ["school blog", "boarding school advice", "school admissions India", "education guides for parents"],
   });
+  return cmsMetadata("/blogs", fallback);
 }
 
 export default async function BlogsPage({

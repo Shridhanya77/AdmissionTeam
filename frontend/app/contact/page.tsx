@@ -3,13 +3,18 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { pageMetadata } from "@/lib/seo";
 import ContactForm from "@/components/contact/ContactForm";
+import { cmsMetadata } from "@/lib/cms";
 
-export const metadata: Metadata = pageMetadata({
+const fallbackMetadata: Metadata = pageMetadata({
   title: "Contact AdmissionTeam | Get in Touch",
   description:
     "Contact AdmissionTeam for school and college search help. Choose between Student and Institution contact forms.",
   path: "/contact",
 });
+
+export async function generateMetadata(): Promise<Metadata> {
+  return cmsMetadata("/contact", fallbackMetadata);
+}
 
 export default function ContactPage() {
   return (

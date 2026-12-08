@@ -46,6 +46,8 @@ import { toSeoSlug } from "@/lib/seo-slugs";
 import LocationSelectionModal from "@/components/home/LocationSelectionModal";
 import type { LocationCategory } from "@/lib/location-preferences";
 import SchoolFaqList from "@/components/SchoolFaqList";
+import HomepageBanners from "@/components/home/HomepageBanners";
+import { useCmsText } from "@/components/contact/CategoryContact";
 
 type Scope = "schools" | "colleges" | "both";
 type Category = "" | "BOARDING_SCHOOL" | "MANAGEMENT_COLLEGE" | "ENGINEERING_COLLEGE";
@@ -140,6 +142,7 @@ export default function AdmissionHome() {
         locationPickerOpen={locationPickerOpen}
         onOpenLocationPicker={openLocationPicker}
       />
+      <HomepageBanners />
       <CategoryRibbon onOpenLocationPicker={openLocationPicker} />
       <LocationSelectionModal
         open={locationPickerOpen}
@@ -203,6 +206,25 @@ function ManagedHomeFAQs() {
   );
 }
 
+function HeroHeading({ id }: { id: string }) {
+  const heading = useCmsText(
+    "homepage-heading",
+    "Find the Right School or College for a Brighter Future",
+  );
+  const accent = "Brighter Future";
+  const index = heading.lastIndexOf(accent);
+  return (
+    <h1 id={id} className="line-clamp-3">
+      {index >= 0 ? (
+        <>
+          {heading.slice(0, index)}
+          <span>{accent}</span>
+        </>
+      ) : heading}
+    </h1>
+  );
+}
+
 function HeroSearch({
   locationPickerOpen,
   onOpenLocationPicker,
@@ -227,6 +249,10 @@ function HeroSearch({
   const [active, setActive] = useState(0);
   const request = useRef(0);
   const heroVideo = useRef<HTMLVideoElement>(null);
+  const lead = useCmsText(
+    "homepage-lead",
+    "Explore top Boarding Schools, Management Colleges and Engineering Colleges across India.",
+  );
 
   const options = useMemo(() => {
     if (scope === "schools") return [{ value: "BOARDING_SCHOOL", label: "Boarding Schools" }];
@@ -429,12 +455,8 @@ function HeroSearch({
       </video>
       <div className="ed-hero__shade" />
       <div className="ed-hero__copy">
-        <h1 id={`${routerId}-heading`}>
-          Find the Right School or College for a <span>Brighter Future</span>
-        </h1>
-        <p className="ed-hero__lead">
-          Explore top Boarding Schools, Management Colleges and Engineering Colleges across India.
-        </p>
+        <HeroHeading id={`${routerId}-heading`} />
+        <p className="ed-hero__lead line-clamp-3">{lead}</p>
         <form className="ed-search ed-search--hero" role="search" onSubmit={onSubmit}>
         <div className="ed-search__tabs" role="tablist" aria-label="Search scope">
           {(["schools", "colleges", "both"] as Scope[]).map((item) => {

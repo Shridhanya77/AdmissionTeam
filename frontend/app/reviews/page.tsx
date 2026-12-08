@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import ReviewsCollection from "@/components/ReviewsCollection";
+import { cmsMetadata } from "@/lib/cms";
 
-export const metadata: Metadata = {
+const fallbackMetadata: Metadata = {
   title: "School Reviews & Ratings | AdmissionTeam",
   description:
     "Read published parent reviews and ratings for schools across India. Explore school experiences, compare ratings, and find the right school for your family.",
 };
+
+export async function generateMetadata(): Promise<Metadata> {
+  return cmsMetadata("/reviews", fallbackMetadata);
+}
 
 export default function ReviewsPage() {
   return (

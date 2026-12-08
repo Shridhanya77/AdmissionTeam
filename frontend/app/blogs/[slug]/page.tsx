@@ -8,6 +8,7 @@ import { ApiError, blogs, type BlogArticle } from "@/lib/api";
 import { formatBlogDate, readingTimeLabel } from "@/lib/blog-dates";
 import { absoluteUrl, pageMetadata } from "@/lib/seo";
 import { blogPostingJsonLd, breadcrumbJsonLd } from "@/lib/structured-data";
+import { cmsMetadata } from "@/lib/cms";
 
 type ArticlePageProps = { params: { slug: string } };
 
@@ -23,17 +24,18 @@ async function loadArticle(slug: string): Promise<BlogArticle | null> {
 export async function generateMetadata({ params }: ArticlePageProps): Promise<Metadata> {
   const article = await loadArticle(params.slug);
   if (!article) {
-    return pageMetadata({
+    const fallback = pageMetadata({
       title: "Article not found | AdmissionTeam",
       description: "This AdmissionTeam article is not available.",
       path: `/blogs/${params.slug}`,
       index: false,
     });
+    return cmsMetadata(`/blogs/${params.slug}`, fallback);
   }
   const title = /boardingedu/i.test(article.meta_title)
     ? article.meta_title
     : `${article.meta_title} | AdmissionTeam`;
-  return pageMetadata({
+  const fallback = pageMetadata({
     title,
     description: article.meta_description,
     path: article.canonical_url || `/blogs/${article.slug}`,
@@ -43,6 +45,7 @@ export async function generateMetadata({ params }: ArticlePageProps): Promise<Me
     publishedTime: article.published_at || undefined,
     modifiedTime: article.updated_at,
   });
+  return cmsMetadata(`/blogs/${article.slug}`, fallback);
 }
 
 export default async function BlogArticlePage({ params }: ArticlePageProps) {

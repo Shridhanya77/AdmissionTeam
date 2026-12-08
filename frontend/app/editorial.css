@@ -1254,6 +1254,20 @@ main.at-listing:not(.at-college-directory) .at-listing__card {
   min-height: 154px;
 }
 
+main.at-listing:not(.at-college-directory) .at-listing__grid.is-list .at-listing__card.has-map {
+  grid-template-columns: 112px minmax(0, 1fr) 220px;
+}
+
+@media (max-width: 980px) {
+  main.at-listing:not(.at-college-directory) .at-listing__grid.is-list .at-listing__card.has-map {
+    grid-template-columns: 112px minmax(0, 1fr);
+  }
+
+  .at-listing__map-preview {
+    display: none !important;
+  }
+}
+
 main.at-listing:not(.at-college-directory) .at-listing__media {
   min-height: 154px;
 }

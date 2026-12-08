@@ -24,6 +24,7 @@ import { homeSeoKeywords } from "@/lib/home-content";
 import { organizationJsonLd, websiteJsonLd } from "@/lib/structured-data";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import CmsConfigProvider from "@/components/CmsConfigProvider";
+import { CategoryContactProvider, ContactStrip } from "@/components/contact/CategoryContact";
 
 const manrope = Manrope({
   subsets: ["latin"],
@@ -59,7 +60,7 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export const metadata: Metadata = {
+const fallbackRootMetadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "Find the Institution That Shapes Your Future | AdmissionTeam",
   description:
@@ -107,6 +108,8 @@ export const metadata: Metadata = {
   },
 };
 
+export const metadata: Metadata = fallbackRootMetadata;
+
 export default function RootLayout({
   children,
 }: {
@@ -119,6 +122,7 @@ export default function RootLayout({
     >
       <body>
         <CmsConfigProvider>
+        <CategoryContactProvider>
         {/*
           AuthProvider wraps the whole site because:
           1. NavBar reads useAuth() to show Login/Signup vs. user menu.
@@ -132,6 +136,7 @@ export default function RootLayout({
               <JsonLd data={websiteJsonLd()} />
               <DashboardSiteChrome>
                 <NavBar />
+                <ContactStrip />
               </DashboardSiteChrome>
               <CompareBar />
               <GlobalSearchPalette />
@@ -153,6 +158,7 @@ export default function RootLayout({
             </ToastProvider>
           </SearchExperienceProvider>
         </AuthProvider>
+        </CategoryContactProvider>
         </CmsConfigProvider>
       </body>
     </html>

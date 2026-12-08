@@ -2,13 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Compass, GraduationCap, SearchCheck } from "lucide-react";
 import { pageMetadata } from "@/lib/seo";
+import { cmsMetadata } from "@/lib/cms";
 
-export const metadata: Metadata = pageMetadata({
+const fallbackMetadata: Metadata = pageMetadata({
   title: "About AdmissionTeam",
   description:
     "AdmissionTeam helps families discover boarding schools, engineering colleges, and management colleges from the published directory.",
   path: "/about",
 });
+
+export async function generateMetadata(): Promise<Metadata> {
+  return cmsMetadata("/about", fallbackMetadata);
+}
 
 const steps = [
   {

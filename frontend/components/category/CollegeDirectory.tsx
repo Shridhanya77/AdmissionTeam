@@ -22,12 +22,14 @@ import {
   OWNERSHIP_TYPES,
 } from "@/lib/college-constants";
 import DirectoryPagination from "@/components/category/DirectoryPagination";
+import DirectoryMapPreview from "@/components/category/DirectoryMapPreview";
 import CollegeShortlistButton from "@/components/CollegeShortlistButton";
 import { useSearchExperience, MAX_COMPARED_INSTITUTIONS } from "@/lib/search-experience";
 import { useToast } from "@/components/ui/Toast";
 import { collegeDirectoryPath, collegeProfilePath } from "@/lib/college-urls";
 import ReadMore from "@/components/ReadMore";
 import { toSeoSlug } from "@/lib/seo-slugs";
+import { usePageCategory } from "@/components/contact/CategoryContact";
 import SchoolFaqList from "@/components/SchoolFaqList";
 
 const ACCREDITATION_OPTIONS = ["AICTE", "UGC", "NAAC", "NBA", "NIRF", "University"];
@@ -131,6 +133,7 @@ export default function CollegeDirectory({
   image,
   initialFilters,
 }: Props) {
+  usePageCategory(category === "ENGINEERING" ? "ENGINEERING_COLLEGE" : "MANAGEMENT_COLLEGE");
   const router = useRouter();
   const searchParams = useSearchParams();
   const searchQuery = searchParams.toString();
@@ -610,8 +613,12 @@ export default function CollegeDirectory({
           <div className={view === "list" ? "at-listing__grid is-list" : "at-listing__grid"}>
             {rows.map((college) => {
               const href = collegeProfilePath(college);
+              const mapQuery = [college.address, college.city_name, college.state_name]
+                .map((value) => value.trim())
+                .filter(Boolean)
+                .join(", ");
               return (
-                <article className="at-listing__card" key={college.college_id}>
+                <article className={`at-listing__card${mapQuery ? " has-map" : ""}`} key={college.college_id}>
                   <Link className="at-listing__media" href={href} onClick={() => recordDirectoryClick(college)}>
                     {college.logo_url ? (
                       <Image
@@ -657,6 +664,12 @@ export default function CollegeDirectory({
                       <Link href={href} onClick={() => recordDirectoryClick(college)}>View details</Link>
                     </div>
                   </div>
+                  {mapQuery && (
+                    <DirectoryMapPreview
+                      institutionName={college.college_name}
+                      query={mapQuery}
+                    />
+                  )}
                 </article>
               );
             })}

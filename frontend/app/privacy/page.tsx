@@ -2,12 +2,17 @@ import type { Metadata } from "next";
 import LegalPage from "@/components/legal/LegalPage";
 import { pageMetadata } from "@/lib/seo";
 import { SITE_EMAIL } from "@/lib/site";
+import { cmsMetadata } from "@/lib/cms";
 
-export const metadata: Metadata = pageMetadata({
+const fallbackMetadata: Metadata = pageMetadata({
   title: "Privacy Policy | AdmissionTeam",
   description: "How AdmissionTeam collects, uses, and protects information when families search schools and request counselling.",
   path: "/privacy",
 });
+
+export async function generateMetadata(): Promise<Metadata> {
+  return cmsMetadata("/privacy", fallbackMetadata);
+}
 
 export default function PrivacyPage() {
   return (

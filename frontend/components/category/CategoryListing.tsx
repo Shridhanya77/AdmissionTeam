@@ -5,6 +5,7 @@ import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { LayoutGrid, List, MapPin } from "lucide-react";
+import DirectoryMapPreview from "@/components/category/DirectoryMapPreview";
 import SchoolShortlistButton from "@/components/SchoolShortlistButton";
 import ReadMore from "@/components/ReadMore";
 import { useToast } from "@/components/ui/Toast";
@@ -29,6 +30,7 @@ import { boardListingPath, schoolDirectoryFilteredPath, schoolEnquiryPath, schoo
 import { MAX_COMPARED_SCHOOLS, useSearchExperience } from "@/lib/search-experience";
 import { publicSchoolImageUrl } from "@/lib/school-media";
 import { toSeoSlug } from "@/lib/seo-slugs";
+import { usePageCategory } from "@/components/contact/CategoryContact";
 
 export type InstitutionCategory = "BOARDING_SCHOOL" | "MANAGEMENT_COLLEGE" | "ENGINEERING_COLLEGE";
 
@@ -61,6 +63,7 @@ export type CategoryListingProps = {
   presetQuery?: string;
   presetFilters?: Partial<AppliedFilters>;
   lockPlace?: boolean;
+  contactCategory?: "BOARDING_SCHOOL" | "DAY_SCHOOL" | "ENGINEERING_COLLEGE" | "MANAGEMENT_COLLEGE";
 };
 
 type AppliedFilters = {
@@ -153,7 +156,9 @@ export default function CategoryListing({
   presetQuery = "",
   presetFilters,
   lockPlace = false,
+  contactCategory,
 }: CategoryListingProps) {
+  usePageCategory(contactCategory ?? category);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -917,7 +922,7 @@ function InstitutionCard({
     : null;
 
   return (
-    <article className="at-listing__card" id={anchorId}>
+    <article className={`at-listing__card${mapUrl ? " has-map" : ""}`} id={anchorId}>
       <div className="at-listing__media">
         {logo ? (
           <Image
@@ -975,6 +980,12 @@ function InstitutionCard({
           <Link href={schoolListPath(school)}>View details</Link>
         </div>
       </div>
+      {mapUrl && (
+        <DirectoryMapPreview
+          institutionName={school.school_name}
+          query={mapQuery}
+        />
+      )}
     </article>
   );
 }

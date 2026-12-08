@@ -6,9 +6,25 @@ import { ArrowLeft, CheckCircle2, GraduationCap, LogIn, UserRound, Lock } from "
 import { ApiError, apiErrorMessage } from "@/lib/api";
 import { dashboardPathForRole, useAuth } from "@/lib/auth";
 import TurnstileWidget from "@/components/TurnstileWidget";
+import { getCmsField, getCmsForm } from "@/lib/cms";
+import { useCmsConfig } from "@/components/CmsConfigProvider";
 
 export default function LoginForm() {
   const router = useRouter();
+  const cms = useCmsConfig();
+  const cmsForm = getCmsForm(cms, "login");
+  const usernameCopy = getCmsField(cmsForm, "username", {
+    label: "Email or username",
+    placeholder: "you@example.com or your_username",
+    help_text: "",
+    options: [],
+  });
+  const passwordCopy = getCmsField(cmsForm, "password", {
+    label: "Password",
+    placeholder: "8+ characters",
+    help_text: "",
+    options: [],
+  });
   const params = useSearchParams();
   const redirectTo = params.get("next") ?? "";
 
@@ -90,8 +106,8 @@ export default function LoginForm() {
         <aside className="account-card__intro">
           <span className="section-eyebrow">ADMISSIONTEAM LOGIN</span>
           <span className="account-card__intro-mark" aria-hidden="true"><GraduationCap size={30} /></span>
-          <h1>Welcome back.</h1>
-          <p>Sign in to continue your education journey. Choose the account type you registered with.</p>
+          <h1>{cmsForm?.heading || "Welcome back."}</h1>
+          <p>{cmsForm?.description || "Sign in to continue your education journey. Choose the account type you registered with."}</p>
           <ul className="account-card__benefits">
             <li><CheckCircle2 size={16} aria-hidden="true" /> Explore schools and colleges</li>
             <li><CheckCircle2 size={16} aria-hidden="true" /> Get expert counselling and guidance</li>
@@ -133,14 +149,14 @@ export default function LoginForm() {
               <div className="form-error" role="alert">{finalError}</div>
             )}
             <label className="field">
-              <span className="field__label">Email or username</span>
+              <span className="field__label">{usernameCopy.label}</span>
               <span className="field__wrap">
                 <UserRound size={18} className="field__icon" aria-hidden />
                 <input
                   type="text"
                   autoComplete="username"
                   autoFocus
-                  placeholder="you@example.com or your_username"
+                  placeholder={usernameCopy.placeholder}
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   disabled={busy}
@@ -152,13 +168,13 @@ export default function LoginForm() {
             <TurnstileWidget onToken={setTurnstileToken} />
 
             <label className="field">
-              <span className="field__label">Password</span>
+              <span className="field__label">{passwordCopy.label}</span>
               <span className="field__wrap">
                 <Lock size={18} className="field__icon" aria-hidden />
                 <input
                   type="password"
                   autoComplete="current-password"
-                  placeholder="8+ characters"
+                  placeholder={passwordCopy.placeholder}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={busy}
@@ -173,7 +189,7 @@ export default function LoginForm() {
               disabled={busy}
             >
               <LogIn size={16} />
-              {busy ? "Signing you in…" : "Log in"}
+              {busy ? "Signing you in…" : cmsForm?.submit_label || "Log in"}
             </button>
 
             {accountType === "parent" && (

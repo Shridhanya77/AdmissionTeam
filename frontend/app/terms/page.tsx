@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import LegalPage from "@/components/legal/LegalPage";
 import { pageMetadata } from "@/lib/seo";
+import { cmsMetadata } from "@/lib/cms";
 
-export const metadata: Metadata = pageMetadata({
+const fallbackMetadata: Metadata = pageMetadata({
   title: "Terms of Use | AdmissionTeam",
   description: "Terms for using AdmissionTeam to explore schools, compare listings, and request admission counselling.",
   path: "/terms",
 });
+
+export async function generateMetadata(): Promise<Metadata> {
+  return cmsMetadata("/terms", fallbackMetadata);
+}
 
 export default function TermsPage() {
   return (

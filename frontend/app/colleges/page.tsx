@@ -9,6 +9,7 @@ import { collegeCityPath, collegeDirectoryPath, legacyCollegeDirectoryRedirect, 
 import { fetchAllPages, geography, schools, type SchoolFAQListItem } from "@/lib/api";
 import { toSeoSlug } from "@/lib/seo-slugs";
 import SchoolFaqList from "@/components/SchoolFaqList";
+import { cmsMetadata } from "@/lib/cms";
 
 type PageProps = {
   searchParams?: Record<string, string | string[] | undefined>;
@@ -54,12 +55,20 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     : category === "MANAGEMENT"
       ? "Management Colleges in India | AdmissionTeam"
       : "Explore Colleges in India | AdmissionTeam";
-  return pageMetadata({
+  const fallback = pageMetadata({
     title,
     description: "Explore college directories on AdmissionTeam and find institution details, courses, admissions, and more.",
     path: collegeDirectoryPath(category),
     keywords: ["colleges in India", "engineering colleges", "management colleges", "AdmissionTeam"],
   });
+  return cmsMetadata(
+    category === "ENGINEERING"
+      ? "/engineering-colleges"
+      : category === "MANAGEMENT"
+        ? "/management-colleges"
+        : "/colleges",
+    fallback,
+  );
 }
 
 export default async function CollegesPage({ searchParams }: PageProps) {

@@ -18,6 +18,8 @@ import { ApiError, apiErrorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { isValidEmailAddress, normalizePhoneNumber } from "@/lib/contact-validation";
 import TurnstileWidget from "@/components/TurnstileWidget";
+import { getCmsField, getCmsForm } from "@/lib/cms";
+import { useCmsConfig } from "@/components/CmsConfigProvider";
 
 function fieldErrors(err: unknown, field: string): string[] | null {
   if (!(err instanceof ApiError)) return null;
@@ -31,6 +33,19 @@ function fieldErrors(err: unknown, field: string): string[] | null {
 
 export default function SignupForm() {
   const router = useRouter();
+  const cms = useCmsConfig();
+  const cmsForm = getCmsForm(cms, "parent-registration");
+  const cmsLogo =
+    typeof cms?.branding.logo === "string" && cms.branding.logo
+      ? cms.branding.logo
+      : "/branding/admissionteam-logo.png";
+  const brandName =
+    typeof cms?.branding.brand_name === "string"
+      ? cms.branding.brand_name
+      : "AdmissionTeam";
+  const fieldCopy = (key: string, label: string, placeholder = "") =>
+    getCmsField(cmsForm, key, { label, placeholder, help_text: "", options: [] });
+  const contactMethodLabels = fieldCopy("preferred_contact_method", "How should schools reach you?").options;
   const { register, error, clearError, status } = useAuth();
   const [accountType, setAccountType] = useState<"parent" | null>(null);
 
@@ -114,14 +129,15 @@ export default function SignupForm() {
       <main className="st-register">
         <div className="st-register__wrap">
           <Link className="st-register__brand" href="/">
-            <Image src="/branding/admissionteam-logo.png" alt="AdmissionTeam" width={190} height={66} priority />
+            <Image src={cmsLogo} alt={brandName} width={190} height={66} priority />
           </Link>
           <SignupPromo />
 
           <section className="st-register__card">
             <header className="st-register__head">
               <div>
-                <h1 className="st-register__title">Create Account</h1>
+                <h1 className="st-register__title">{cmsForm?.heading || "Create Account"}</h1>
+                {cmsForm?.description && <p>{cmsForm.description}</p>}
                 <p className="st-register__step">Step 1: Choose your role</p>
               </div>
               <ol className="st-register__dots" aria-label="Registration steps">
@@ -166,14 +182,15 @@ export default function SignupForm() {
     <main className="st-register">
       <div className="st-register__wrap">
         <Link className="st-register__brand" href="/">
-          <Image src="/branding/admissionteam-logo.png" alt="AdmissionTeam" width={190} height={66} priority />
+          <Image src={cmsLogo} alt={brandName} width={190} height={66} priority />
         </Link>
         <SignupPromo />
 
         <section className="st-register__card">
           <header className="st-register__head">
             <div>
-              <h1 className="st-register__title">Create Account</h1>
+              <h1 className="st-register__title">{cmsForm?.heading || "Create Account"}</h1>
+              {cmsForm?.description && <p>{cmsForm.description}</p>}
               <p className="st-register__step">Step 2: Contact Details</p>
             </div>
             <ol className="st-register__dots" aria-label="Registration steps">
@@ -194,13 +211,13 @@ export default function SignupForm() {
 
             <div className="st-form__row">
               <label className="st-field">
-                <span className="st-field__label">First name <em>*</em></span>
+                <span className="st-field__label">{fieldCopy("first_name", "First name").label} <em>*</em></span>
                 <span className="st-field__wrap">
                   <UserRoundPlus size={18} className="st-field__icon" aria-hidden />
                   <input
                     type="text"
                     autoComplete="given-name"
-                    placeholder="Anjali"
+                    placeholder={fieldCopy("first_name", "First name", "Anjali").placeholder}
                     value={form.first_name}
                     onChange={(e) => setField("first_name", e.target.value)}
                     disabled={busy}
@@ -213,13 +230,13 @@ export default function SignupForm() {
               </label>
 
               <label className="st-field">
-                <span className="st-field__label">Last name <em>*</em></span>
+                <span className="st-field__label">{fieldCopy("last_name", "Last name").label} <em>*</em></span>
                 <span className="st-field__wrap">
                   <UserRoundPlus size={18} className="st-field__icon" aria-hidden />
                   <input
                     type="text"
                     autoComplete="family-name"
-                    placeholder="Sharma"
+                    placeholder={fieldCopy("last_name", "Last name", "Sharma").placeholder}
                     value={form.last_name}
                     onChange={(e) => setField("last_name", e.target.value)}
                     disabled={busy}
@@ -233,13 +250,13 @@ export default function SignupForm() {
             </div>
 
             <label className="st-field">
-              <span className="st-field__label">Username <em>*</em></span>
+              <span className="st-field__label">{fieldCopy("username", "Username").label} <em>*</em></span>
               <span className="st-field__wrap">
                 <UserRound size={18} className="st-field__icon" aria-hidden />
                 <input
                   type="text"
                   autoComplete="username"
-                  placeholder="e.g. anjali_sharma82"
+                  placeholder={fieldCopy("username", "Username", "e.g. anjali_sharma82").placeholder}
                   value={form.username}
                   onChange={(e) => setField("username", e.target.value)}
                   disabled={busy}
@@ -252,13 +269,13 @@ export default function SignupForm() {
             </label>
 
             <label className="st-field">
-              <span className="st-field__label">Email address <em>*</em></span>
+              <span className="st-field__label">{fieldCopy("email", "Email address").label} <em>*</em></span>
               <span className="st-field__wrap">
                 <Mail size={18} className="st-field__icon" aria-hidden />
                 <input
                   type="email"
                   autoComplete="email"
-                  placeholder="you@example.com"
+                  placeholder={fieldCopy("email", "Email address", "you@example.com").placeholder}
                   value={form.email}
                   onChange={(e) => setField("email", e.target.value)}
                   disabled={busy}
@@ -271,13 +288,13 @@ export default function SignupForm() {
             </label>
 
             <label className="st-field">
-              <span className="st-field__label">Phone number <em>*</em></span>
+              <span className="st-field__label">{fieldCopy("phone", "Phone number").label} <em>*</em></span>
               <span className="st-field__wrap">
                 <Phone size={18} className="st-field__icon" aria-hidden />
                 <input
                   type="tel"
                   autoComplete="tel"
-                  placeholder="+91 98765 43210"
+                  placeholder={fieldCopy("phone", "Phone number", "+91 98765 43210").placeholder}
                   value={form.phone}
                   onChange={(e) => setField("phone", e.target.value)}
                   onBlur={() => {
@@ -298,13 +315,13 @@ export default function SignupForm() {
 
             <div className="st-form__row">
               <label className="st-field">
-                <span className="st-field__label">Password <em>*</em></span>
+                <span className="st-field__label">{fieldCopy("password", "Password").label} <em>*</em></span>
                 <span className="st-field__wrap">
                   <ShieldCheck size={18} className="st-field__icon" aria-hidden />
                   <input
                     type="password"
                     autoComplete="new-password"
-                    placeholder="At least 8 characters"
+                    placeholder={fieldCopy("password", "Password", "At least 8 characters").placeholder}
                     value={form.password}
                     onChange={(e) => setField("password", e.target.value)}
                     disabled={busy}
@@ -317,13 +334,13 @@ export default function SignupForm() {
               </label>
 
               <label className="st-field">
-                <span className="st-field__label">Confirm password <em>*</em></span>
+                <span className="st-field__label">{fieldCopy("password_confirm", "Confirm password").label} <em>*</em></span>
                 <span className="st-field__wrap">
                   <ShieldCheck size={18} className="st-field__icon" aria-hidden />
                   <input
                     type="password"
                     autoComplete="new-password"
-                    placeholder="Repeat the password"
+                    placeholder={fieldCopy("password_confirm", "Confirm password", "Repeat the password").placeholder}
                     value={form.password_confirm}
                     onChange={(e) => setField("password_confirm", e.target.value)}
                     disabled={busy}
@@ -337,13 +354,13 @@ export default function SignupForm() {
             </div>
 
             <label className="st-field">
-              <span className="st-field__label">Home address</span>
+              <span className="st-field__label">{fieldCopy("address", "Home address").label}</span>
               <span className="st-field__wrap">
                 <Building2 size={18} className="st-field__icon" aria-hidden />
                 <input
                   type="text"
                   autoComplete="street-address"
-                  placeholder="123 Green Park, Dehradun (optional)"
+                  placeholder={fieldCopy("address", "Home address", "123 Green Park, Dehradun (optional)").placeholder}
                   value={form.address}
                   onChange={(e) => setField("address", e.target.value)}
                   disabled={busy}
@@ -353,12 +370,12 @@ export default function SignupForm() {
 
             <div className="st-form__row">
               <label className="st-field">
-                <span className="st-field__label">Occupation</span>
+                <span className="st-field__label">{fieldCopy("occupation", "Occupation").label}</span>
                 <span className="st-field__wrap">
                   <AtSign size={18} className="st-field__icon" aria-hidden />
                   <input
                     type="text"
-                    placeholder="Software Engineer, Doctor, Business Owner (optional)"
+                    placeholder={fieldCopy("occupation", "Occupation", "Software Engineer, Doctor, Business Owner (optional)").placeholder}
                     value={form.occupation}
                     onChange={(e) => setField("occupation", e.target.value)}
                     disabled={busy}
@@ -367,7 +384,7 @@ export default function SignupForm() {
               </label>
 
               <label className="st-field">
-                <span className="st-field__label">How should schools reach you?</span>
+                <span className="st-field__label">{fieldCopy("preferred_contact_method", "How should schools reach you?").label}</span>
                 <span className="st-field__wrap st-field__wrap--select">
                   <select
                     value={form.preferred_contact_method}
@@ -376,9 +393,9 @@ export default function SignupForm() {
                     }
                     disabled={busy}
                   >
-                    <option value="EMAIL">Email</option>
-                    <option value="PHONE">Phone call</option>
-                    <option value="WHATSAPP">WhatsApp message</option>
+                    <option value="EMAIL">{contactMethodLabels[0] || "Email"}</option>
+                    <option value="PHONE">{contactMethodLabels[1] || "Phone call"}</option>
+                    <option value="WHATSAPP">{contactMethodLabels[2] || "WhatsApp message"}</option>
                   </select>
                 </span>
               </label>
@@ -391,7 +408,7 @@ export default function SignupForm() {
               className="st-submit"
               disabled={busy}
             >
-              {busy ? "Creating your account…" : "Continue to Security"}
+              {busy ? "Creating your account…" : cmsForm?.submit_label || "Continue to Security"}
             </button>
 
             <p className="st-register__hint">

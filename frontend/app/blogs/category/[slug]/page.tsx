@@ -12,6 +12,7 @@ import {
 } from "@/lib/blog-listing";
 import { pageMetadata } from "@/lib/seo";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
+import { cmsMetadata } from "@/lib/cms";
 
 type CategoryPageProps = {
   params: { slug: string };
@@ -32,14 +33,15 @@ export async function generateMetadata({ params, searchParams }: CategoryPagePro
   const category = await loadCategory(params.slug);
   const query = parseBlogQuery(searchParams.q);
   if (!category) {
-    return pageMetadata({
+    const fallback = pageMetadata({
       title: "Blog category | AdmissionTeam",
       description: "Articles from AdmissionTeam.",
       path: `/blogs/category/${params.slug}`,
       index: false,
     });
+    return cmsMetadata(`/blogs/category/${params.slug}`, fallback);
   }
-  return pageMetadata({
+  const fallback = pageMetadata({
     title: `${category.name} articles | AdmissionTeam`,
     description: category.description || `Articles about ${category.name} from AdmissionTeam.`,
     path: query
@@ -47,6 +49,9 @@ export async function generateMetadata({ params, searchParams }: CategoryPagePro
       : `/blogs/category/${category.slug}`,
     index: !query,
   });
+  const metadata = await cmsMetadata(`/blogs/category/${category.slug}`, fallback);
+  if (query) metadata.robots = { index: false, follow: true };
+  return metadata;
 }
 
 export default async function BlogCategoryPage({ params, searchParams }: CategoryPageProps) {

@@ -37,6 +37,7 @@ import SchoolReviews from "@/components/SchoolReviews";
 import SchoolFaqList from "@/components/SchoolFaqList";
 import JsonLd from "@/components/JsonLd";
 import { collegeDirectoryPath, collegeProfilePath } from "@/lib/college-urls";
+import { usePageCategory } from "@/components/contact/CategoryContact";
 import { collegeJsonLd } from "@/lib/structured-data";
 import CollegeEnquiryProvider, { useCollegeEnquiry } from "./CollegeEnquiryDialog";
 import { MAX_COMPARED_INSTITUTIONS, useSearchExperience } from "@/lib/search-experience";
@@ -1123,6 +1124,7 @@ export default function CollegeProfile({
   college: CollegeDetail;
   categoryPath?: string;
 }) {
+  usePageCategory(college.categories.includes("ENGINEERING") ? "ENGINEERING_COLLEGE" : "MANAGEMENT_COLLEGE");
   const [profileFaqs, setProfileFaqs] = useState<SchoolFAQListItem[]>([]);
   const [profileFaqError, setProfileFaqError] = useState("");
 

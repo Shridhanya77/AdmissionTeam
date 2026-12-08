@@ -14,6 +14,7 @@ import {
 import { absoluteUrl, pageMetadata } from "@/lib/seo";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
+import { cmsMetadata } from "@/lib/cms";
 import "../guides.css";
 
 type GuidePageProps = { params: { slug: string } };
@@ -43,19 +44,21 @@ async function loadGuide(slug: string): Promise<GuideArticle | null> {
 export async function generateMetadata({ params }: GuidePageProps): Promise<Metadata> {
   const guide = await loadGuide(params.slug);
   if (!guide) {
-    return pageMetadata({
+    const fallback = pageMetadata({
       title: "Guide not found | AdmissionTeam",
       description: guidesIndexDescription,
       path: `/guides/${params.slug}`,
       index: false,
     });
+    return cmsMetadata(`/guides/${params.slug}`, fallback);
   }
-  return pageMetadata({
+  const fallback = pageMetadata({
     title: `${guide.title} | AdmissionTeam`,
     description: guide.summary,
     path: `/guides/${guide.slug}`,
     keywords: [guide.category, guide.title],
   });
+  return cmsMetadata(`/guides/${guide.slug}`, fallback);
 }
 
 function formatUpdated(value: string): string {

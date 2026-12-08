@@ -7,6 +7,8 @@ from .views import (
     BrandingSettingsViewSet,
     ContentVersionViewSet,
     EmailTemplateViewSet,
+    FormConfigurationViewSet,
+    FormFieldConfigurationViewSet,
     FooterSettingsViewSet,
     LegalDocumentViewSet,
     MediaAssetViewSet,
@@ -15,8 +17,17 @@ from .views import (
     PageSectionViewSet,
     PublicConfigViewSet,
     PublicLegalDocumentViewSet,
+    CategoryConfigurationViewSet,
+    ContentFieldViewSet,
+    EmailTemplateVersionViewSet,
+    HomepageBannerViewSet,
     PublicPageViewSet,
+    PublicRedirectViewSet,
+    PublicSEOViewSet,
     SEOSettingsViewSet,
+    SocialLinkViewSet,
+    UrlRedirectViewSet,
+    UrlTemplateViewSet,
     SiteSettingsViewSet,
     WebsitePageViewSet,
 )
@@ -33,13 +44,24 @@ router.register("menu-items", NavigationItemViewSet, basename="cms-menu-item")
 router.register("pages", WebsitePageViewSet, basename="cms-admin-page")
 router.register("public-pages", PublicPageViewSet, basename="cms-public-page")
 router.register("public-legal", PublicLegalDocumentViewSet, basename="cms-public-legal")
+router.register("public-seo", PublicSEOViewSet, basename="cms-public-seo")
 router.register("sections", PageSectionViewSet, basename="cms-section")
 router.register("seo", SEOSettingsViewSet, basename="cms-seo")
 router.register("legal", LegalDocumentViewSet, basename="cms-legal")
 router.register("media", MediaAssetViewSet, basename="cms-media")
 router.register("email-templates", EmailTemplateViewSet, basename="cms-email-template")
+router.register("forms", FormConfigurationViewSet, basename="cms-form")
+router.register("form-fields", FormFieldConfigurationViewSet, basename="cms-form-field")
 router.register("announcements", AnnouncementViewSet, basename="cms-announcement")
 router.register("versions", ContentVersionViewSet, basename="cms-version")
 router.register("audit", AuditLogViewSet, basename="cms-audit")
+router.register("banners", HomepageBannerViewSet, basename="cms-banner")
+router.register("content-fields", ContentFieldViewSet, basename="cms-content-field")
+router.register("categories", CategoryConfigurationViewSet, basename="cms-category")
+router.register("social-links", SocialLinkViewSet, basename="cms-social")
+router.register("url-templates", UrlTemplateViewSet, basename="cms-url-template")
+router.register("redirects", UrlRedirectViewSet, basename="cms-redirect")
+router.register("public-redirects", PublicRedirectViewSet, basename="cms-public-redirect")
+router.register("email-template-versions", EmailTemplateVersionViewSet, basename="cms-email-version")
 
 urlpatterns = [path("", include(router.urls))]

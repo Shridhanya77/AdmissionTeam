@@ -5,10 +5,24 @@ import { faqJsonLd as buildFaqJsonLd } from "@/lib/structured-data";
 import { schools } from "@/lib/api";
 import { schoolSearchPath } from "@/lib/school-urls";
 import { redirect } from "next/navigation";
+import type { Metadata } from "next";
+import { cmsMetadata } from "@/lib/cms";
 
 type HomeProps = {
   searchParams?: { search?: string | string[] };
 };
+
+const homeMetadata: Metadata = {
+  title: "Find the Institution That Shapes Your Future | AdmissionTeam",
+  description:
+    "Discover exceptional boarding schools and colleges. Explore programmes, compare institutions and make confident education decisions.",
+  keywords: ["boarding schools", "engineering colleges", "management colleges", "education"],
+  alternates: { canonical: "/" },
+};
+
+export async function generateMetadata(): Promise<Metadata> {
+  return cmsMetadata("/", homeMetadata);
+}
 
 export default async function Home({ searchParams }: HomeProps) {
   const searchQuery = Array.isArray(searchParams?.search)

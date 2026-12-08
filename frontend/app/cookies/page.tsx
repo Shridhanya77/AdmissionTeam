@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import LegalPage from "@/components/legal/LegalPage";
 import { pageMetadata } from "@/lib/seo";
+import { cmsMetadata } from "@/lib/cms";
 
-export const metadata: Metadata = pageMetadata({
+const fallbackMetadata: Metadata = pageMetadata({
   title: "Cookie Policy | AdmissionTeam",
   description: "How AdmissionTeam uses cookies and similar storage to keep search preferences and measure directory use.",
   path: "/cookies",
 });
+
+export async function generateMetadata(): Promise<Metadata> {
+  return cmsMetadata("/cookies", fallbackMetadata);
+}
 
 export default function CookiesPage() {
   return (

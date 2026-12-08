@@ -217,11 +217,35 @@ def _send(recipient, purpose, code):
         "email_change": "Confirm your new AdmissionTeam email",
     }
     subject = subjects[purpose]
+    minutes = max(int(getattr(settings, "OTP_EXPIRY_SECONDS", 300) // 60), 1)
     text = (
         f"Your AdmissionTeam verification code is {code}. "
-        "It expires in 5 minutes. If you did not request it, ignore this email."
+        f"It expires in {minutes} minutes. If you did not request it, ignore this email."
     )
-    html = f"<p>Your AdmissionTeam verification code is <strong>{code}</strong>.</p><p>It expires in 5 minutes.</p>"
+    html = (
+        f"<p>Your AdmissionTeam verification code is <strong>{code}</strong>.</p>"
+        f"<p>It expires in {minutes} minutes.</p>"
+    )
+    try:
+        from apps.cms.emailing import OTP_TEMPLATE_KEYS, render_email
+        from apps.cms.models import EmailTemplate
+
+        template = EmailTemplate.objects.filter(
+            key=OTP_TEMPLATE_KEYS[purpose],
+            enabled=True,
+        ).first()
+        if template is not None:
+            rendered = render_email(template, {
+                "user_email": recipient,
+                "otp_code": code,
+                "expiry_minutes": minutes,
+                "site_name": "AdmissionTeam",
+            })
+            subject = rendered["subject"]
+            text = rendered["text"]
+            html = rendered["html"]
+    except Exception:
+        logger.exception("CMS OTP template could not be rendered; using the built-in message.")
     delivery = EmailDelivery.objects.create(
         recipient=recipient,
         subject=subject,

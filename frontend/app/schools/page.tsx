@@ -5,6 +5,7 @@ import CategoryListing from "@/components/category/CategoryListing";
 import { fetchAllPages, geography, schools } from "@/lib/api";
 import { pageMetadata } from "@/lib/seo";
 import { toSeoSlug } from "@/lib/seo-slugs";
+import { cmsMetadata } from "@/lib/cms";
 
 type PageProps = {
   searchParams?: Record<string, string | string[] | undefined>;
@@ -14,13 +15,17 @@ function first(value?: string | string[]) {
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
 }
 
-export const metadata: Metadata = pageMetadata({
+const fallbackMetadata: Metadata = pageMetadata({
   title: "Schools in India | AdmissionTeam",
   description: "Explore and compare schools by location, education board, school type, and annual fees.",
   path: "/schools/",
   keywords: ["school directory", "schools in India", "boarding schools", "education boards"],
   image: "/branding/category-boarding.jpg",
 });
+
+export async function generateMetadata(): Promise<Metadata> {
+  return cmsMetadata("/schools", fallbackMetadata);
+}
 
 export default async function SchoolsPage({ searchParams }: PageProps) {
   const stateParam = first(searchParams?.state_slug);

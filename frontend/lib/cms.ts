@@ -1,4 +1,5 @@
 import { apiRequestUrl } from "@/lib/api";
+import type { Metadata } from "next";
 
 export type CmsNavigationItem = {
   id: number;
@@ -19,12 +20,119 @@ export type CmsNavigationMenu = {
   items: CmsNavigationItem[];
 };
 
+export type CmsBanner = {
+  id: number;
+  number: number;
+  internal_name: string;
+  heading: string;
+  subheading: string;
+  description: string;
+  desktop_image: string | null;
+  mobile_image: string | null;
+  background_image: string | null;
+  cta_text: string;
+  cta_url: string;
+  secondary_cta_text: string;
+  secondary_cta_url: string;
+  alt_text: string;
+  display_order: number;
+  audience: string;
+};
+
+export type CmsContentField = {
+  key: string;
+  label: string;
+  value: string;
+  max_chars: number;
+  group: string;
+};
+
+export type CmsCategorySettings = {
+  category: "BOARDING_SCHOOL" | "DAY_SCHOOL" | "ENGINEERING_COLLEGE" | "MANAGEMENT_COLLEGE";
+  display_name: string;
+  title: string;
+  description: string;
+  heading: string;
+  subtitle: string;
+  contact_number: string;
+  whatsapp_number: string;
+  enquiry_email: string;
+  cta_text: string;
+  cta_url: string;
+  is_active: boolean;
+};
+
+export type CmsSocialLink = {
+  id: number;
+  platform: string;
+  url: string;
+  icon: string;
+  display_order: number;
+  open_in_new_tab: boolean;
+};
+
 export type CmsConfig = {
   settings: Record<string, unknown>;
   branding: Record<string, unknown>;
   footer: Record<string, unknown>;
   menus: CmsNavigationMenu[];
   announcements: Array<Record<string, unknown>>;
+  forms: CmsFormConfiguration[];
+  banners?: CmsBanner[];
+  content?: CmsContentField[];
+  categories?: CmsCategorySettings[];
+  social_links?: CmsSocialLink[];
+};
+
+export type CmsFormFieldConfiguration = {
+  key: string;
+  label: string;
+  placeholder: string;
+  help_text: string;
+  options: string[];
+  visible: boolean;
+  sort_order: number;
+};
+
+export type CmsFormConfiguration = {
+  key: string;
+  name: string;
+  heading: string;
+  description: string;
+  submit_label: string;
+  success_message: string;
+  error_message: string;
+  fields: CmsFormFieldConfiguration[];
+};
+
+export function getCmsForm(config: CmsConfig | null, key: string): CmsFormConfiguration | null {
+  return config?.forms?.find((form) => form.key === key) ?? null;
+}
+
+export function getCmsField(
+  form: CmsFormConfiguration | null,
+  key: string,
+  fallback: Pick<CmsFormFieldConfiguration, "label" | "placeholder" | "help_text" | "options">,
+): Pick<CmsFormFieldConfiguration, "label" | "placeholder" | "help_text" | "options"> {
+  const field = form?.fields.find((item) => item.key === key);
+  return {
+    label: field?.label || fallback.label,
+    placeholder: field?.placeholder || fallback.placeholder,
+    help_text: field?.help_text || fallback.help_text,
+    options: field?.options?.length ? field.options : fallback.options,
+  };
+}
+
+export type CmsSeoSettings = {
+  title?: string;
+  description?: string;
+  keywords?: string[];
+  canonical_url?: string;
+  og_title?: string;
+  og_description?: string;
+  og_image?: string;
+  twitter_card?: string;
+  robots?: string;
 };
 
 export async function getPublicCmsConfig(): Promise<CmsConfig> {
@@ -33,4 +141,76 @@ export async function getPublicCmsConfig(): Promise<CmsConfig> {
   });
   if (!response.ok) throw new Error("Website configuration could not be loaded.");
   return response.json();
+}
+
+export async function getPublicRedirect(path: string): Promise<string | null> {
+  const url = apiRequestUrl(`/cms/public-redirects/?path=${encodeURIComponent(path)}`);
+  const response = await fetch(url, { next: { revalidate: 60 } });
+  if (response.status === 404) return null;
+  if (!response.ok) return null;
+  const data = await response.json() as { target?: string };
+  return data.target || null;
+}
+
+export async function getPublicCmsSeo(path: string): Promise<CmsSeoSettings | null> {
+  const url = apiRequestUrl(`/cms/public-seo/?path=${encodeURIComponent(path)}`);
+  const response = await fetch(url, { next: { revalidate: 60 } });
+  if (!response.ok) {
+    throw new Error(`CMS SEO request failed with status ${response.status}.`);
+  }
+  const data: unknown = await response.json();
+  return data && typeof data === "object" && Object.keys(data).length
+    ? data as CmsSeoSettings
+    : null;
+}
+
+export async function cmsMetadata(
+  path: string,
+  fallback: Metadata,
+): Promise<Metadata> {
+  try {
+    const seo = await getPublicCmsSeo(path);
+    if (!seo) return fallback;
+    const metadata: Metadata = { ...fallback };
+    if (seo.title) metadata.title = { absolute: seo.title };
+    if (seo.description) metadata.description = seo.description;
+    if (seo.keywords?.length) metadata.keywords = seo.keywords;
+    if (seo.canonical_url) {
+      metadata.alternates = { ...metadata.alternates, canonical: seo.canonical_url };
+    }
+    if (seo.robots) {
+      const directives = seo.robots.toLowerCase();
+      const fallbackRobots = fallback.robots;
+      const fallbackIndexDisabled =
+        typeof fallbackRobots === "object" &&
+        fallbackRobots !== null &&
+        "index" in fallbackRobots &&
+        fallbackRobots.index === false;
+      metadata.robots = {
+        index: fallbackIndexDisabled ? false : !directives.includes("noindex"),
+        follow: !directives.includes("nofollow"),
+      };
+    }
+    if (seo.og_title || seo.og_description || seo.og_image) {
+      metadata.openGraph = {
+        ...metadata.openGraph,
+        ...(seo.og_title ? { title: seo.og_title } : {}),
+        ...(seo.og_description ? { description: seo.og_description } : {}),
+        ...(seo.og_image ? { images: [{ url: seo.og_image }] } : {}),
+      };
+    }
+    if (seo.twitter_card || seo.og_title || seo.og_description || seo.og_image) {
+      metadata.twitter = {
+        ...metadata.twitter,
+        ...(seo.twitter_card ? { card: seo.twitter_card as "summary" | "summary_large_image" } : {}),
+        ...(seo.og_title ? { title: seo.og_title } : {}),
+        ...(seo.og_description ? { description: seo.og_description } : {}),
+        ...(seo.og_image ? { images: [seo.og_image] } : {}),
+      };
+    }
+    return metadata;
+  } catch (error) {
+    console.error(`CMS SEO could not be loaded for ${path}.`, error);
+    return fallback;
+  }
 }

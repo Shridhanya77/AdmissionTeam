@@ -27,6 +27,8 @@ import {
 import { useAuth } from "@/lib/auth";
 import { isValidEmailAddress, normalizePhoneNumber } from "@/lib/contact-validation";
 import TurnstileWidget from "@/components/TurnstileWidget";
+import { getCmsField, getCmsForm } from "@/lib/cms";
+import { useCmsConfig } from "@/components/CmsConfigProvider";
 
 type FormState = {
   school_name: string;
@@ -78,6 +80,10 @@ function fieldErrors(err: unknown, field: string): string[] | null {
 
 export default function SchoolSignupForm() {
   const router = useRouter();
+  const cms = useCmsConfig();
+  const cmsForm = getCmsForm(cms, "institution-registration");
+  const fieldCopy = (key: string, label: string, placeholder = "") =>
+    getCmsField(cmsForm, key, { label, placeholder, help_text: "", options: [] });
   const { registerSchool, clearError } = useAuth();
 
   const [form, setForm] = useState<FormState>(EMPTY);
@@ -250,10 +256,9 @@ export default function SchoolSignupForm() {
 
       <section className="account-card account-card--wide">
         <span className="section-eyebrow">REGISTER YOUR INSTITUTION</span>
-        <h1>List your {institutionLabel} on AdmissionTeam.</h1>
+        <h1>{cmsForm?.heading || `List your ${institutionLabel} on AdmissionTeam.`}</h1>
         <p className="account-card__intro">
-          Share your institution and administrator details. Our team verifies each
-          profile before it becomes publicly listed.
+          {cmsForm?.description || "Share your institution and administrator details. Our team verifies each profile before it becomes publicly listed."}
         </p>
 
         <form className="account-form account-form--grid" onSubmit={onSubmit} noValidate>
@@ -265,7 +270,7 @@ export default function SchoolSignupForm() {
           )}
 
           <fieldset className="school-signup__choices">
-            <legend>Institution type</legend>
+            <legend>{fieldCopy("institution_type", "Institution type").label}</legend>
             <div className="school-signup__chips">
               {([
                 ["BOARDING_SCHOOL", "Boarding school"],
@@ -288,14 +293,14 @@ export default function SchoolSignupForm() {
           </fieldset>
 
           <label className="field">
-            <span className="field__label">{isBoardingSchool ? "School" : "College"} name <em>*</em></span>
+            <span className="field__label">{fieldCopy("school_name", `${isBoardingSchool ? "School" : "College"} name`).label} <em>*</em></span>
             <span className="field__wrap">
               <Building2 size={18} className="field__icon" aria-hidden />
               <input
                 type="text"
                 value={form.school_name}
                 onChange={(event) => setField("school_name", event.target.value)}
-                placeholder={isBoardingSchool ? "e.g. Doon Public School" : "e.g. National Institute of Technology"}
+                placeholder={fieldCopy("school_name", "Institution name", isBoardingSchool ? "e.g. Doon Public School" : "e.g. National Institute of Technology").placeholder}
                 disabled={submitting}
                 required
               />
@@ -307,14 +312,14 @@ export default function SchoolSignupForm() {
 
           <div className="row-2">
             <label className="field">
-              <span className="field__label">City <em>*</em></span>
+              <span className="field__label">{fieldCopy("city", "City").label} <em>*</em></span>
               <select
                 value={form.city}
                 onChange={(event) => setField("city", event.target.value)}
                 disabled={submitting}
                 required
               >
-                <option value="">Select the institution city</option>
+                <option value="">{fieldCopy("city", "City", "Select the institution city").placeholder}</option>
                 {citiesByState.map(([stateName, stateCities]) => (
                   <optgroup key={stateName} label={stateName}>
                     {stateCities.map((city) => (
@@ -331,14 +336,14 @@ export default function SchoolSignupForm() {
             </label>
 
             <label className="field">
-              <span className="field__label">Pincode</span>
+              <span className="field__label">{fieldCopy("pincode", "Pincode").label}</span>
               <span className="field__wrap">
                 <MapPin size={18} className="field__icon" aria-hidden />
                 <input
                   type="text"
                   value={form.pincode}
                   onChange={(event) => setField("pincode", event.target.value)}
-                  placeholder="e.g. 248001"
+                  placeholder={fieldCopy("pincode", "Pincode", "e.g. 248001").placeholder}
                   disabled={submitting}
                 />
               </span>
@@ -346,14 +351,14 @@ export default function SchoolSignupForm() {
           </div>
 
           <label className="field">
-            <span className="field__label">Campus address <em>*</em></span>
+            <span className="field__label">{fieldCopy("address", "Campus address").label} <em>*</em></span>
             <span className="field__wrap">
               <MapPin size={18} className="field__icon" aria-hidden />
               <input
                 type="text"
                 value={form.address}
                 onChange={(event) => setField("address", event.target.value)}
-                placeholder="Street, area, landmark"
+                placeholder={fieldCopy("address", "Campus address", "Street, area, landmark").placeholder}
                 disabled={submitting}
                 required
               />
@@ -365,27 +370,27 @@ export default function SchoolSignupForm() {
 
           <div className="row-2">
             <label className="field">
-              <span className="field__label">{isBoardingSchool ? "School" : "College"} phone</span>
+              <span className="field__label">{fieldCopy("school_phone", `${isBoardingSchool ? "School" : "College"} phone`).label}</span>
               <span className="field__wrap">
                 <Phone size={18} className="field__icon" aria-hidden />
                 <input
                   type="tel"
                   value={form.school_phone}
                   onChange={(event) => setField("school_phone", event.target.value)}
-                  placeholder="+91 135 123 4567"
+                  placeholder={fieldCopy("school_phone", "Institution phone", "+91 135 123 4567").placeholder}
                   disabled={submitting}
                 />
               </span>
             </label>
             <label className="field">
-              <span className="field__label">{isBoardingSchool ? "School" : "College"} email</span>
+              <span className="field__label">{fieldCopy("school_email", `${isBoardingSchool ? "School" : "College"} email`).label}</span>
               <span className="field__wrap">
                 <Mail size={18} className="field__icon" aria-hidden />
                 <input
                   type="email"
                   value={form.school_email}
                   onChange={(event) => setField("school_email", event.target.value)}
-                  placeholder="admissions@school.edu.in"
+                  placeholder={fieldCopy("school_email", "Institution email", "admissions@school.edu.in").placeholder}
                   disabled={submitting}
                 />
               </span>
@@ -393,7 +398,7 @@ export default function SchoolSignupForm() {
           </div>
 
           <label className="field">
-            <span className="field__label">Established year</span>
+            <span className="field__label">{fieldCopy("established_year", "Established year").label}</span>
             <span className="field__wrap">
               <GraduationCap size={18} className="field__icon" aria-hidden />
               <input
@@ -402,14 +407,14 @@ export default function SchoolSignupForm() {
                 max={2100}
                 value={form.established_year}
                 onChange={(event) => setField("established_year", event.target.value)}
-                placeholder="e.g. 1985"
+                placeholder={fieldCopy("established_year", "Established year", "e.g. 1985").placeholder}
                 disabled={submitting}
               />
             </span>
           </label>
 
           {isBoardingSchool && <fieldset className="school-signup__choices">
-            <legend>Education boards offered</legend>
+            <legend>{fieldCopy("boards", "Education boards offered").label}</legend>
             <div className="school-signup__chips">
               {boards.map((board) => (
                 <label className="school-signup__chip" key={board.board_id}>
@@ -429,7 +434,7 @@ export default function SchoolSignupForm() {
           </fieldset>}
 
           {isBoardingSchool && <fieldset className="school-signup__choices">
-            <legend>School types</legend>
+            <legend>{fieldCopy("school_types", "School types").label}</legend>
             <div className="school-signup__chips">
               {schoolTypes.map((type) => (
                 <label className="school-signup__chip" key={type.school_type_id}>
@@ -454,14 +459,14 @@ export default function SchoolSignupForm() {
 
           <div className="row-2">
             <label className="field">
-              <span className="field__label">Administrator contact <em>*</em></span>
+              <span className="field__label">{fieldCopy("contact_full_name", "Administrator contact").label} <em>*</em></span>
               <span className="field__wrap">
                 <UserRound size={18} className="field__icon" aria-hidden />
                 <input
                   type="text"
                   value={form.contact_full_name}
                   onChange={(event) => setField("contact_full_name", event.target.value)}
-                  placeholder="e.g. Rakesh Menon"
+                  placeholder={fieldCopy("contact_full_name", "Administrator contact", "e.g. Rakesh Menon").placeholder}
                   disabled={submitting}
                   required
                 />
@@ -471,14 +476,14 @@ export default function SchoolSignupForm() {
               ))}
             </label>
             <label className="field">
-              <span className="field__label">Designation</span>
+              <span className="field__label">{fieldCopy("designation", "Designation").label}</span>
               <span className="field__wrap">
                 <AtSign size={18} className="field__icon" aria-hidden />
                 <input
                   type="text"
                   value={form.designation}
                   onChange={(event) => setField("designation", event.target.value)}
-                  placeholder="Principal, Admissions Officer"
+                  placeholder={fieldCopy("designation", "Designation", "Principal, Admissions Officer").placeholder}
                   disabled={submitting}
                 />
               </span>
@@ -487,7 +492,7 @@ export default function SchoolSignupForm() {
 
           <div className="row-2">
             <label className="field">
-              <span className="field__label">Login username <em>*</em></span>
+              <span className="field__label">{fieldCopy("username", "Login username").label} <em>*</em></span>
               <span className="field__wrap">
                 <UserRound size={18} className="field__icon" aria-hidden />
                 <input
@@ -495,7 +500,7 @@ export default function SchoolSignupForm() {
                   autoComplete="username"
                   value={form.username}
                   onChange={(event) => setField("username", event.target.value)}
-                  placeholder="e.g. doonpublic_admin"
+                  placeholder={fieldCopy("username", "Login username", "e.g. doonpublic_admin").placeholder}
                   disabled={submitting}
                   required
                 />
@@ -505,7 +510,7 @@ export default function SchoolSignupForm() {
               ))}
             </label>
             <label className="field">
-              <span className="field__label">Login phone <em>*</em></span>
+              <span className="field__label">{fieldCopy("phone", "Login phone").label} <em>*</em></span>
               <span className="field__wrap">
                 <Phone size={18} className="field__icon" aria-hidden />
                 <input
@@ -513,7 +518,7 @@ export default function SchoolSignupForm() {
                   autoComplete="tel"
                   value={form.phone}
                   onChange={(event) => setField("phone", event.target.value)}
-                  placeholder="+91 98765 43210"
+                  placeholder={fieldCopy("phone", "Login phone", "+91 98765 43210").placeholder}
                   disabled={submitting}
                   required
                 />
@@ -525,7 +530,7 @@ export default function SchoolSignupForm() {
           </div>
 
           <label className="field">
-            <span className="field__label">Login email <em>*</em></span>
+            <span className="field__label">{fieldCopy("email", "Login email").label} <em>*</em></span>
             <span className="field__wrap">
               <Mail size={18} className="field__icon" aria-hidden />
               <input
@@ -533,7 +538,7 @@ export default function SchoolSignupForm() {
                 autoComplete="email"
                 value={form.email}
                 onChange={(event) => setField("email", event.target.value)}
-                placeholder="admissions@school.edu.in"
+                placeholder={fieldCopy("email", "Login email", "admissions@school.edu.in").placeholder}
                 disabled={submitting}
                 required
               />
@@ -545,7 +550,7 @@ export default function SchoolSignupForm() {
 
           <div className="row-2">
             <label className="field">
-              <span className="field__label">Password <em>*</em></span>
+              <span className="field__label">{fieldCopy("password", "Password").label} <em>*</em></span>
               <span className="field__wrap">
                 <ShieldCheck size={18} className="field__icon" aria-hidden />
                 <input
@@ -553,7 +558,7 @@ export default function SchoolSignupForm() {
                   autoComplete="new-password"
                   value={form.password}
                   onChange={(event) => setField("password", event.target.value)}
-                  placeholder="At least 8 characters"
+                  placeholder={fieldCopy("password", "Password", "At least 8 characters").placeholder}
                   disabled={submitting}
                   required
                 />
@@ -563,7 +568,7 @@ export default function SchoolSignupForm() {
               ))}
             </label>
             <label className="field">
-              <span className="field__label">Confirm password <em>*</em></span>
+              <span className="field__label">{fieldCopy("password_confirm", "Confirm password").label} <em>*</em></span>
               <span className="field__wrap">
                 <ShieldCheck size={18} className="field__icon" aria-hidden />
                 <input
@@ -571,7 +576,7 @@ export default function SchoolSignupForm() {
                   autoComplete="new-password"
                   value={form.password_confirm}
                   onChange={(event) => setField("password_confirm", event.target.value)}
-                  placeholder="Repeat the password"
+                  placeholder={fieldCopy("password_confirm", "Confirm password", "Repeat the password").placeholder}
                   disabled={submitting}
                   required
                 />
@@ -586,7 +591,7 @@ export default function SchoolSignupForm() {
 
           <button type="submit" className="primary-button" disabled={submitting}>
             <ShieldCheck size={16} />
-            {submitting ? "Submitting registration…" : `Register ${institutionLabel} for verification`}
+            {submitting ? "Submitting registration…" : cmsForm?.submit_label || `Register ${institutionLabel} for verification`}
           </button>
 
           <p className="account-card__hint">

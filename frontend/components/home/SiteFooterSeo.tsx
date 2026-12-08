@@ -362,6 +362,20 @@ export default function SiteFooterSeo({
       </nav>
 
       {/* Legal */}
+      {cms?.social_links?.length ? (
+        <nav className="seo-footer__legal" aria-label="Social media">
+          <ul className="flex flex-wrap gap-4">
+            {cms.social_links.map((link) => (
+              <li key={link.id}>
+                <a href={link.url} target={link.open_in_new_tab ? "_blank" : undefined} rel={link.open_in_new_tab ? "noreferrer" : undefined}>
+                  {link.platform}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
+
       <div className="seo-footer__legal">
         <p>
           {typeof cms?.footer.copyright_text === "string" && cms.footer.copyright_text
