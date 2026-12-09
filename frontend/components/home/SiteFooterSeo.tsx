@@ -16,6 +16,7 @@ import { collegeDirectoryPath } from "@/lib/college-urls";
 import { toSeoSlug } from "@/lib/seo-slugs";
 import { SITE_EMAIL, SITE_NAME } from "@/lib/site";
 import { useCmsConfig } from "@/components/CmsConfigProvider";
+import { useCmsText } from "@/components/contact/CategoryContact";
 
 type Props = {
   cities?: CityListItem[];
@@ -62,6 +63,11 @@ export default function SiteFooterSeo({
   showCallbackDock = true,
 }: Props) {
   const cms = useCmsConfig();
+  const exploreHeading = useCmsText("footer-explore-heading", "Explore");
+  const coursesHeading = useCmsText("footer-courses-heading", "Colleges by course");
+  const institutionsHeading = useCmsText("footer-institutions-heading", "For institutions");
+  const helpHeading = useCmsText("footer-help-heading", "Help & resources");
+  const callbackLabel = useCmsText("footer-callback", "Request a Callback");
   const [callbackOpen, setCallbackOpen] = useState(false);
   const [openPanels, setOpenPanels] = useState<Record<string, boolean>>({});
 
@@ -281,7 +287,9 @@ export default function SiteFooterSeo({
               unoptimized
             />
             <p className="footer-brand__tagline">
-              {typeof cms?.branding.brand_tagline === "string" && cms.branding.brand_tagline
+              {typeof cms?.footer.company_description === "string" && cms.footer.company_description
+                ? cms.footer.company_description
+                : typeof cms?.branding.brand_tagline === "string" && cms.branding.brand_tagline
                 ? cms.branding.brand_tagline
                 : "Helping learners discover schools and colleges across India"}
             </p>
@@ -301,7 +309,7 @@ export default function SiteFooterSeo({
 
       <nav className="footer-quick-links" aria-label="Popular AdmissionTeam destinations">
         <section>
-          <h2>Explore</h2>
+          <h2>{exploreHeading}</h2>
           <ul>
             <li><Link href="/schools/">Schools</Link></li>
             <li><Link href={collegeDirectoryPath("ENGINEERING")}>Engineering colleges</Link></li>
@@ -309,14 +317,14 @@ export default function SiteFooterSeo({
           </ul>
         </section>
         <section>
-          <h2>Colleges by course</h2>
+          <h2>{coursesHeading}</h2>
           <ul>
             <li><Link href={collegeDirectoryPath("ENGINEERING")}>Engineering colleges</Link></li>
             <li><Link href={collegeDirectoryPath("MANAGEMENT")}>Management colleges</Link></li>
           </ul>
         </section>
         <section>
-          <h2>For institutions</h2>
+          <h2>{institutionsHeading}</h2>
           <ul>
             <li><Link href="/signup/school/">Register your institution</Link></li>
             <li><Link href="/login/?next=%2Fdashboard%2Fschool%2F">Institution login</Link></li>
@@ -324,7 +332,7 @@ export default function SiteFooterSeo({
           </ul>
         </section>
         <section>
-          <h2>Help & resources</h2>
+          <h2>{helpHeading}</h2>
           <ul>
             <li><Link href="/about/">About us</Link></li>
             <li><Link href="/counselling/">Admission counselling</Link></li>
@@ -395,7 +403,7 @@ export default function SiteFooterSeo({
         <>
           <div className="callback-dock">
             <button type="button" className="callback-dock__action" onClick={() => setCallbackOpen(true)}>
-              Request a Callback
+              {callbackLabel}
             </button>
           </div>
           <CallbackRequestModal isOpen={callbackOpen} onClose={() => setCallbackOpen(false)} />

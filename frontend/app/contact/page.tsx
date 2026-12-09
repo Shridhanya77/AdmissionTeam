@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { pageMetadata } from "@/lib/seo";
 import ContactForm from "@/components/contact/ContactForm";
 import { cmsMetadata } from "@/lib/cms";
+import ManagedCmsText from "@/components/contact/ManagedCmsText";
 
 const fallbackMetadata: Metadata = pageMetadata({
   title: "Contact AdmissionTeam | Get in Touch",
@@ -26,12 +27,9 @@ export default function ContactPage() {
       </nav>
 
       <section className="st-contact__hero">
-        <span className="st-contact__eyebrow">GET IN TOUCH</span>
-        <h1 className="st-contact__heading">Contact AdmissionTeam</h1>
-        <p className="st-contact__subheading">
-          Have questions about colleges or want to list your institution? Select your profile type below
-          and submit your details.
-        </p>
+        <ManagedCmsText fieldKey="contact-eyebrow" fallback="GET IN TOUCH" as="span" className="st-contact__eyebrow" />
+        <ManagedCmsText fieldKey="contact-heading" fallback="Contact AdmissionTeam" as="h1" className="st-contact__heading" />
+        <ManagedCmsText fieldKey="contact-description" fallback="Have questions about colleges or want to list your institution? Select your profile type below and submit your details." as="p" className="st-contact__subheading" />
       </section>
 
       <Suspense fallback={<p className="account-loading">Loading contact form…</p>}>

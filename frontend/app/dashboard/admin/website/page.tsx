@@ -56,6 +56,10 @@ const CONTENT_GROUPS: Record<string, string> = {
   category: "Listing pages",
   locations: "City and state pages",
   details: "Institution detail pages",
+  about: "About page",
+  contact: "Contact page",
+  counselling: "Counselling",
+  footer: "Footer",
 };
 
 function rows<T>(value: CmsList<T>): T[] {
@@ -881,7 +885,7 @@ export default function WebsiteSettingsPage() {
 
           {tab === "locations" && (
             <div className="ws-layout">
-              {groupedFields.filter(([group]) => group === "locations" || group === "details").map(([group, fields]) => (
+              {groupedFields.filter(([group]) => !["homepage", "category"].includes(group)).map(([group, fields]) => (
                 <DashboardPanel key={group} title={CONTENT_GROUPS[group] || group} subtitle="These are shared template headings. Dynamic institution, city, and state names remain supplied by their records.">
                   <div className="ws-grid">
                     {fields.map((field) => (

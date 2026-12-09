@@ -214,19 +214,157 @@ CONTENT_REGISTRY = {
         "default": "Quick facts",
         "max_chars": 40,
     },
+    "about-eyebrow": {
+        "label": "About page eyebrow",
+        "group": "about",
+        "default": "About AdmissionTeam",
+        "max_chars": 40,
+    },
+    "about-heading": {
+        "label": "About page heading",
+        "group": "about",
+        "default": "A clearer way to choose an institution.",
+        "max_chars": 70,
+    },
+    "about-description": {
+        "label": "About page description",
+        "group": "about",
+        "default": "AdmissionTeam brings boarding schools, engineering colleges, and management colleges into one directory, so families can explore published profiles before they enquire.",
+        "max_chars": 220,
+    },
+    "about-cta": {
+        "label": "About page button",
+        "group": "about",
+        "default": "Explore institutions",
+        "max_chars": 25,
+    },
+    "contact-eyebrow": {
+        "label": "Contact page eyebrow",
+        "group": "contact",
+        "default": "GET IN TOUCH",
+        "max_chars": 30,
+    },
+    "contact-heading": {
+        "label": "Contact page heading",
+        "group": "contact",
+        "default": "Contact AdmissionTeam",
+        "max_chars": 50,
+    },
+    "contact-description": {
+        "label": "Contact page description",
+        "group": "contact",
+        "default": "Have questions about colleges or want to list your institution? Select your profile type below and submit your details.",
+        "max_chars": 180,
+    },
+    "counselling-page-heading": {
+        "label": "Counselling page heading",
+        "group": "counselling",
+        "default": "Admission & counselling forms",
+        "max_chars": 60,
+    },
+    "counselling-page-description": {
+        "label": "Counselling page description",
+        "group": "counselling",
+        "default": "Choose admission guidance, course or college selection support, or send an enquiry to a school or college.",
+        "max_chars": 180,
+    },
+    "counselling-school-heading": {
+        "label": "Homepage school counselling heading",
+        "group": "counselling",
+        "default": "Find a clear next step for school.",
+        "max_chars": 60,
+    },
+    "counselling-college-heading": {
+        "label": "Homepage college counselling heading",
+        "group": "counselling",
+        "default": "Find a clear next step for college.",
+        "max_chars": 60,
+    },
+    "footer-explore-heading": {
+        "label": "Footer explore heading",
+        "group": "footer",
+        "default": "Explore",
+        "max_chars": 35,
+    },
+    "footer-courses-heading": {
+        "label": "Footer courses heading",
+        "group": "footer",
+        "default": "Colleges by course",
+        "max_chars": 35,
+    },
+    "footer-institutions-heading": {
+        "label": "Footer institutions heading",
+        "group": "footer",
+        "default": "For institutions",
+        "max_chars": 35,
+    },
+    "footer-help-heading": {
+        "label": "Footer help heading",
+        "group": "footer",
+        "default": "Help & resources",
+        "max_chars": 35,
+    },
+    "footer-callback": {
+        "label": "Footer callback button",
+        "group": "footer",
+        "default": "Request a Callback",
+        "max_chars": 25,
+    },
 }
+
+NAV_ITEMS = [
+    {"key": "nav-explore", "label": "Explore", "url": "/schools/", "parent": None, "order": 10},
+    {"key": "nav-explore-schools", "label": "Search All Schools", "url": "/schools/", "parent": "nav-explore", "order": 11},
+    {"key": "nav-explore-engineering", "label": "Search Engineering Colleges", "url": "/colleges/engineering/", "parent": "nav-explore", "order": 12},
+    {"key": "nav-explore-management", "label": "Search Management Colleges", "url": "/colleges/management/", "parent": "nav-explore", "order": 13},
+    {"key": "nav-explore-colleges", "label": "Explore All Colleges", "url": "/colleges/", "parent": "nav-explore", "order": 14},
+    {"key": "nav-explore-directories", "label": "College directories", "url": "/colleges/", "parent": "nav-explore", "order": 15},
+    {"key": "nav-directory-engineering", "label": "Engineering colleges", "url": "/colleges/engineering/", "parent": "nav-explore", "order": 16},
+    {"key": "nav-directory-management", "label": "Management colleges", "url": "/colleges/management/", "parent": "nav-explore", "order": 17},
+    {"key": "nav-browse-colleges", "label": "Browse all colleges", "url": "/colleges/", "parent": "nav-explore", "order": 18},
+    {"key": "nav-all-cities", "label": "View All Cities", "url": "/cities/", "parent": "nav-explore", "order": 19},
+    {"key": "nav-institutions", "label": "For Institutions", "url": "/signup/school/", "parent": None, "order": 20},
+    {"key": "nav-list-school", "label": "List Your Boarding School", "url": "/signup/school/", "parent": "nav-institutions", "order": 21},
+    {"key": "nav-school-registration", "label": "School Registration", "url": "/signup/school/", "parent": "nav-institutions", "order": 22},
+    {"key": "nav-list-engineering", "label": "List Your Engineering College", "url": "/signup/school/?type=ENGINEERING_COLLEGE", "parent": "nav-institutions", "order": 23},
+    {"key": "nav-list-management", "label": "List Your Management College", "url": "/signup/school/?type=MANAGEMENT_COLLEGE", "parent": "nav-institutions", "order": 24},
+    {"key": "nav-college-registration", "label": "College Registration", "url": "/signup/school/", "parent": "nav-institutions", "order": 25},
+    {"key": "nav-advertise", "label": "Advertise With Us", "url": "/contact/", "parent": "nav-institutions", "order": 26},
+    {"key": "nav-featured", "label": "Featured Institution Promotion", "url": "/contact/", "parent": "nav-institutions", "order": 27},
+    {"key": "nav-contact-team", "label": "Contact AdmissionTeam", "url": "/contact/", "parent": "nav-institutions", "order": 28},
+    {"key": "nav-get-listed", "label": "Get listed", "url": "/signup/school/", "parent": "nav-institutions", "order": 29},
+    {"key": "nav-counselling", "label": "Counselling", "url": "/counselling/", "parent": None, "order": 30},
+    {"key": "nav-counsel-engineering", "label": "Engineering Admission Counselling", "url": "/counselling/?topic=engineering", "parent": "nav-counselling", "order": 31},
+    {"key": "nav-counsel-management", "label": "Management Admission Counselling", "url": "/counselling/?topic=management", "parent": "nav-counselling", "order": 32},
+    {"key": "nav-counsel-course", "label": "Course Selection Guidance", "url": "/counselling/?topic=course-selection", "parent": "nav-counselling", "order": 33},
+    {"key": "nav-counsel-college", "label": "College Selection Assistance", "url": "/counselling/?topic=college-selection", "parent": "nav-counselling", "order": 34},
+    {"key": "nav-counsel-enquiry", "label": "Admission Enquiry", "url": "/counselling/?topic=enquiry", "parent": "nav-counselling", "order": 35},
+    {"key": "nav-counsel-request", "label": "Request Counselling", "url": "/counselling/", "parent": "nav-counselling", "order": 36},
+    {"key": "nav-login", "label": "Login", "url": "/login/", "parent": None, "order": 40},
+    {"key": "nav-signup", "label": "Sign Up", "url": "/signup/", "parent": None, "order": 41},
+]
 
 PAGE_GROUPS = {
     "homepage": ["homepage"],
     "listings": ["category"],
     "locations": ["locations", "details"],
+    "about": ["about"],
+    "contact": ["contact"],
+    "counselling": ["counselling"],
+    "footer": ["footer"],
 }
 
 SECTION_STYLES = {
-    "homepage-hero": {
-        "label": "Homepage hero",
-        "page": "homepage",
-    },
+    "homepage-hero": {"label": "Homepage hero", "page": "homepage"},
+    "homepage-banners": {"label": "Homepage banners", "page": "homepage"},
+    "homepage-categories": {"label": "Homepage categories", "page": "homepage"},
+    "homepage-trust": {"label": "Homepage trust", "page": "homepage"},
+    "homepage-places": {"label": "Homepage places", "page": "homepage"},
+    "homepage-discovery": {"label": "Homepage discovery", "page": "homepage"},
+    "homepage-compare": {"label": "Homepage compare", "page": "homepage"},
+    "homepage-counselling": {"label": "Homepage counselling", "page": "homepage"},
+    "homepage-reviews": {"label": "Homepage reviews", "page": "homepage"},
+    "homepage-faqs": {"label": "Homepage FAQs", "page": "homepage"},
 }
 
 SECTION_STYLE_FIELDS = (
@@ -264,7 +402,7 @@ def sync_managed_defaults():
     Override text is left untouched, including when a default string changes
     in a later release.
     """
-    from .models import ContentField, SectionAppearance
+    from .models import ContentField, NavigationItem, NavigationMenu, SectionAppearance
 
     for key, spec in CONTENT_REGISTRY.items():
         ContentField.objects.get_or_create(
@@ -285,5 +423,39 @@ def sync_managed_defaults():
     for key, spec in SECTION_STYLES.items():
         SectionAppearance.objects.get_or_create(
             key=key,
-            defaults={"label": spec["label"], "page": spec["page"]},
+            defaults={"label": spec["label"], "page": spec["page"], "is_enabled": True},
+        )
+    menu, _created = NavigationMenu.objects.get_or_create(
+        name="Primary",
+        location="header",
+        defaults={"enabled": True, "sort_order": 0},
+    )
+    saved = {}
+    for spec in NAV_ITEMS:
+        if spec["parent"]:
+            continue
+        item, _created = NavigationItem.objects.get_or_create(
+            item_key=spec["key"],
+            defaults={
+                "menu": menu,
+                "label": spec["label"],
+                "url": spec["url"],
+                "sort_order": spec["order"],
+                "enabled": True,
+            },
+        )
+        saved[spec["key"]] = item
+    for spec in NAV_ITEMS:
+        if not spec["parent"]:
+            continue
+        NavigationItem.objects.get_or_create(
+            item_key=spec["key"],
+            defaults={
+                "menu": menu,
+                "parent": saved[spec["parent"]],
+                "label": spec["label"],
+                "url": spec["url"],
+                "sort_order": spec["order"],
+                "enabled": True,
+            },
         )

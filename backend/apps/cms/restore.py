@@ -23,6 +23,9 @@ def _clear_sections(queryset):
             if getattr(section, name):
                 setattr(section, name, "")
                 changed = True
+        if not section.is_enabled:
+            section.is_enabled = True
+            changed = True
         if changed:
             section.save()
             restored += 1

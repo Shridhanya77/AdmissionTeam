@@ -15,7 +15,7 @@ from .models import (
     UrlRedirect,
 )
 
-PUBLIC_CONFIG_CACHE_KEY = "cms:public-config:v2"
+PUBLIC_CONFIG_CACHE_KEY = "cms:public-config:v3"
 
 
 def invalidate_public_config(**kwargs):

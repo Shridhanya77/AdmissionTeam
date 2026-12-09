@@ -151,6 +151,7 @@ class NavigationItem(models.Model):
     external = models.BooleanField(default=False)
     enabled = models.BooleanField(default=True)
     sort_order = models.PositiveIntegerField(default=0)
+    item_key = models.SlugField(max_length=80, unique=True, null=True, blank=True)
 
     class Meta:
         ordering = ["sort_order", "label"]
@@ -605,6 +606,7 @@ class SectionAppearance(models.Model):
     button_hover_background = models.CharField(max_length=7, blank=True)
     button_hover_text = models.CharField(max_length=7, blank=True)
     overlay_color = models.CharField(max_length=7, blank=True)
+    is_enabled = models.BooleanField(default=True)
 
     class Meta:
         ordering = ["page", "label"]

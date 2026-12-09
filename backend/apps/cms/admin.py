@@ -48,6 +48,11 @@ class SuperAdminOnlyAdmin(ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return self.has_module_permission(request)
 
+    def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
+        context["show_save_and_add_another"] = False
+        context["show_save_and_continue"] = True
+        return super().render_change_form(request, context, add, change, form_url, obj)
+
 
 @admin.register(SiteSettings)
 class SiteSettingsAdmin(SuperAdminOnlyAdmin):
@@ -132,7 +137,7 @@ class LimitCountingAdmin:
 class NavigationItemInline(LimitCountingAdmin, admin.TabularInline):
     model = NavigationItem
     extra = 1
-    fields = ("parent", "label", "url", "external", "enabled", "sort_order")
+    fields = ("item_key", "parent", "label", "url", "external", "enabled", "sort_order")
 
 
 @admin.register(NavigationMenu)
@@ -279,7 +284,7 @@ class ContentFieldAdmin(LimitCountingAdmin, SuperAdminOnlyAdmin):
 
 @admin.register(SectionAppearance)
 class SectionAppearanceAdmin(SuperAdminOnlyAdmin):
-    list_display = ("label", "page", "key")
+    list_display = ("label", "page", "key", "is_enabled")
     readonly_fields = ("key", "label", "page")
     actions = ("restore_selected_styles",)
 

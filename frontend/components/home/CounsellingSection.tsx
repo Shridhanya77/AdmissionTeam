@@ -21,6 +21,7 @@ import CounsellingLocationMultiSelect from "@/components/home/CounsellingLocatio
 import { gradeSelectOptions } from "@/lib/grade-labels";
 import TurnstileWidget from "@/components/TurnstileWidget";
 import { useToast } from "@/components/ui/Toast";
+import { useCmsText } from "@/components/contact/CategoryContact";
 
 type CounsellingTrack = "SCHOOL" | "ENGINEERING" | "MANAGEMENT";
 type CounsellingTopic =
@@ -56,6 +57,13 @@ type InstitutionOption = {
 };
 
 export default function CounsellingSection({ variant = "home" }: { variant?: "home" | "page" }) {
+  const pageHeading = useCmsText("counselling-page-heading", "Admission & counselling forms");
+  const pageDescription = useCmsText(
+    "counselling-page-description",
+    "Choose admission guidance, course or college selection support, or send an enquiry to a school or college.",
+  );
+  const schoolHeading = useCmsText("counselling-school-heading", "Find a clear next step for school.");
+  const collegeHeading = useCmsText("counselling-college-heading", "Find a clear next step for college.");
   const { toast } = useToast();
   const [track, setTrack] = useState<CounsellingTrack>("SCHOOL");
   const [topic, setTopic] = useState<CounsellingTopic>("general");
@@ -306,15 +314,15 @@ export default function CounsellingSection({ variant = "home" }: { variant?: "ho
         <div className="section-eyebrow">ADMISSIONTEAM · FREE GUIDANCE</div>
         <h2>
           {variant === "page"
-            ? "Admission & counselling forms"
+            ? pageHeading
             : track === "SCHOOL"
-            ? "Find a clear next step for school."
-            : "Find a clear next step for college."}
+            ? schoolHeading
+            : collegeHeading}
         </h2>
         <p>
           {variant === "page"
-            ? "Choose admission guidance, course or college selection support, or send an enquiry to a school or college."
-            : "Choose what you&apos;re exploring and where. Our counsellor will follow up with relevant guidance."}
+            ? pageDescription
+            : "Choose what you're exploring and where. Our counsellor will follow up with relevant guidance."}
         </p>
       </div>
 

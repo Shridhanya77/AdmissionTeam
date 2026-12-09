@@ -5,7 +5,7 @@ from rest_framework.test import APITestCase
 from apps.users.models import User
 
 from .emailing import render_email, validate_template_text
-from .models import CategoryConfiguration, ContentField, EmailTemplate, HomepageBanner, SEOSettings, UrlRedirect, UrlTemplate
+from .models import CategoryConfiguration, ContentField, EmailTemplate, HomepageBanner, NavigationItem, SectionAppearance, SEOSettings, UrlRedirect, UrlTemplate
 
 
 class PublicSEOViewTests(APITestCase):
@@ -311,3 +311,36 @@ class WebsiteControlTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 403)
+
+    def test_navigation_label_change_is_public_and_section_can_be_hidden(self):
+        self.client.force_authenticate(self.admin)
+        item = NavigationItem.objects.get(item_key="nav-explore")
+        updated = self.client.patch(
+            reverse("cms:cms-menu-item-detail", args=[item.pk]),
+            {"label": "Discover"},
+            format="json",
+        )
+        self.assertEqual(updated.status_code, 200, updated.data)
+        cache.clear()
+        public = self.client.get(reverse("cms:cms-config-list"))
+        labels = [
+            entry["label"]
+            for menu in public.data["menus"]
+            for entry in menu["items"]
+            if entry["item_key"] == "nav-explore"
+        ]
+        self.assertEqual(labels, ["Discover"])
+
+        section = SectionAppearance.objects.get(key="homepage-banners")
+        hidden = self.client.patch(
+            reverse("cms:cms-section-style-detail", args=[section.pk]),
+            {"is_enabled": False},
+            format="json",
+        )
+        self.assertEqual(hidden.status_code, 200, hidden.data)
+        cache.clear()
+        public = self.client.get(reverse("cms:cms-config-list"))
+        banners = next(item for item in public.data["section_styles"] if item["key"] == "homepage-banners")
+        self.assertIs(banners["is_enabled"], False)
+        hero = next(item for item in public.data["section_styles"] if item["key"] == "homepage-hero")
+        self.assertIs(hero["is_enabled"], True)

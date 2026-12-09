@@ -9,6 +9,7 @@ export type CmsNavigationItem = {
   external: boolean;
   enabled: boolean;
   sort_order: number;
+  item_key?: string | null;
 };
 
 export type CmsNavigationMenu = {
@@ -62,6 +63,7 @@ export type CmsSectionStyle = {
   button_hover_background: string;
   button_hover_text: string;
   overlay_color: string;
+  is_enabled?: boolean;
 };
 
 export type CmsCategorySettings = {

@@ -93,3 +93,10 @@ export function useCmsText(key: string, fallback: string) {
   if (!field?.value) return fallback;
   return field.value;
 }
+
+export function useSectionEnabled(key: string) {
+  const cms = useCmsConfig();
+  const section = cms?.section_styles?.find((item) => item.key === key);
+  if (!section || section.is_enabled === undefined) return true;
+  return section.is_enabled;
+}

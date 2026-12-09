@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, Compass, GraduationCap, SearchCheck } from "lucide-react";
 import { pageMetadata } from "@/lib/seo";
 import { cmsMetadata } from "@/lib/cms";
+import ManagedCmsText from "@/components/contact/ManagedCmsText";
 
 const fallbackMetadata: Metadata = pageMetadata({
   title: "About AdmissionTeam",
@@ -45,15 +46,11 @@ export default function AboutPage() {
         <span aria-current="page">About Us</span>
       </nav>
       <section className="info-page__hero">
-        <span className="info-page__eyebrow">About AdmissionTeam</span>
-        <h1>A clearer way to choose an institution.</h1>
-        <p>
-          AdmissionTeam brings boarding schools, engineering colleges, and
-          management colleges into one directory, so families can explore
-          published profiles before they enquire.
-        </p>
+        <ManagedCmsText fieldKey="about-eyebrow" fallback="About AdmissionTeam" as="span" className="info-page__eyebrow" />
+        <ManagedCmsText fieldKey="about-heading" fallback="A clearer way to choose an institution." as="h1" />
+        <ManagedCmsText fieldKey="about-description" fallback="AdmissionTeam brings boarding schools, engineering colleges, and management colleges into one directory, so families can explore published profiles before they enquire." as="p" />
         <Link className="info-page__primary-link" href="/schools/">
-          Explore institutions <ArrowRight size={17} aria-hidden="true" />
+          <ManagedCmsText fieldKey="about-cta" fallback="Explore institutions" as="span" /> <ArrowRight size={17} aria-hidden="true" />
         </Link>
       </section>
 

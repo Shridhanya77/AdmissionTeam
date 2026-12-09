@@ -61,6 +61,26 @@ export default function CmsConfigProvider({ children }: { children: React.ReactN
           document.documentElement.style.setProperty("--cms-radius", branding.button_radius);
           document.documentElement.style.setProperty("--radius-md", branding.button_radius);
         }
+        const icon = typeof branding.favicon === "string" ? branding.favicon : "";
+        if (icon) {
+          let favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+          if (!favicon) {
+            favicon = document.createElement("link");
+            favicon.rel = "icon";
+            document.head.appendChild(favicon);
+          }
+          favicon.href = icon;
+        }
+        const appleIcon = typeof branding.apple_touch_icon === "string" ? branding.apple_touch_icon : "";
+        if (appleIcon) {
+          let apple = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
+          if (!apple) {
+            apple = document.createElement("link");
+            apple.rel = "apple-touch-icon";
+            document.head.appendChild(apple);
+          }
+          apple.href = appleIcon;
+        }
         if (branding.font_family === "manrope") {
           document.documentElement.style.setProperty("--font-sans", 'var(--font-manrope, "Manrope"), "Segoe UI", Arial, sans-serif');
         } else if (branding.font_family === "playfair") {

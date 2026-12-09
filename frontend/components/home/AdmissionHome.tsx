@@ -48,7 +48,7 @@ import LocationSelectionModal from "@/components/home/LocationSelectionModal";
 import type { LocationCategory } from "@/lib/location-preferences";
 import SchoolFaqList from "@/components/SchoolFaqList";
 import HomepageBanners from "@/components/home/HomepageBanners";
-import { useCmsText } from "@/components/contact/CategoryContact";
+import { useCmsText, useSectionEnabled } from "@/components/contact/CategoryContact";
 import { useCmsConfig } from "@/components/CmsConfigProvider";
 import type { CmsSectionStyle } from "@/lib/cms";
 
@@ -132,6 +132,16 @@ function listingPath(
 }
 
 export default function AdmissionHome() {
+  const showHero = useSectionEnabled("homepage-hero");
+  const showBanners = useSectionEnabled("homepage-banners");
+  const showCategories = useSectionEnabled("homepage-categories");
+  const showTrust = useSectionEnabled("homepage-trust");
+  const showPlaces = useSectionEnabled("homepage-places");
+  const showDiscovery = useSectionEnabled("homepage-discovery");
+  const showCompare = useSectionEnabled("homepage-compare");
+  const showCounselling = useSectionEnabled("homepage-counselling");
+  const showReviews = useSectionEnabled("homepage-reviews");
+  const showFaqs = useSectionEnabled("homepage-faqs");
   const [locationPickerOpen, setLocationPickerOpen] = useState(false);
   const [locationCategory, setLocationCategory] = useState<LocationCategory>("BOARDING_SCHOOL");
   const openLocationPicker = (category: LocationCategory) => {
@@ -141,31 +151,31 @@ export default function AdmissionHome() {
 
   return (
     <main className="ed-home">
-      <HeroSearch
+      {showHero && <HeroSearch
         locationPickerOpen={locationPickerOpen}
         onOpenLocationPicker={openLocationPicker}
-      />
-      <HomepageBanners />
-      <CategoryRibbon onOpenLocationPicker={openLocationPicker} />
+      />}
+      {showBanners && <HomepageBanners />}
+      {showCategories && <CategoryRibbon onOpenLocationPicker={openLocationPicker} />}
       <LocationSelectionModal
         open={locationPickerOpen}
         initialCategory={locationCategory}
         onClose={() => setLocationPickerOpen(false)}
       />
-      <TrustSection />
-      <FeaturedInstitutionGallery />
-      <PlacesSection />
-      <CityInstitutionExplorer />
-      <DiscoverySections showFeatured={false} />
-      <ComparePromo />
-      <QuickActionStrip />
-      <section className="ed-counsel" aria-label="Admission counselling">
+      {showTrust && <TrustSection />}
+      {showDiscovery && <FeaturedInstitutionGallery />}
+      {showPlaces && <PlacesSection />}
+      {showPlaces && <CityInstitutionExplorer />}
+      {showDiscovery && <DiscoverySections showFeatured={false} />}
+      {showCompare && <ComparePromo />}
+      {showCompare && <QuickActionStrip />}
+      {showCounselling && <section className="ed-counsel" aria-label="Admission counselling">
         <div className="ed-wrap">
           <CounsellingSection />
         </div>
-      </section>
-      <ReviewStrip />
-      <ManagedHomeFAQs />
+      </section>}
+      {showReviews && <ReviewStrip />}
+      {showFaqs && <ManagedHomeFAQs />}
     </main>
   );
 }

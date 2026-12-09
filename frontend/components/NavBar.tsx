@@ -163,6 +163,45 @@ export default function NavBar(): JSX.Element {
     pathname.startsWith("/management-colleges");
   const institutionsActive = pathname.startsWith("/signup/school") || pathname.startsWith("/dashboard/school");
   const counsellingActive = pathname.startsWith("/counselling");
+  const navItem = (key: string, label: string, href: string) => {
+    const item = cms?.menus?.flatMap((menu) => menu.items).find((entry) => entry.item_key === key);
+    if (!item) return { label, href, hidden: false, external: false };
+    return {
+      label: item.label || label,
+      href: item.url || href,
+      hidden: item.enabled === false,
+      external: Boolean(item.external),
+    };
+  };
+  const exploreNav = navItem("nav-explore", "Explore", "/schools/");
+  const institutionsNav = navItem("nav-institutions", "For Institutions", "/signup/school/");
+  const counsellingNav = navItem("nav-counselling", "Counselling", "/counselling/");
+  const loginNav = navItem("nav-login", "Login", "/login/");
+  const signupNav = navItem("nav-signup", "Sign Up", "/signup/");
+  const searchSchoolsNav = navItem("nav-explore-schools", "Search All Schools", schoolDirectoryPath());
+  const searchEngineeringNav = navItem("nav-explore-engineering", "Search Engineering Colleges", collegeDirectoryPath("ENGINEERING"));
+  const searchManagementNav = navItem("nav-explore-management", "Search Management Colleges", collegeDirectoryPath("MANAGEMENT"));
+  const allCollegesNav = navItem("nav-explore-colleges", "Explore All Colleges", "/colleges/");
+  const directoriesNav = navItem("nav-explore-directories", "College directories", "/colleges/");
+  const directoryEngineeringNav = navItem("nav-directory-engineering", "Engineering colleges", collegeDirectoryPath("ENGINEERING"));
+  const directoryManagementNav = navItem("nav-directory-management", "Management colleges", collegeDirectoryPath("MANAGEMENT"));
+  const browseCollegesNav = navItem("nav-browse-colleges", "Browse all colleges", "/colleges/");
+  const citiesNav = navItem("nav-all-cities", "View All Cities", "/cities/");
+  const listSchoolNav = navItem("nav-list-school", "List Your Boarding School", "/signup/school/");
+  const schoolRegistrationNav = navItem("nav-school-registration", "School Registration", "/signup/school/");
+  const listEngineeringNav = navItem("nav-list-engineering", "List Your Engineering College", "/signup/school/?type=ENGINEERING_COLLEGE");
+  const listManagementNav = navItem("nav-list-management", "List Your Management College", "/signup/school/?type=MANAGEMENT_COLLEGE");
+  const collegeRegistrationNav = navItem("nav-college-registration", "College Registration", "/signup/school/");
+  const advertiseNav = navItem("nav-advertise", "Advertise With Us", "/contact/");
+  const featuredNav = navItem("nav-featured", "Featured Institution Promotion", "/contact/");
+  const contactTeamNav = navItem("nav-contact-team", "Contact AdmissionTeam", "/contact/");
+  const getListedNav = navItem("nav-get-listed", "Get listed", "/signup/school/");
+  const counselEngineeringNav = navItem("nav-counsel-engineering", "Engineering Admission Counselling", "/counselling/?topic=engineering");
+  const counselManagementNav = navItem("nav-counsel-management", "Management Admission Counselling", "/counselling/?topic=management");
+  const counselCourseNav = navItem("nav-counsel-course", "Course Selection Guidance", "/counselling/?topic=course-selection");
+  const counselCollegeNav = navItem("nav-counsel-college", "College Selection Assistance", "/counselling/?topic=college-selection");
+  const counselEnquiryNav = navItem("nav-counsel-enquiry", "Admission Enquiry", "/counselling/?topic=enquiry");
+  const counselRequestNav = navItem("nav-counsel-request", "Request Counselling", "/counselling/");
 
   function openSearch() {
     setMobileOpen(false);
@@ -256,7 +295,7 @@ export default function NavBar(): JSX.Element {
             aria-haspopup="true"
             onClick={() => setOpenMenu((current) => current === "explore" ? null : "explore")}
           >
-            Explore
+            {exploreNav.label}
             <ChevronDown size={14} aria-hidden />
           </button>
           {openMenu === "explore" && (
@@ -285,14 +324,14 @@ export default function NavBar(): JSX.Element {
                       </li>
                     ))}
                   </ul>
-                  <Link
+                  {!searchSchoolsNav.hidden && <Link
                     className="at-explore__cta"
-                    href={schoolDirectoryPath()}
+                    href={searchSchoolsNav.href}
                     role="menuitem"
                     onClick={() => setOpenMenu(null)}
                   >
-                    Search All Schools <ArrowRight size={14} aria-hidden />
-                  </Link>
+                    {searchSchoolsNav.label} <ArrowRight size={14} aria-hidden />
+                  </Link>}
                 </section>
 
                 <section className="at-explore__col">
@@ -313,45 +352,34 @@ export default function NavBar(): JSX.Element {
                     ))}
                   </ul>
                   <div className="at-explore__ctas">
-                    <Link href={collegeDirectoryPath("ENGINEERING")} role="menuitem" onClick={() => setOpenMenu(null)}>
-                      Search Engineering Colleges
-                    </Link>
-                    <Link href={collegeDirectoryPath("MANAGEMENT")} role="menuitem" onClick={() => setOpenMenu(null)}>
-                      Search Management Colleges
-                    </Link>
-                    <Link href="/colleges/" role="menuitem" onClick={() => setOpenMenu(null)}>
-                      Explore All Colleges
-                    </Link>
+                    {!searchEngineeringNav.hidden && <Link href={searchEngineeringNav.href} role="menuitem" onClick={() => setOpenMenu(null)}>{searchEngineeringNav.label}</Link>}
+                    {!searchManagementNav.hidden && <Link href={searchManagementNav.href} role="menuitem" onClick={() => setOpenMenu(null)}>{searchManagementNav.label}</Link>}
+                    {!allCollegesNav.hidden && <Link href={allCollegesNav.href} role="menuitem" onClick={() => setOpenMenu(null)}>{allCollegesNav.label}</Link>}
                   </div>
                 </section>
 
                 <section className="at-explore__col">
                   <h3 className="at-explore__title">
-                    <BookOpen size={16} aria-hidden /> College directories
+                    <BookOpen size={16} aria-hidden /> {directoriesNav.label}
                   </h3>
                   <ul className="at-explore__list">
-                    {COLLEGE_DIRECTORY_LINKS.map((course) => (
-                      <li key={course.label}>
-                        <Link href={course.href} role="menuitem" onClick={() => setOpenMenu(null)}>
-                          {course.label}
-                        </Link>
-                      </li>
-                    ))}
+                    {!directoryEngineeringNav.hidden && <li><Link href={directoryEngineeringNav.href} role="menuitem" onClick={() => setOpenMenu(null)}>{directoryEngineeringNav.label}</Link></li>}
+                    {!directoryManagementNav.hidden && <li><Link href={directoryManagementNav.href} role="menuitem" onClick={() => setOpenMenu(null)}>{directoryManagementNav.label}</Link></li>}
                   </ul>
-                  <Link
+                  {!browseCollegesNav.hidden && <Link
                     className="at-explore__cta"
-                    href="/colleges/"
+                    href={browseCollegesNav.href}
                     role="menuitem"
                     onClick={() => setOpenMenu(null)}
                   >
-                    Browse all colleges <ArrowRight size={14} aria-hidden />
-                  </Link>
+                    {browseCollegesNav.label} <ArrowRight size={14} aria-hidden />
+                  </Link>}
                 </section>
               </div>
               <div className="at-explore__foot">
-                <Link href="/cities/" role="menuitem" onClick={() => setOpenMenu(null)}>
-                  View All Cities <ArrowRight size={14} aria-hidden />
-                </Link>
+                {!citiesNav.hidden && <Link href={citiesNav.href} role="menuitem" onClick={() => setOpenMenu(null)}>
+                  {citiesNav.label} <ArrowRight size={14} aria-hidden />
+                </Link>}
               </div>
             </div>
           )}
@@ -366,7 +394,7 @@ export default function NavBar(): JSX.Element {
             aria-haspopup="true"
             onClick={() => setOpenMenu((current) => current === "institutions" ? null : "institutions")}
           >
-            For Institutions
+            {institutionsNav.label}
             <ChevronDown size={14} aria-hidden />
           </button>
           {openMenu === "institutions" && (
@@ -377,8 +405,8 @@ export default function NavBar(): JSX.Element {
                     <School size={16} aria-hidden /> For Schools
                   </h3>
                   <ul className="at-explore__list">
-                    <li><Link href="/signup/school/" role="menuitem" onClick={() => setOpenMenu(null)}>List Your Boarding School</Link></li>
-                    <li><Link href="/signup/school/" role="menuitem" onClick={() => setOpenMenu(null)}>School Registration</Link></li>
+                    {!listSchoolNav.hidden && <li><Link href={listSchoolNav.href} role="menuitem" onClick={() => setOpenMenu(null)}>{listSchoolNav.label}</Link></li>}
+                    {!schoolRegistrationNav.hidden && <li><Link href={schoolRegistrationNav.href} role="menuitem" onClick={() => setOpenMenu(null)}>{schoolRegistrationNav.label}</Link></li>}
                     {isInstitutionAdmin && (
                       <>
                         <li><Link href="/dashboard/school/" role="menuitem" onClick={() => setOpenMenu(null)}>School Dashboard</Link></li>
@@ -394,9 +422,9 @@ export default function NavBar(): JSX.Element {
                     <GraduationCap size={16} aria-hidden /> For Colleges
                   </h3>
                   <ul className="at-explore__list">
-                    <li><Link href="/signup/school/?type=ENGINEERING_COLLEGE" role="menuitem" onClick={() => setOpenMenu(null)}>List Your Engineering College</Link></li>
-                    <li><Link href="/signup/school/?type=MANAGEMENT_COLLEGE" role="menuitem" onClick={() => setOpenMenu(null)}>List Your Management College</Link></li>
-                    <li><Link href="/signup/school/" role="menuitem" onClick={() => setOpenMenu(null)}>College Registration</Link></li>
+                    {!listEngineeringNav.hidden && <li><Link href={listEngineeringNav.href} role="menuitem" onClick={() => setOpenMenu(null)}>{listEngineeringNav.label}</Link></li>}
+                    {!listManagementNav.hidden && <li><Link href={listManagementNav.href} role="menuitem" onClick={() => setOpenMenu(null)}>{listManagementNav.label}</Link></li>}
+                    {!collegeRegistrationNav.hidden && <li><Link href={collegeRegistrationNav.href} role="menuitem" onClick={() => setOpenMenu(null)}>{collegeRegistrationNav.label}</Link></li>}
                     {isInstitutionAdmin && (
                       <>
                         <li><Link href="/dashboard/school/" role="menuitem" onClick={() => setOpenMenu(null)}>College Dashboard</Link></li>
@@ -412,13 +440,13 @@ export default function NavBar(): JSX.Element {
                     <Headset size={16} aria-hidden /> Institution Support
                   </h3>
                   <ul className="at-explore__list">
-                    <li><Link href="/contact/" role="menuitem" onClick={() => setOpenMenu(null)}><Megaphone size={14} aria-hidden /> Advertise With Us</Link></li>
-                    <li><Link href="/contact/" role="menuitem" onClick={() => setOpenMenu(null)}>Featured Institution Promotion</Link></li>
-                    <li><Link href="/contact/" role="menuitem" onClick={() => setOpenMenu(null)}><Mail size={14} aria-hidden /> Contact AdmissionTeam</Link></li>
+                    {!advertiseNav.hidden && <li><Link href={advertiseNav.href} role="menuitem" onClick={() => setOpenMenu(null)}><Megaphone size={14} aria-hidden /> {advertiseNav.label}</Link></li>}
+                    {!featuredNav.hidden && <li><Link href={featuredNav.href} role="menuitem" onClick={() => setOpenMenu(null)}>{featuredNav.label}</Link></li>}
+                    {!contactTeamNav.hidden && <li><Link href={contactTeamNav.href} role="menuitem" onClick={() => setOpenMenu(null)}><Mail size={14} aria-hidden /> {contactTeamNav.label}</Link></li>}
                   </ul>
                   {!user && (
-                    <Link className="at-explore__cta" href="/signup/school/" role="menuitem" onClick={() => setOpenMenu(null)}>
-                      <ListPlus size={14} aria-hidden /> Get listed <ArrowRight size={14} aria-hidden />
+                    <Link className="at-explore__cta" href={getListedNav.href} role="menuitem" onClick={() => setOpenMenu(null)}>
+                      <ListPlus size={14} aria-hidden /> {getListedNav.label} <ArrowRight size={14} aria-hidden />
                     </Link>
                   )}
                 </section>
@@ -436,19 +464,19 @@ export default function NavBar(): JSX.Element {
             aria-haspopup="true"
             onClick={() => setOpenMenu((current) => current === "counselling" ? null : "counselling")}
           >
-            Counselling
+            {counsellingNav.label}
             <ChevronDown size={14} aria-hidden />
           </button>
           {openMenu === "counselling" && (
             <div className="at-nav__panel at-counsel-menu" role="menu">
-              <Link href="/counselling/?topic=engineering" role="menuitem" onClick={() => setOpenMenu(null)}>Engineering Admission Counselling</Link>
-              <Link href="/counselling/?topic=management" role="menuitem" onClick={() => setOpenMenu(null)}>Management Admission Counselling</Link>
-              <Link href="/counselling/?topic=course-selection" role="menuitem" onClick={() => setOpenMenu(null)}>Course Selection Guidance</Link>
-              <Link href="/counselling/?topic=college-selection" role="menuitem" onClick={() => setOpenMenu(null)}>College Selection Assistance</Link>
-              <Link href="/counselling/?topic=enquiry" role="menuitem" onClick={() => setOpenMenu(null)}>Admission Enquiry</Link>
-              <Link className="at-counsel-menu__cta" href="/counselling/" role="menuitem" onClick={() => setOpenMenu(null)}>
-                Request Counselling <ArrowRight size={14} aria-hidden />
-              </Link>
+              {!counselEngineeringNav.hidden && <Link href={counselEngineeringNav.href} role="menuitem" onClick={() => setOpenMenu(null)}>{counselEngineeringNav.label}</Link>}
+              {!counselManagementNav.hidden && <Link href={counselManagementNav.href} role="menuitem" onClick={() => setOpenMenu(null)}>{counselManagementNav.label}</Link>}
+              {!counselCourseNav.hidden && <Link href={counselCourseNav.href} role="menuitem" onClick={() => setOpenMenu(null)}>{counselCourseNav.label}</Link>}
+              {!counselCollegeNav.hidden && <Link href={counselCollegeNav.href} role="menuitem" onClick={() => setOpenMenu(null)}>{counselCollegeNav.label}</Link>}
+              {!counselEnquiryNav.hidden && <Link href={counselEnquiryNav.href} role="menuitem" onClick={() => setOpenMenu(null)}>{counselEnquiryNav.label}</Link>}
+              {!counselRequestNav.hidden && <Link className="at-counsel-menu__cta" href={counselRequestNav.href} role="menuitem" onClick={() => setOpenMenu(null)}>
+                {counselRequestNav.label} <ArrowRight size={14} aria-hidden />
+              </Link>}
             </div>
           )}
         </div>
@@ -469,12 +497,12 @@ export default function NavBar(): JSX.Element {
           </>
         ) : (
           <>
-            <Link className="header-login" href="/login/">
-              Login
-            </Link>
-            <Link className="header-action header-action--primary" href="/signup/">
-              Sign Up
-            </Link>
+            {!loginNav.hidden && <Link className="header-login" href={loginNav.href}>
+              {loginNav.label}
+            </Link>}
+            {!signupNav.hidden && <Link className="header-action header-action--primary" href={signupNav.href}>
+              {signupNav.label}
+            </Link>}
           </>
         )}
       </div>
@@ -504,7 +532,7 @@ export default function NavBar(): JSX.Element {
               aria-expanded={mobileSection === "explore"}
               onClick={() => setMobileSection((current) => (current === "explore" ? null : "explore"))}
             >
-              Explore <ChevronDown size={16} aria-hidden />
+              {exploreNav.label} <ChevronDown size={16} aria-hidden />
             </button>
             {mobileSection === "explore" && (
               <div className="mobile-navigation__sub">
@@ -528,15 +556,15 @@ export default function NavBar(): JSX.Element {
                     {course.label}
                   </Link>
                 ))}
-                <Link href={schoolDirectoryPath()} className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>
-                  Search All Schools
-                </Link>
-                <Link href="/colleges/" className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>
-                  Explore All Colleges
-                </Link>
-                <Link href="/cities/" className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>
-                  View All Cities
-                </Link>
+                {!searchSchoolsNav.hidden && <Link href={searchSchoolsNav.href} className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>
+                  {searchSchoolsNav.label}
+                </Link>}
+                {!allCollegesNav.hidden && <Link href={allCollegesNav.href} className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>
+                  {allCollegesNav.label}
+                </Link>}
+                {!citiesNav.hidden && <Link href={citiesNav.href} className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>
+                  {citiesNav.label}
+                </Link>}
               </div>
             )}
 
@@ -546,14 +574,14 @@ export default function NavBar(): JSX.Element {
               aria-expanded={mobileSection === "institutions"}
               onClick={() => setMobileSection((current) => (current === "institutions" ? null : "institutions"))}
             >
-              For Institutions <ChevronDown size={16} aria-hidden />
+              {institutionsNav.label} <ChevronDown size={16} aria-hidden />
             </button>
             {mobileSection === "institutions" && (
               <div className="mobile-navigation__sub">
-                <Link href="/signup/school/" className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>List Your Institution</Link>
-                <Link href="/signup/school/" className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>School Registration</Link>
-                <Link href="/signup/school/" className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>College Registration</Link>
-                <Link href="/contact/" className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>Advertise With Us</Link>
+                {!listSchoolNav.hidden && <Link href={listSchoolNav.href} className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>{listSchoolNav.label}</Link>}
+                {!schoolRegistrationNav.hidden && <Link href={schoolRegistrationNav.href} className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>{schoolRegistrationNav.label}</Link>}
+                {!collegeRegistrationNav.hidden && <Link href={collegeRegistrationNav.href} className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>{collegeRegistrationNav.label}</Link>}
+                {!advertiseNav.hidden && <Link href={advertiseNav.href} className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>{advertiseNav.label}</Link>}
                 {isInstitutionAdmin && (
                   <Link href="/dashboard/school/" className="mobile-navigation__link" onClick={() => setMobileOpen(false)}>
                     <LayoutDashboard size={14} aria-hidden /> Institution Dashboard
@@ -562,9 +590,9 @@ export default function NavBar(): JSX.Element {
               </div>
             )}
 
-            <Link className="mobile-navigation__link" href="/counselling/" onClick={() => setMobileOpen(false)}>
-              Counselling
-            </Link>
+            {!counsellingNav.hidden && <Link className="mobile-navigation__link" href={counsellingNav.href} onClick={() => setMobileOpen(false)}>
+              {counsellingNav.label}
+            </Link>}
 
             <button className="mobile-navigation__link" type="button" onClick={openSearch}>
               <Search size={16} aria-hidden /> Search
@@ -591,12 +619,12 @@ export default function NavBar(): JSX.Element {
               </>
             ) : (
               <>
-                <Link className="mobile-navigation__link" href="/login/" onClick={() => setMobileOpen(false)}>
-                  <UserPlus size={16} aria-hidden /> Login
-                </Link>
-                <Link className="mobile-navigation__link" href="/signup/" onClick={() => setMobileOpen(false)}>
-                  Sign Up
-                </Link>
+                {!loginNav.hidden && <Link className="mobile-navigation__link" href={loginNav.href} onClick={() => setMobileOpen(false)}>
+                  <UserPlus size={16} aria-hidden /> {loginNav.label}
+                </Link>}
+                {!signupNav.hidden && <Link className="mobile-navigation__link" href={signupNav.href} onClick={() => setMobileOpen(false)}>
+                  {signupNav.label}
+                </Link>}
               </>
             )}
           </nav>
