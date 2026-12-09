@@ -28,6 +28,7 @@ from .models import (
     PageSection,
     SEOSettings,
     SiteSettings,
+    SectionAppearance,
     SocialLink,
     UrlRedirect,
     UrlTemplate,
@@ -36,6 +37,15 @@ from .models import (
 )
 from .signals import PUBLIC_CONFIG_CACHE_KEY
 from .permissions import IsSuperAdmin
+from .registry import BRAND_DEFAULTS, BRAND_IMAGES, PAGE_GROUPS
+from .restore import (
+    restore_content_field,
+    restore_groups,
+    restore_page,
+    restore_website,
+    write_restore_audit,
+    _clear_branding,
+)
 from .serializers import (
     AnnouncementSerializer,
     AuditLogSerializer,
@@ -52,6 +62,7 @@ from .serializers import (
     PageSectionSerializer,
     CategoryConfigurationSerializer,
     ContentFieldSerializer,
+    SectionAppearanceSerializer,
     EmailTemplateVersionSerializer,
     HomepageBannerSerializer,
     PublicSiteSettingsSerializer,
@@ -128,6 +139,10 @@ class PublicConfigViewSet(viewsets.ViewSet):
                 SocialLink.objects.filter(is_active=True),
                 many=True,
             ).data,
+            "section_styles": SectionAppearanceSerializer(
+                SectionAppearance.objects.all(),
+                many=True,
+            ).data,
         }
         cache.set(PUBLIC_CONFIG_CACHE_KEY, payload, 60)
         return Response(payload)
@@ -173,6 +188,31 @@ class BrandingSettingsViewSet(SingletonViewSetMixin, viewsets.ViewSet):
     model = BrandingSettings
     serializer_class = BrandingSettingsSerializer
     permission_classes = [IsSuperAdmin]
+
+    @action(detail=True, methods=["post"])
+    def restore(self, request, pk=None):
+        if request.data.get("all") is True:
+            if request.data.get("confirm") != "RESTORE BRANDING":
+                return Response(
+                    {"detail": "Confirm this restoration by sending confirm='RESTORE BRANDING'."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            branding = _clear_branding(images=(*BRAND_IMAGES, "hero_video"))
+            cleared = {"keys": list(BRAND_DEFAULTS), "images": [*BRAND_IMAGES, "hero_video"]}
+        else:
+            keys = request.data.get("keys") or []
+            images = request.data.get("images") or []
+            unknown = [key for key in keys if key not in BRAND_DEFAULTS]
+            bad_images = [name for name in images if name not in (*BRAND_IMAGES, "hero_video")]
+            if unknown or bad_images or (not keys and not images):
+                return Response(
+                    {"detail": "Choose branding fields to restore."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            branding = _clear_branding(keys=keys, images=images)
+            cleared = {"keys": keys, "images": images}
+        write_restore_audit(request, "BrandingSettings", branding.pk, cleared)
+        return Response(self.serializer_class(branding, context={"request": request}).data)
 
 
 class FooterSettingsViewSet(SingletonViewSetMixin, viewsets.ViewSet):
@@ -364,16 +404,99 @@ class EmailTemplateViewSet(SuperAdminModelViewSet):
 class HomepageBannerViewSet(SuperAdminModelViewSet):
     queryset = HomepageBanner.objects.all()
     serializer_class = HomepageBannerSerializer
+    pagination_class = None
 
 
 class ContentFieldViewSet(SuperAdminModelViewSet):
     queryset = ContentField.objects.all()
     serializer_class = ContentFieldSerializer
+    pagination_class = None
+    http_method_names = ["get", "patch", "put", "head", "options", "post"]
+
+    def create(self, request, *args, **kwargs):
+        return Response(
+            {"detail": "Content fields are defined by the application and cannot be added from the admin API."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+    @action(detail=True, methods=["post"])
+    def restore(self, request, pk=None):
+        field = restore_content_field(self.get_object())
+        write_restore_audit(request, "ContentField", field.pk, {"key": field.key})
+        return Response(self.get_serializer(field).data)
+
+    @action(detail=False, methods=["post"], url_path="restore-defaults")
+    def restore_defaults(self, request):
+        scope = request.data.get("scope")
+        confirm = request.data.get("confirm")
+        if scope == "group":
+            group = request.data.get("group")
+            if group not in {name for names in PAGE_GROUPS.values() for name in names}:
+                return Response({"detail": "Unknown content section."}, status=status.HTTP_400_BAD_REQUEST)
+            if confirm != "RESTORE SECTION":
+                return Response(
+                    {"detail": "Confirm this restoration by sending confirm='RESTORE SECTION'."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            result = restore_groups([group])
+        elif scope == "page":
+            page = request.data.get("page")
+            if page not in PAGE_GROUPS:
+                return Response({"detail": "Unknown page."}, status=status.HTTP_400_BAD_REQUEST)
+            if confirm != "RESTORE PAGE":
+                return Response(
+                    {"detail": "Confirm this restoration by sending confirm='RESTORE PAGE'."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            result = restore_page(page)
+        elif scope == "website":
+            if confirm != "RESTORE WEBSITE":
+                return Response(
+                    {"detail": "Confirm this restoration by sending confirm='RESTORE WEBSITE'."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            result = restore_website()
+        else:
+            return Response({"detail": "Choose a field, section, page, or website scope."}, status=status.HTTP_400_BAD_REQUEST)
+        write_restore_audit(request, "ContentField", scope, {**result, "scope": scope})
+        return Response(result)
+
+
+class SectionAppearanceViewSet(SuperAdminModelViewSet):
+    queryset = SectionAppearance.objects.all()
+    serializer_class = SectionAppearanceSerializer
+    pagination_class = None
+    http_method_names = ["get", "patch", "put", "head", "options", "post"]
+
+    def create(self, request, *args, **kwargs):
+        return Response(
+            {"detail": "Sections are defined by the application and cannot be added from the admin API."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+    @action(detail=True, methods=["post"])
+    def restore(self, request, pk=None):
+        section = self.get_object()
+        for name in (
+            "background_color",
+            "heading_color",
+            "text_color",
+            "button_background",
+            "button_text",
+            "button_hover_background",
+            "button_hover_text",
+            "overlay_color",
+        ):
+            setattr(section, name, "")
+        section.save()
+        write_restore_audit(request, "SectionAppearance", section.pk, {"key": section.key})
+        return Response(self.get_serializer(section).data)
 
 
 class CategoryConfigurationViewSet(SuperAdminModelViewSet):
     queryset = CategoryConfiguration.objects.all()
     serializer_class = CategoryConfigurationSerializer
+    pagination_class = None
 
 
 class SocialLinkViewSet(SuperAdminModelViewSet):

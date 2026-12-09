@@ -91,5 +91,5 @@ export function useCmsText(key: string, fallback: string) {
   const cms = useCmsConfig();
   const field = cms?.content?.find((item) => item.key === key);
   if (!field?.value) return fallback;
-  return field.value.slice(0, field.max_chars || field.value.length);
+  return field.value;
 }

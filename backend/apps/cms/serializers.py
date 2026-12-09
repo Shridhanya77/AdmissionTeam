@@ -1,3 +1,5 @@
+import re
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
@@ -21,11 +23,23 @@ from .models import (
     NavigationMenu,
     PageSection,
     SEOSettings,
+    SectionAppearance,
     SiteSettings,
     SocialLink,
     UrlRedirect,
     UrlTemplate,
     WebsitePage,
+)
+from .registry import (
+    BRAND_COLORS,
+    BRAND_DEFAULTS,
+    BRAND_FONTS,
+    LOCKED_CONTENT_FIELDS,
+    NAV_LABEL_MAX,
+    SECTION_STYLES,
+    content_spec,
+    limit_for,
+    limit_message,
 )
 from .routing import dry_run, validate_template
 
@@ -66,15 +80,71 @@ class PublicSiteSettingsSerializer(serializers.ModelSerializer):
 
 
 class BrandingSettingsSerializer(serializers.ModelSerializer):
+    theme_defaults = serializers.SerializerMethodField()
+    overridden_fields = serializers.SerializerMethodField()
+
     class Meta:
         model = BrandingSettings
         exclude = ("singleton_id",)
+        read_only_fields = ("overrides", "theme_defaults", "overridden_fields")
+
+    def get_theme_defaults(self, obj):
+        return BRAND_DEFAULTS
+
+    def get_overridden_fields(self, obj):
+        return sorted((obj.overrides or {}).keys())
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        overrides = instance.overrides or {}
+        for key, default in BRAND_DEFAULTS.items():
+            override = overrides.get(key)
+            data[key] = default if override in (None, "") else override
+        data.pop("overrides", None)
+        return data
+
+    def validate(self, attrs):
+        initial = self.initial_data if isinstance(self.initial_data, dict) else {}
+        if "overrides" in initial:
+            raise serializers.ValidationError({
+                "overrides": "Original defaults are fixed by the application and cannot be edited directly.",
+            })
+        for key in BRAND_COLORS:
+            value = attrs.get(key)
+            if value and not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(value)):
+                raise serializers.ValidationError({key: "Enter a hex colour such as #173F35."})
+        if "font_family" in attrs and attrs["font_family"] not in BRAND_FONTS:
+            raise serializers.ValidationError({"font_family": "Choose one of the available website fonts."})
+        if "button_radius" in attrs and len(str(attrs["button_radius"])) > 12:
+            raise serializers.ValidationError({"button_radius": limit_message(12)})
+        return attrs
+
+    def update(self, instance, validated_data):
+        overrides = dict(instance.overrides or {})
+        for key in BRAND_DEFAULTS:
+            if key not in validated_data:
+                continue
+            incoming = validated_data.pop(key)
+            default = BRAND_DEFAULTS[key]
+            if incoming in (None, "") or incoming == default:
+                overrides.pop(key, None)
+            else:
+                overrides[key] = incoming
+        for key, default in BRAND_DEFAULTS.items():
+            setattr(instance, key, default)
+        instance.overrides = overrides
+        return super().update(instance, validated_data)
 
 
 class NavigationItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = NavigationItem
         fields = "__all__"
+
+    def validate_label(self, value):
+        if len(value) > NAV_LABEL_MAX:
+            raise serializers.ValidationError(limit_message(NAV_LABEL_MAX))
+        return value
 
 
 class NavigationMenuSerializer(serializers.ModelSerializer):
@@ -158,13 +228,97 @@ class EmailTemplateSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class ContentFieldSerializer(ModelCleanMixin, serializers.ModelSerializer):
+class ContentFieldSerializer(serializers.ModelSerializer):
     characters_used = serializers.IntegerField(read_only=True)
     characters_remaining = serializers.IntegerField(read_only=True)
+    has_override = serializers.BooleanField(read_only=True)
+    clear_override = serializers.BooleanField(write_only=True, required=False)
 
     class Meta:
         model = ContentField
+        fields = (
+            "id",
+            "key",
+            "label",
+            "group",
+            "value",
+            "default_value",
+            "override_value",
+            "max_chars",
+            "status",
+            "has_override",
+            "characters_used",
+            "characters_remaining",
+            "clear_override",
+        )
+        read_only_fields = (
+            "key",
+            "label",
+            "group",
+            "default_value",
+            "max_chars",
+            "has_override",
+            "characters_used",
+            "characters_remaining",
+        )
+
+    def validate(self, attrs):
+        initial = self.initial_data if isinstance(self.initial_data, dict) else {}
+        locked = [name for name in LOCKED_CONTENT_FIELDS if name in initial]
+        if locked:
+            raise serializers.ValidationError({
+                name: "Character limits and original defaults are fixed by the application and cannot be changed."
+                for name in locked
+            })
+        if not self.instance:
+            key = initial.get("key")
+            if not content_spec(key):
+                raise serializers.ValidationError({
+                    "key": "Content fields are defined by the application and cannot be created with a custom limit.",
+                })
+        if attrs.get("clear_override"):
+            attrs["override_value"] = None
+        elif "value" in attrs and "override_value" not in initial:
+            attrs["override_value"] = attrs["value"]
+        attrs.pop("value", None)
+        attrs.pop("clear_override", None)
+        if "override_value" not in attrs:
+            return attrs
+        override = attrs["override_value"]
+        if override is None or str(override).strip() == "":
+            attrs["override_value"] = None
+            return attrs
+        key = self.instance.key if self.instance else initial.get("key")
+        limit = limit_for(key, getattr(self.instance, "max_chars", None))
+        if len(override) > limit:
+            raise serializers.ValidationError({
+                "value": limit_message(limit),
+                "override_value": limit_message(limit),
+            })
+        return attrs
+
+    def update(self, instance, validated_data):
+        if "override_value" in validated_data:
+            instance.override_value = validated_data["override_value"]
+        if "status" in validated_data:
+            instance.status = validated_data["status"]
+        instance.save()
+        return instance
+
+
+class SectionAppearanceSerializer(ModelCleanMixin, serializers.ModelSerializer):
+    class Meta:
+        model = SectionAppearance
         fields = "__all__"
+        read_only_fields = ("key", "label", "page")
+
+    def validate(self, attrs):
+        initial = self.initial_data if isinstance(self.initial_data, dict) else {}
+        if self.instance and "key" in initial and initial["key"] != self.instance.key:
+            raise serializers.ValidationError({
+                "key": "Section identity is fixed by the application and cannot be changed.",
+            })
+        return super().validate(attrs)
 
 
 class HomepageBannerSerializer(ModelCleanMixin, serializers.ModelSerializer):

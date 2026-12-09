@@ -97,7 +97,7 @@
   position: absolute;
   z-index: 2;
   inset: 0;
-  background: linear-gradient(90deg, rgba(16, 46, 39, 0.82) 0%, rgba(16, 46, 39, 0.62) 42%, rgba(16, 46, 39, 0.18) 72%, rgba(16, 46, 39, 0.06) 100%);
+  background: var(--hero-shade, linear-gradient(90deg, rgba(16, 46, 39, 0.82) 0%, rgba(16, 46, 39, 0.62) 42%, rgba(16, 46, 39, 0.18) 72%, rgba(16, 46, 39, 0.06) 100%));
 }
 
 .ed-hero__copy {
@@ -122,7 +122,7 @@
   font-size: clamp(32px, 3.6vw, 48px);
   line-height: 1.05;
   letter-spacing: -0.03em;
-  color: #fff;
+  color: var(--hero-heading, #fff);
 }
 
 .ed-hero h1 span {
@@ -171,7 +171,7 @@
   margin: 14px 0 0;
   font-size: 17px;
   line-height: 1.5;
-  color: rgba(255, 255, 255, 0.92);
+  color: var(--hero-text, rgba(255, 255, 255, 0.92));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -251,14 +251,14 @@
   min-height: 46px;
   border: 0;
   border-radius: 10px;
-  background: var(--gold);
-  color: #102E27;
+  background: var(--hero-button-bg, var(--gold));
+  color: var(--hero-button-text, #102E27);
   font-weight: 700;
 }
 
 .ed-search--hero .ed-search__submit:hover {
-  background: var(--gold-strong);
-  color: #fff;
+  background: var(--hero-button-hover-bg, var(--gold-strong));
+  color: var(--hero-button-hover-text, #fff);
 }
 
 .ed-search--hero .ed-suggest {

@@ -113,6 +113,9 @@ class BrandingSettings(SingletonModel):
     apple_touch_icon = models.ImageField(upload_to="cms/branding/", blank=True)
     og_image = models.ImageField(upload_to="cms/branding/", blank=True)
     logo_alt = models.CharField(max_length=180, blank=True, default="AdmissionTeam")
+    hero_image = models.ImageField(upload_to="cms/branding/", blank=True)
+    hero_video = models.FileField(upload_to="cms/branding/", blank=True)
+    overrides = models.JSONField(default=dict, blank=True)
 
     def __str__(self):
         return self.brand_name
@@ -151,6 +154,12 @@ class NavigationItem(models.Model):
 
     class Meta:
         ordering = ["sort_order", "label"]
+
+    def clean(self):
+        from .registry import NAV_LABEL_MAX, limit_message
+
+        if len(self.label) > NAV_LABEL_MAX:
+            raise ValidationError({"label": limit_message(NAV_LABEL_MAX)})
 
     def __str__(self):
         return self.label
@@ -512,6 +521,8 @@ class ContentField(models.Model):
     label = models.CharField(max_length=180)
     group = models.CharField(max_length=80, default="homepage")
     value = models.TextField(blank=True)
+    default_value = models.TextField(blank=True)
+    override_value = models.TextField(null=True, blank=True)
     max_chars = models.PositiveSmallIntegerField(default=80)
     min_limit = models.PositiveSmallIntegerField(default=20)
     max_limit = models.PositiveSmallIntegerField(default=120)
@@ -524,21 +535,102 @@ class ContentField(models.Model):
     class Meta:
         ordering = ["group", "label"]
 
+    def apply_registry(self):
+        from .registry import content_spec
+
+        spec = content_spec(self.key)
+        if not spec:
+            return
+        self.label = spec["label"]
+        self.group = spec["group"]
+        self.default_value = spec["default"]
+        self.max_chars = spec["max_chars"]
+        self.min_limit = spec["max_chars"]
+        self.max_limit = spec["max_chars"]
+
     def clean(self):
-        if self.min_limit > self.max_limit:
-            raise ValidationError({"min_limit": "The minimum limit cannot exceed the maximum limit."})
-        if not self.min_limit <= self.max_chars <= self.max_limit:
-            raise ValidationError({"max_chars": f"Choose a limit between {self.min_limit} and {self.max_limit}."})
-        if len(self.value) > self.max_chars:
-            raise ValidationError({"value": f"This text is {len(self.value)} characters. The limit is {self.max_chars}."})
+        from .registry import limit_for, limit_message
+
+        self.apply_registry()
+        if self.override_value is not None and not str(self.override_value).strip():
+            self.override_value = None
+        limit = limit_for(self.key, self.max_chars)
+        self.max_chars = limit
+        if self.override_value is not None and len(self.override_value) > limit:
+            message = limit_message(limit)
+            raise ValidationError({"value": message, "override_value": message})
+
+    @property
+    def has_override(self):
+        return self.override_value is not None
+
+    @property
+    def effective_value(self):
+        if self.override_value is not None:
+            return self.override_value
+        return self.default_value or ""
 
     @property
     def characters_used(self):
-        return len(self.value)
+        return len(self.effective_value)
 
     @property
     def characters_remaining(self):
-        return max(self.max_chars - len(self.value), 0)
+        return max(self.max_chars - self.characters_used, 0)
+
+    def save(self, *args, **kwargs):
+        from .registry import limit_message
+
+        self.apply_registry()
+        if self.override_value is not None and not str(self.override_value).strip():
+            self.override_value = None
+        if self.override_value is not None and len(self.override_value) > self.max_chars:
+            raise ValidationError({"override_value": limit_message(self.max_chars)})
+        self.value = self.effective_value
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.label
+
+
+class SectionAppearance(models.Model):
+    key = models.SlugField(max_length=80, unique=True)
+    label = models.CharField(max_length=160)
+    page = models.CharField(max_length=80, default="homepage")
+    background_color = models.CharField(max_length=7, blank=True)
+    heading_color = models.CharField(max_length=7, blank=True)
+    text_color = models.CharField(max_length=7, blank=True)
+    button_background = models.CharField(max_length=7, blank=True)
+    button_text = models.CharField(max_length=7, blank=True)
+    button_hover_background = models.CharField(max_length=7, blank=True)
+    button_hover_text = models.CharField(max_length=7, blank=True)
+    overlay_color = models.CharField(max_length=7, blank=True)
+
+    class Meta:
+        ordering = ["page", "label"]
+        verbose_name_plural = "section appearance"
+
+    def clean(self):
+        errors = {}
+        for name in (
+            "background_color",
+            "heading_color",
+            "text_color",
+            "button_background",
+            "button_text",
+            "button_hover_background",
+            "button_hover_text",
+            "overlay_color",
+        ):
+            value = getattr(self, name) or ""
+            if value and not re.fullmatch(r"#[0-9A-Fa-f]{6}", value):
+                errors[name] = "Enter a hex colour such as #173F35, or leave blank to use the original style."
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.label

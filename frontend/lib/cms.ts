@@ -43,8 +43,25 @@ export type CmsContentField = {
   key: string;
   label: string;
   value: string;
+  default_value?: string;
+  has_override?: boolean;
   max_chars: number;
   group: string;
+};
+
+export type CmsSectionStyle = {
+  id: number;
+  key: string;
+  label: string;
+  page: string;
+  background_color: string;
+  heading_color: string;
+  text_color: string;
+  button_background: string;
+  button_text: string;
+  button_hover_background: string;
+  button_hover_text: string;
+  overlay_color: string;
 };
 
 export type CmsCategorySettings = {
@@ -84,6 +101,7 @@ export type CmsConfig = {
   content?: CmsContentField[];
   categories?: CmsCategorySettings[];
   social_links?: CmsSocialLink[];
+  section_styles?: CmsSectionStyle[];
 };
 
 export type CmsFormFieldConfiguration = {

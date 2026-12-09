@@ -62,6 +62,19 @@
   font-weight: 500;
 }
 
+.ws-limit {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ws-limit.is-full {
+  color: #8d3b32;
+}
+
 .ws-input {
   width: 100%;
   min-height: 40px;

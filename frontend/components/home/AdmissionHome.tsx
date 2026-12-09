@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import {
   ArrowRight,
@@ -48,6 +49,8 @@ import type { LocationCategory } from "@/lib/location-preferences";
 import SchoolFaqList from "@/components/SchoolFaqList";
 import HomepageBanners from "@/components/home/HomepageBanners";
 import { useCmsText } from "@/components/contact/CategoryContact";
+import { useCmsConfig } from "@/components/CmsConfigProvider";
+import type { CmsSectionStyle } from "@/lib/cms";
 
 type Scope = "schools" | "colleges" | "both";
 type Category = "" | "BOARDING_SCHOOL" | "MANAGEMENT_COLLEGE" | "ENGINEERING_COLLEGE";
@@ -168,6 +171,10 @@ export default function AdmissionHome() {
 }
 
 function ManagedHomeFAQs() {
+  const faqDescription = useCmsText(
+    "homepage-faq-description",
+    "Answers about boarding schools, engineering colleges, management colleges, and getting started.",
+  );
   const [items, setItems] = useState<SchoolFAQListItem[]>(HOME_FAQ_FALLBACKS);
 
   useEffect(() => {
@@ -200,7 +207,7 @@ function ManagedHomeFAQs() {
       schoolName="schools and colleges"
       city="India"
       items={items}
-      description="Answers about boarding schools, engineering colleges, management colleges, and getting started."
+      description={faqDescription}
       contactEmail="contact@admissionteam.com"
     />
   );
@@ -248,11 +255,24 @@ function HeroSearch({
   const [placesFound, setPlacesFound] = useState<SearchLocationSuggestion[]>([]);
   const [active, setActive] = useState(0);
   const request = useRef(0);
-  const heroVideo = useRef<HTMLVideoElement>(null);
+  const heroVideoRef = useRef<HTMLVideoElement>(null);
   const lead = useCmsText(
     "homepage-lead",
     "Explore top Boarding Schools, Management Colleges and Engineering Colleges across India.",
   );
+  const searchPlaceholder = useCmsText(
+    "homepage-search-placeholder",
+    "Search by State, City or Institution Name...",
+  );
+  const searchButton = useCmsText("homepage-search-button", "Search");
+  const cms = useCmsConfig();
+  const heroStyle = cms?.section_styles?.find((item) => item.key === "homepage-hero");
+  const heroImage = typeof cms?.branding.hero_image === "string" && cms.branding.hero_image
+    ? cms.branding.hero_image
+    : "/branding/hero-campus.jpg";
+  const heroVideoUrl = typeof cms?.branding.hero_video === "string" && cms.branding.hero_video
+    ? cms.branding.hero_video
+    : "/branding/admissionteam-home-hero.mp4";
 
   const options = useMemo(() => {
     if (scope === "schools") return [{ value: "BOARDING_SCHOOL", label: "Boarding Schools" }];
@@ -280,7 +300,7 @@ function HeroSearch({
   useEffect(() => {
     const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
     const pauseForReducedMotion = () => {
-      if (motionPreference.matches) heroVideo.current?.pause();
+      if (motionPreference.matches) heroVideoRef.current?.pause();
     };
     pauseForReducedMotion();
     motionPreference.addEventListener("change", pauseForReducedMotion);
@@ -429,29 +449,30 @@ function HeroSearch({
         : "BOARDING_SCHOOL";
 
   return (
-    <section className="ed-hero" id="hero-search" aria-labelledby={`${routerId}-heading`}>
+    <section className="ed-hero" id="hero-search" aria-labelledby={`${routerId}-heading`} style={heroStyleVars(heroStyle)}>
       <Image
         className="ed-hero__photo"
-        src="/branding/hero-campus.jpg"
+        src={heroImage}
         alt=""
         fill
         priority
         sizes="100vw"
         aria-hidden="true"
+        unoptimized={heroImage.startsWith("http")}
       />
       <video
-        ref={heroVideo}
+        ref={heroVideoRef}
         className="ed-hero__video"
         autoPlay
         muted
         loop
         playsInline
         preload="metadata"
-        poster="/branding/hero-campus.jpg"
+        poster={heroImage}
         aria-hidden="true"
         tabIndex={-1}
       >
-        <source src="/branding/admissionteam-home-hero.mp4" type="video/mp4" />
+        <source src={heroVideoUrl} type="video/mp4" />
       </video>
       <div className="ed-hero__shade" />
       <div className="ed-hero__copy">
@@ -497,7 +518,7 @@ function HeroSearch({
               role="combobox"
               aria-haspopup="listbox"
               value={query}
-              placeholder="Search by State, City or Institution Name..."
+              placeholder={searchPlaceholder}
               aria-autocomplete="list"
               aria-controls={`${routerId}-suggestions`}
               aria-expanded={open && suggestions.length > 0}
@@ -531,7 +552,7 @@ function HeroSearch({
             </select>
           </label>
           <button className="ed-search__submit" type="submit">
-            <Search size={16} aria-hidden /> Search
+            <Search size={16} aria-hidden /> {searchButton}
           </button>
         </div>
         {placesError && <p className="ed-search__status is-error" role="alert">{placesError}</p>}
@@ -570,6 +591,20 @@ function HeroSearch({
   );
 }
 
+function heroStyleVars(style: CmsSectionStyle | undefined): CSSProperties {
+  if (!style) return {};
+  const vars: Record<string, string> = {};
+  if (style.heading_color) vars["--hero-heading"] = style.heading_color;
+  if (style.text_color) vars["--hero-text"] = style.text_color;
+  if (style.button_background) vars["--hero-button-bg"] = style.button_background;
+  if (style.button_text) vars["--hero-button-text"] = style.button_text;
+  if (style.button_hover_background) vars["--hero-button-hover-bg"] = style.button_hover_background;
+  if (style.button_hover_text) vars["--hero-button-hover-text"] = style.button_hover_text;
+  if (style.overlay_color) vars["--hero-shade"] = style.overlay_color;
+  if (style.background_color) vars.backgroundColor = style.background_color;
+  return vars as CSSProperties;
+}
+
 const CATEGORY_CARDS = [
   { key: "boarding", category: "BOARDING_SCHOOL", image: "/branding/category-boarding.jpg", alt: "Boarding school campus illustration, not a listed institution.", title: "Boarding Schools", line: "Nurturing excellence, building character", cta: "Explore schools", icon: School },
   { key: "management", category: "MANAGEMENT_COLLEGE", image: "/branding/category-management.jpg", alt: "Management college campus illustration, not a listed institution.", title: "Management Colleges", line: "Shape your career with the best", cta: "Explore colleges", icon: Landmark },
@@ -581,6 +616,23 @@ function CategoryRibbon({
 }: {
   onOpenLocationPicker: (category: LocationCategory) => void;
 }) {
+  const cardCopy = {
+    boarding: {
+      title: useCmsText("home-card-boarding-title", "Boarding Schools"),
+      line: useCmsText("home-card-boarding-line", "Nurturing excellence, building character"),
+      cta: useCmsText("home-card-boarding-cta", "Explore schools"),
+    },
+    management: {
+      title: useCmsText("home-card-management-title", "Management Colleges"),
+      line: useCmsText("home-card-management-line", "Shape your career with the best"),
+      cta: useCmsText("home-card-management-cta", "Explore colleges"),
+    },
+    engineering: {
+      title: useCmsText("home-card-engineering-title", "Engineering Colleges"),
+      line: useCmsText("home-card-engineering-line", "Innovate, learn, and excel"),
+      cta: useCmsText("home-card-engineering-cta", "Explore colleges"),
+    },
+  };
   return (
     <section className="ed-ribbon" aria-label="Institution categories">
       <div className="ed-wrap ed-ribbon__track">
@@ -598,9 +650,9 @@ function CategoryRibbon({
             </span>
             <span className="ed-catcard__body">
               <span className="ed-catcard__icon"><card.icon size={18} aria-hidden /></span>
-              <strong>{card.title}</strong>
-              <span>{card.line}</span>
-              <span className="ed-catcard__action">{card.cta} <ArrowRight size={14} aria-hidden /></span>
+              <strong>{cardCopy[card.key].title}</strong>
+              <span>{cardCopy[card.key].line}</span>
+              <span className="ed-catcard__action">{cardCopy[card.key].cta} <ArrowRight size={14} aria-hidden /></span>
             </span>
           </button>
         ))}

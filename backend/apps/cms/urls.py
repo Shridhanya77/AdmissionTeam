@@ -19,6 +19,7 @@ from .views import (
     PublicLegalDocumentViewSet,
     CategoryConfigurationViewSet,
     ContentFieldViewSet,
+    SectionAppearanceViewSet,
     EmailTemplateVersionViewSet,
     HomepageBannerViewSet,
     PublicPageViewSet,
@@ -57,6 +58,7 @@ router.register("versions", ContentVersionViewSet, basename="cms-version")
 router.register("audit", AuditLogViewSet, basename="cms-audit")
 router.register("banners", HomepageBannerViewSet, basename="cms-banner")
 router.register("content-fields", ContentFieldViewSet, basename="cms-content-field")
+router.register("section-styles", SectionAppearanceViewSet, basename="cms-section-style")
 router.register("categories", CategoryConfigurationViewSet, basename="cms-category")
 router.register("social-links", SocialLinkViewSet, basename="cms-social")
 router.register("url-templates", UrlTemplateViewSet, basename="cms-url-template")

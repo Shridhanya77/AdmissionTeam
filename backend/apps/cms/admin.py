@@ -1,4 +1,6 @@
+from django import forms
 from django.contrib import admin
+from django.db import models
 from unfold.admin import ModelAdmin
 
 from .models import (
@@ -23,9 +25,11 @@ from .models import (
     NavigationMenu,
     PageSection,
     SEOSettings,
+    SectionAppearance,
     SiteSettings,
     WebsitePage,
 )
+from .registry import BRAND_DEFAULTS, NAV_LABEL_MAX, SECTION_STYLE_FIELDS
 
 
 class SuperAdminOnlyAdmin(ModelAdmin):
@@ -63,18 +67,69 @@ class SiteSettingsAdmin(SuperAdminOnlyAdmin):
     )
 
 
+class BrandingSettingsForm(forms.ModelForm):
+    class Meta:
+        model = BrandingSettings
+        exclude = ("singleton_id", "overrides")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        overrides = self.instance.overrides or {}
+        for key, default in BRAND_DEFAULTS.items():
+            if key not in self.fields:
+                continue
+            current = overrides.get(key) or default
+            self.fields[key].initial = current
+            shown = default or "empty"
+            self.fields[key].help_text = f"Original default: {shown}. Enter that value again to restore it. Limits and defaults cannot be edited."
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        overrides = dict(instance.overrides or {})
+        for key, default in BRAND_DEFAULTS.items():
+            incoming = self.cleaned_data.get(key, default)
+            if incoming in (None, "") or incoming == default:
+                overrides.pop(key, None)
+            else:
+                overrides[key] = incoming
+            setattr(instance, key, default)
+        instance.overrides = overrides
+        if commit:
+            instance.save()
+        return instance
+
+
 @admin.register(BrandingSettings)
 class BrandingSettingsAdmin(SuperAdminOnlyAdmin):
+    form = BrandingSettingsForm
     fieldsets = (
         ("Brand", {"fields": ("brand_name", "brand_tagline", "brand_description")}),
         ("Logos", {"fields": ("logo", "logo_alt", "header_logo", "footer_logo", "mobile_logo", "dark_logo", "light_logo", "favicon", "apple_touch_icon")}),
+        ("Homepage hero media", {"fields": ("hero_image", "hero_video")}),
         ("Images", {"fields": ("sharing_image", "og_image", "placeholder_image")}),
         ("Colours", {"fields": ("primary_color", "secondary_color", "accent_color", "background_color", "text_color", "button_radius", "font_family")}),
         ("Advanced branding", {"fields": ("typography", "login_branding", "registration_branding", "dashboard_branding", "email_branding")}),
     )
 
 
-class NavigationItemInline(admin.TabularInline):
+class LimitCountingAdmin:
+    class Media:
+        js = ("cms/content_limit.js",)
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        formfield = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if formfield is None:
+            return formfield
+        limit = NAV_LABEL_MAX if db_field.name == "label" and db_field.model is NavigationItem else None
+        if limit is None and isinstance(db_field, models.CharField) and db_field.max_length and db_field.max_length <= 320:
+            limit = db_field.max_length
+        if limit:
+            formfield.widget.attrs["maxlength"] = limit
+            formfield.widget.attrs["data-char-limit"] = limit
+        return formfield
+
+
+class NavigationItemInline(LimitCountingAdmin, admin.TabularInline):
     model = NavigationItem
     extra = 1
     fields = ("parent", "label", "url", "external", "enabled", "sort_order")
@@ -167,22 +222,80 @@ class ContentVersionAdmin(SuperAdminOnlyAdmin):
 
 
 @admin.register(HomepageBanner)
-class HomepageBannerAdmin(SuperAdminOnlyAdmin):
+class HomepageBannerAdmin(LimitCountingAdmin, SuperAdminOnlyAdmin):
     list_display = ("number", "internal_name", "status", "is_active", "display_order", "starts_at", "ends_at")
     list_filter = ("status", "is_active", "audience")
     search_fields = ("internal_name", "heading", "subheading")
     ordering = ("display_order", "number")
 
 
+class ContentFieldForm(forms.ModelForm):
+    class Meta:
+        model = ContentField
+        fields = ("label", "group", "default_value", "override_value", "max_chars", "status")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        limit = self.instance.max_chars or 80
+        for name in ("label", "group", "default_value", "max_chars"):
+            self.fields[name].disabled = True
+        widget = self.fields["override_value"].widget
+        widget.attrs["maxlength"] = limit
+        widget.attrs["data-char-limit"] = limit
+        self.fields["override_value"].help_text = (
+            f"Leave this empty and save to restore the original text. "
+            f"Character limit reached messages apply at {limit} characters. This limit cannot be changed."
+        )
+        self.fields["default_value"].help_text = "Original AdmissionTeam text. Administrators cannot edit or replace this value."
+        self.fields["max_chars"].help_text = "Fixed by application code."
+
+
 @admin.register(ContentField)
-class ContentFieldAdmin(SuperAdminOnlyAdmin):
-    list_display = ("label", "group", "character_usage", "status")
+class ContentFieldAdmin(LimitCountingAdmin, SuperAdminOnlyAdmin):
+    form = ContentFieldForm
+    list_display = ("label", "group", "character_usage", "has_override", "status")
     list_filter = ("group", "status")
-    search_fields = ("label", "key", "value")
+    search_fields = ("label", "key", "value", "default_value")
+    actions = ("restore_selected_defaults",)
+    fields = ("label", "group", "default_value", "override_value", "max_chars", "status")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
     @admin.display(description="Characters")
     def character_usage(self, obj):
         return f"{obj.characters_used} / {obj.max_chars}"
+
+    @admin.action(description="Clear override / restore original text")
+    def restore_selected_defaults(self, request, queryset):
+        for field in queryset:
+            field.override_value = None
+            field.save()
+        self.message_user(request, "Selected text was restored to the original AdmissionTeam content.")
+
+
+@admin.register(SectionAppearance)
+class SectionAppearanceAdmin(SuperAdminOnlyAdmin):
+    list_display = ("label", "page", "key")
+    readonly_fields = ("key", "label", "page")
+    actions = ("restore_selected_styles",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.action(description="Clear colours / restore original section style")
+    def restore_selected_styles(self, request, queryset):
+        for section in queryset:
+            for name in SECTION_STYLE_FIELDS:
+                setattr(section, name, "")
+            section.save()
+        self.message_user(request, "Selected sections were restored to the original AdmissionTeam styles.")
 
 
 @admin.register(CategoryConfiguration)

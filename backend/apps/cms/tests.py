@@ -159,3 +159,155 @@ class WebsiteControlTests(APITestCase):
         self.assertIn("expir", rendered["text"].lower())
         with self.assertRaises(Exception):
             validate_template_text("login_otp", "Ignore {password}")
+
+    def test_character_limits_are_fixed_and_restore_returns_original_copy(self):
+        self.client.force_authenticate(self.admin)
+        field = ContentField.objects.get(key="homepage-heading")
+        original = "Find the Right School or College for a Brighter Future"
+        self.assertEqual(field.default_value, original)
+        self.assertEqual(field.max_chars, 70)
+
+        blocked = self.client.patch(
+            reverse("cms:cms-content-field-detail", args=[field.pk]),
+            {"max_chars": 500, "min_limit": 1, "max_limit": 500, "default_value": "Rewritten original"},
+            format="json",
+        )
+        self.assertEqual(blocked.status_code, 400)
+        field.refresh_from_db()
+        self.assertEqual(field.max_chars, 70)
+        self.assertEqual(field.default_value, original)
+
+        replacement = "Discover the Best Schools and Colleges"
+        updated = self.client.patch(
+            reverse("cms:cms-content-field-detail", args=[field.pk]),
+            {"value": replacement, "status": "published"},
+            format="json",
+        )
+        self.assertEqual(updated.status_code, 200, updated.data)
+        cache.clear()
+        public = self.client.get(reverse("cms:cms-config-list"))
+        heading = next(item for item in public.data["content"] if item["key"] == "homepage-heading")
+        self.assertEqual(heading["value"], replacement)
+
+        restored = self.client.post(reverse("cms:cms-content-field-restore", args=[field.pk]))
+        self.assertEqual(restored.status_code, 200, restored.data)
+        cache.clear()
+        public = self.client.get(reverse("cms:cms-config-list"))
+        heading = next(item for item in public.data["content"] if item["key"] == "homepage-heading")
+        self.assertEqual(heading["value"], original)
+        field.refresh_from_db()
+        self.assertIsNone(field.override_value)
+
+    def test_section_page_and_website_restore_keep_business_records(self):
+        self.client.force_authenticate(self.admin)
+        homepage = ContentField.objects.get(key="homepage-heading")
+        listing = ContentField.objects.get(key="boarding-schools-heading")
+        location = ContentField.objects.get(key="city-college-heading")
+        self.client.patch(
+            reverse("cms:cms-content-field-detail", args=[homepage.pk]),
+            {"value": "Homepage override"},
+            format="json",
+        )
+        self.client.patch(
+            reverse("cms:cms-content-field-detail", args=[listing.pk]),
+            {"value": "Listing override"},
+            format="json",
+        )
+        self.client.patch(
+            reverse("cms:cms-content-field-detail", args=[location.pk]),
+            {"value": "Location override"},
+            format="json",
+        )
+        unconfirmed = self.client.post(
+            reverse("cms:cms-content-field-restore-defaults"),
+            {"scope": "group", "group": "homepage"},
+            format="json",
+        )
+        self.assertEqual(unconfirmed.status_code, 400)
+        homepage.refresh_from_db()
+        self.assertEqual(homepage.override_value, "Homepage override")
+
+        section = self.client.post(
+            reverse("cms:cms-content-field-restore-defaults"),
+            {"scope": "group", "group": "homepage", "confirm": "RESTORE SECTION"},
+            format="json",
+        )
+        self.assertEqual(section.status_code, 200, section.data)
+        homepage.refresh_from_db()
+        listing.refresh_from_db()
+        self.assertIsNone(homepage.override_value)
+        self.assertEqual(listing.override_value, "Listing override")
+
+        page = self.client.post(
+            reverse("cms:cms-content-field-restore-defaults"),
+            {"scope": "page", "page": "listings", "confirm": "RESTORE PAGE"},
+            format="json",
+        )
+        self.assertEqual(page.status_code, 200, page.data)
+        listing.refresh_from_db()
+        location.refresh_from_db()
+        self.assertIsNone(listing.override_value)
+        self.assertEqual(location.override_value, "Location override")
+
+        branded = self.client.patch(
+            reverse("cms:cms-branding-detail", args=[1]),
+            {"primary_color": "#112233"},
+            format="json",
+        )
+        self.assertEqual(branded.status_code, 200, branded.data)
+        self.assertEqual(branded.data["primary_color"], "#112233")
+        users_before = User.objects.count()
+        categories_before = CategoryConfiguration.objects.count()
+        website = self.client.post(
+            reverse("cms:cms-content-field-restore-defaults"),
+            {"scope": "website", "confirm": "RESTORE WEBSITE"},
+            format="json",
+        )
+        self.assertEqual(website.status_code, 200, website.data)
+        self.assertEqual(User.objects.count(), users_before)
+        self.assertEqual(CategoryConfiguration.objects.count(), categories_before)
+        self.assertTrue(ContentField.objects.filter(key="homepage-heading").exists())
+        location.refresh_from_db()
+        self.assertIsNone(location.override_value)
+        cache.clear()
+        public = self.client.get(reverse("cms:cms-config-list"))
+        self.assertEqual(public.data["branding"]["primary_color"], "#173F35")
+        hero = next(item for item in public.data["section_styles"] if item["key"] == "homepage-hero")
+        self.assertEqual(hero["heading_color"], "")
+
+    def test_hero_colour_override_does_not_replace_the_global_default(self):
+        self.client.force_authenticate(self.admin)
+        hero = self.client.get(reverse("cms:cms-section-style-list"))
+        rows = hero.data["results"] if isinstance(hero.data, dict) and "results" in hero.data else hero.data
+        record = next(item for item in rows if item["key"] == "homepage-hero")
+        changed = self.client.patch(
+            reverse("cms:cms-section-style-detail", args=[record["id"]]),
+            {"button_background": "#445566", "heading_color": "#ABCDEF"},
+            format="json",
+        )
+        self.assertEqual(changed.status_code, 200, changed.data)
+        cache.clear()
+        public = self.client.get(reverse("cms:cms-config-list"))
+        self.assertEqual(public.data["branding"]["primary_color"], "#173F35")
+        style = next(item for item in public.data["section_styles"] if item["key"] == "homepage-hero")
+        self.assertEqual(style["button_background"], "#445566")
+        cleared = self.client.post(reverse("cms:cms-section-style-restore", args=[record["id"]]))
+        self.assertEqual(cleared.status_code, 200, cleared.data)
+        self.assertEqual(cleared.data["button_background"], "")
+        self.assertEqual(cleared.data["heading_color"], "")
+
+    def test_staff_admin_cannot_change_content_or_limits(self):
+        staff = User.objects.create_user(
+            username="cms-staff",
+            email="cms-staff@example.test",
+            password="secret-pass",
+            role=User.ROLE_STAFF_ADMIN,
+        )
+        self.client.force_authenticate(staff)
+        field = ContentField.objects.get(key="homepage-heading")
+        response = self.client.patch(
+            reverse("cms:cms-content-field-detail", args=[field.pk]),
+            {"value": "Staff edit", "max_chars": 10},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)

@@ -9,12 +9,13 @@ from .models import (
     FooterSettings,
     HomepageBanner,
     NavigationMenu,
+    SectionAppearance,
     SiteSettings,
     SocialLink,
     UrlRedirect,
 )
 
-PUBLIC_CONFIG_CACHE_KEY = "cms:public-config:v1"
+PUBLIC_CONFIG_CACHE_KEY = "cms:public-config:v2"
 
 
 def invalidate_public_config(**kwargs):
@@ -22,6 +23,7 @@ def invalidate_public_config(**kwargs):
 
 
 for model in (
+    SectionAppearance,
     SiteSettings,
     BrandingSettings,
     FooterSettings,

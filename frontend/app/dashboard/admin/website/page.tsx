@@ -9,7 +9,7 @@ import {
 } from "@/components/dashboard/DashboardShell";
 import { refreshPublicCmsConfig } from "@/components/CmsConfigProvider";
 import { apiErrorMessage, authRequest } from "@/lib/api";
-import type { CmsBanner, CmsCategorySettings, CmsContentField } from "@/lib/cms";
+import type { CmsBanner, CmsCategorySettings, CmsContentField, CmsSectionStyle } from "@/lib/cms";
 
 type CmsList<T> = T[] | { results?: T[] };
 type CmsBranding = Record<string, unknown>;
@@ -90,6 +90,64 @@ function EditorField({
   );
 }
 
+function LimitedCopy({
+  label,
+  value,
+  max,
+  original,
+  onChange,
+  onRestore,
+}: {
+  label: string;
+  value: string;
+  max: number;
+  original?: string;
+  onChange: (value: string) => void;
+  onRestore?: () => void;
+}) {
+  const [blocked, setBlocked] = useState(false);
+  const atLimit = blocked || value.length >= max;
+
+  function commit(next: string) {
+    if (next.length > max) {
+      setBlocked(true);
+      return;
+    }
+    setBlocked(false);
+    onChange(next);
+  }
+
+  return (
+    <EditorField label={label}>
+      <textarea
+        className="ws-input"
+        rows={2}
+        value={value}
+        aria-describedby={`${label}-limit`}
+        onBeforeInput={(event) => {
+          const target = event.currentTarget;
+          const start = target.selectionStart ?? value.length;
+          const end = target.selectionEnd ?? value.length;
+          const addition = (event.nativeEvent as InputEvent).data ?? "";
+          if (value.length - (end - start) + addition.length > max) {
+            event.preventDefault();
+            setBlocked(true);
+          }
+        }}
+        onChange={(event) => commit(event.target.value)}
+      />
+      {original ? <small>Original default: {original}</small> : null}
+      <span id={`${label}-limit`} className={atLimit ? "ws-limit is-full" : "ws-limit"}>
+        <span>{value.length} / {max}</span>
+        {atLimit ? <span>Character limit reached. Maximum allowed: {max} characters.</span> : null}
+      </span>
+      {onRestore ? (
+        <button className="dash-action" type="button" onClick={onRestore}>Clear override / Restore default</button>
+      ) : null}
+    </EditorField>
+  );
+}
+
 export default function WebsiteSettingsPage() {
   const [tab, setTab] = useState<EditorTab>("branding");
   const [loading, setLoading] = useState(true);
@@ -113,16 +171,27 @@ export default function WebsiteSettingsPage() {
   const [bannerImagePreview, setBannerImagePreview] = useState("");
   const [newBanner, setNewBanner] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [sectionStyles, setSectionStyles] = useState<CmsSectionStyle[]>([]);
+  const [heroStyle, setHeroStyle] = useState<CmsSectionStyle | null>(null);
+  const [restorePrompt, setRestorePrompt] = useState<null | {
+    scope: "group" | "page" | "website";
+    group?: string;
+    page?: string;
+    label: string;
+    confirm: string;
+  }>(null);
+  const [confirmText, setConfirmText] = useState("");
 
   async function loadSettings() {
     setLoading(true);
     setError("");
     try {
-      const [brand, content, categoryRows, bannerRows] = await Promise.all([
+      const [brand, content, categoryRows, bannerRows, styleRows] = await Promise.all([
         authRequest<CmsBranding>("/cms/branding/1/"),
         authRequest<CmsList<CmsAdminField>>("/cms/content-fields/"),
         authRequest<CmsList<CmsAdminCategory>>("/cms/categories/"),
         authRequest<CmsList<CmsAdminBanner>>("/cms/banners/"),
+        authRequest<CmsList<CmsSectionStyle>>("/cms/section-styles/"),
       ]);
       const nextCategories = rows(categoryRows);
       const nextBanners = rows(bannerRows);
@@ -141,6 +210,9 @@ export default function WebsiteSettingsPage() {
       setBannerDraft(nextBanners[0] ?? null);
       setBannerFile(null);
       setNewBanner(false);
+      const styles = rows(styleRows);
+      setSectionStyles(styles);
+      setHeroStyle(styles.find((item) => item.key === "homepage-hero") ?? null);
     } catch (reason) {
       setError(apiErrorMessage(reason));
     } finally {
@@ -227,7 +299,8 @@ export default function WebsiteSettingsPage() {
         "registration_branding", "dashboard_branding", "email_branding",
         "header_logo", "footer_logo", "logo", "mobile_logo", "dark_logo",
         "light_logo", "favicon", "apple_touch_icon", "sharing_image",
-        "og_image", "placeholder_image",
+        "og_image", "placeholder_image", "hero_image", "hero_video",
+        "theme_defaults", "overridden_fields",
       ]);
       Object.entries(brandingFiles).forEach(([key, file]) => body.set(key, file));
       const saved = await authRequest<CmsBranding>("/cms/branding/1/", {
@@ -277,8 +350,132 @@ export default function WebsiteSettingsPage() {
     setContentFields((current) => current.map((field) =>
       savedFields.find((saved) => saved.id === field.id) ?? field,
     ));
+    setContentDraft((current) => current.map((field) =>
+      savedFields.find((saved) => saved.id === field.id) ?? field,
+    ));
     refreshPublicCmsConfig();
     setNotice(`${CONTENT_GROUPS[group] || group} content published.`);
+  }
+
+  async function restoreField(field: CmsAdminField) {
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const saved = await authRequest<CmsAdminField>(`/cms/content-fields/${field.id}/restore/`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      setContentFields((current) => current.map((item) => item.id === saved.id ? saved : item));
+      setContentDraft((current) => current.map((item) => item.id === saved.id ? saved : item));
+      refreshPublicCmsConfig();
+      setNotice(`${saved.label} restored to the original text.`);
+    } catch (reason) {
+      setError(apiErrorMessage(reason));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function confirmRestore() {
+    if (!restorePrompt) return;
+    if (confirmText !== restorePrompt.confirm) {
+      setError(`Type ${restorePrompt.confirm} to restore this content.`);
+      return;
+    }
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      await authRequest("/cms/content-fields/restore-defaults/", {
+        method: "POST",
+        body: JSON.stringify({
+          scope: restorePrompt.scope,
+          group: restorePrompt.group,
+          page: restorePrompt.page,
+          confirm: confirmText,
+        }),
+      });
+      setRestorePrompt(null);
+      setConfirmText("");
+      await loadSettings();
+      refreshPublicCmsConfig();
+      setNotice(`${restorePrompt.label} restored to the original AdmissionTeam content.`);
+    } catch (reason) {
+      setError(apiErrorMessage(reason));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function restoreBrandKey(key: string) {
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const saved = await authRequest<CmsBranding>("/cms/branding/1/restore/", {
+        method: "POST",
+        body: JSON.stringify({ keys: [key] }),
+      });
+      setBranding(saved);
+      setBrandingDraft(saved);
+      refreshPublicCmsConfig();
+      setNotice("Original brand setting restored.");
+    } catch (reason) {
+      setError(apiErrorMessage(reason));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function publishHeroStyle() {
+    if (!heroStyle) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const saved = await authRequest<CmsSectionStyle>(`/cms/section-styles/${heroStyle.id}/`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          background_color: heroStyle.background_color,
+          heading_color: heroStyle.heading_color,
+          text_color: heroStyle.text_color,
+          button_background: heroStyle.button_background,
+          button_text: heroStyle.button_text,
+          button_hover_background: heroStyle.button_hover_background,
+          button_hover_text: heroStyle.button_hover_text,
+          overlay_color: heroStyle.overlay_color,
+        }),
+      });
+      setHeroStyle(saved);
+      setSectionStyles((current) => current.map((item) => item.id === saved.id ? saved : item));
+      refreshPublicCmsConfig();
+      setNotice("Homepage hero colours published. Blank colours use the original design.");
+    } catch (reason) {
+      setError(apiErrorMessage(reason));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function restoreHeroStyle() {
+    if (!heroStyle) return;
+    setSaving(true);
+    setError("");
+    try {
+      const saved = await authRequest<CmsSectionStyle>(`/cms/section-styles/${heroStyle.id}/restore/`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      setHeroStyle(saved);
+      setSectionStyles((current) => current.map((item) => item.id === saved.id ? saved : item));
+      refreshPublicCmsConfig();
+      setNotice("Homepage hero colours restored.");
+    } catch (reason) {
+      setError(apiErrorMessage(reason));
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function publishCategory() {
@@ -382,6 +579,22 @@ export default function WebsiteSettingsPage() {
         <p className="dash-state" role="status"><Loader2 size={18} className="spin" aria-hidden />Loading website settings…</p>
       ) : (
         <>
+          {restorePrompt && (
+            <DashboardPanel title={`Restore ${restorePrompt.label}`} subtitle="This removes administrator overrides for the selected area. Institution records, accounts, enquiries, reviews, and uploaded files are kept.">
+              <p>Type <strong>{restorePrompt.confirm}</strong> to continue.</p>
+              <input className="ws-input" value={confirmText} onChange={(event) => setConfirmText(event.target.value)} aria-label="Restoration confirmation" />
+              <div className="ws-actions">
+                <button className="dash-action" type="button" onClick={() => { setRestorePrompt(null); setConfirmText(""); }}>Cancel</button>
+                <button className="dash-action dash-action--approve" type="button" disabled={saving} onClick={() => void confirmRestore()}>Restore original content</button>
+              </div>
+            </DashboardPanel>
+          )}
+          <div className="ws-actions">
+            <button className="dash-action" type="button" onClick={() => { setConfirmText(""); setRestorePrompt({ scope: "website", label: "the entire website", confirm: "RESTORE WEBSITE" }); }}>
+              Restore entire website to original defaults
+            </button>
+          </div>
+
           <div className="ws-tabs" role="tablist" aria-label="Website content sections">
             <button type="button" className={tab === "branding" ? "is-active" : ""} onClick={() => setTab("branding")} role="tab" aria-selected={tab === "branding"}>
               <Palette size={16} aria-hidden />Branding
@@ -450,6 +663,8 @@ export default function WebsiteSettingsPage() {
                         <input type="color" value={/^#[0-9A-Fa-f]{6}$/.test(display(brandingDraft[key])) ? display(brandingDraft[key]) : "#173F35"} onChange={(event) => setBrandValue(key, event.target.value)} aria-label={label} />
                         <input className="ws-input" value={display(brandingDraft[key])} onChange={(event) => setBrandValue(key, event.target.value)} />
                       </div>
+                      <small>Original default: {display((branding?.theme_defaults as Record<string, string> | undefined)?.[key]) || "the AdmissionTeam colour"}</small>
+                      <button className="dash-action" type="button" onClick={() => void restoreBrandKey(key)}>Clear override / Restore default</button>
                     </EditorField>
                   ))}
                   <EditorField label="Button corner radius">
@@ -485,15 +700,22 @@ export default function WebsiteSettingsPage() {
                 <DashboardPanel key={group} title={CONTENT_GROUPS[group] || group} subtitle="Edit the homepage text. Preview your draft before publishing.">
                   <div className="ws-grid">
                     {fields.map((field) => (
-                      <EditorField label={field.label} key={field.id}>
-                        <textarea className="ws-input" rows={2} maxLength={field.max_chars} value={field.value} onChange={(event) => setContentDraft((current) => current.map((item) => item.id === field.id ? { ...item, value: event.target.value } : item))} />
-                        <small>{field.value.length} / {field.max_chars} characters</small>
-                      </EditorField>
+                      <LimitedCopy
+                        key={field.id}
+                        label={field.label}
+                        value={field.value}
+                        max={field.max_chars}
+                        original={field.default_value}
+                        onChange={(value) => setContentDraft((current) => current.map((item) => item.id === field.id ? { ...item, value } : item))}
+                        onRestore={field.has_override ? () => void restoreField(field) : undefined}
+                      />
                     ))}
                   </div>
                   {fields.length === 0 && <p className="dash-empty">No homepage text fields are configured yet.</p>}
                   <div className="ws-actions">
                     <button className="dash-action" type="button" onClick={() => setPreview((current) => !current)}><Eye size={15} aria-hidden />{preview ? "Hide preview" : "Preview changes"}</button>
+                    <button className="dash-action" type="button" onClick={() => { setConfirmText(""); setRestorePrompt({ scope: "group", group: "homepage", label: "the homepage section", confirm: "RESTORE SECTION" }); }}>Restore entire section to original defaults</button>
+                    <button className="dash-action" type="button" onClick={() => { setConfirmText(""); setRestorePrompt({ scope: "page", page: "homepage", label: "the homepage", confirm: "RESTORE PAGE" }); }}>Restore entire page to original defaults</button>
                     <button className="dash-action dash-action--approve" type="button" disabled={saving || !hasContentChanges("homepage")} onClick={() => void publishContentGroup("homepage")}>{saving ? <Loader2 size={15} className="spin" aria-hidden /> : <Save size={15} aria-hidden />}Publish text</button>
                   </div>
                   {preview && (
@@ -503,6 +725,31 @@ export default function WebsiteSettingsPage() {
                   )}
                 </DashboardPanel>
               ))}
+
+              {heroStyle && (
+                <DashboardPanel title="Homepage hero colours" subtitle={`These colours apply only to the homepage hero. ${sectionStyles.length} section style record${sectionStyles.length === 1 ? "" : "s"} loaded. Leave a colour blank to use the original AdmissionTeam design.`}>
+                  <div className="ws-grid ws-grid--colours">
+                    {([
+                      ["heading_color", "Heading colour"],
+                      ["text_color", "Description colour"],
+                      ["button_background", "Search button background"],
+                      ["button_text", "Search button text"],
+                      ["button_hover_background", "Search button hover background"],
+                      ["button_hover_text", "Search button hover text"],
+                      ["overlay_color", "Overlay colour"],
+                      ["background_color", "Section background"],
+                    ] as const).map(([key, label]) => (
+                      <EditorField label={label} key={key}>
+                        <input className="ws-input" value={heroStyle[key]} placeholder="Original design" onChange={(event) => setHeroStyle((current) => current ? { ...current, [key]: event.target.value } : current)} />
+                      </EditorField>
+                    ))}
+                  </div>
+                  <div className="ws-actions">
+                    <button className="dash-action" type="button" disabled={saving} onClick={() => void restoreHeroStyle()}>Restore entire section colours</button>
+                    <button className="dash-action dash-action--approve" type="button" disabled={saving} onClick={() => void publishHeroStyle()}>Publish hero colours</button>
+                  </div>
+                </DashboardPanel>
+              )}
 
               <DashboardPanel title="Homepage banners" subtitle="Change the banner text, links, and desktop image shown below the homepage hero.">
                 <div className="ws-actions ws-banner-select">
@@ -612,13 +859,19 @@ export default function WebsiteSettingsPage() {
                 <DashboardPanel key={group} title="Listing headings" subtitle="These short headings appear on the corresponding directory pages.">
                   <div className="ws-grid">
                     {fields.map((field) => (
-                      <EditorField label={field.label} key={field.id}>
-                        <input className="ws-input" maxLength={field.max_chars} value={field.value} onChange={(event) => setContentDraft((current) => current.map((item) => item.id === field.id ? { ...item, value: event.target.value } : item))} />
-                        <small>{field.value.length} / {field.max_chars} characters</small>
-                      </EditorField>
+                      <LimitedCopy
+                        key={field.id}
+                        label={field.label}
+                        value={field.value}
+                        max={field.max_chars}
+                        original={field.default_value}
+                        onChange={(value) => setContentDraft((current) => current.map((item) => item.id === field.id ? { ...item, value } : item))}
+                        onRestore={field.has_override ? () => void restoreField(field) : undefined}
+                      />
                     ))}
                   </div>
                   <div className="ws-actions">
+                    <button className="dash-action" type="button" onClick={() => { setConfirmText(""); setRestorePrompt({ scope: "page", page: "listings", label: "listing pages", confirm: "RESTORE PAGE" }); }}>Restore entire page to original defaults</button>
                     <button className="dash-action dash-action--approve" type="button" disabled={saving || !hasContentChanges("category")} onClick={() => void publishContentGroup("category")}>{saving ? <Loader2 size={15} className="spin" aria-hidden /> : <Save size={15} aria-hidden />}Publish headings</button>
                   </div>
                 </DashboardPanel>
@@ -632,15 +885,22 @@ export default function WebsiteSettingsPage() {
                 <DashboardPanel key={group} title={CONTENT_GROUPS[group] || group} subtitle="These are shared template headings. Dynamic institution, city, and state names remain supplied by their records.">
                   <div className="ws-grid">
                     {fields.map((field) => (
-                      <EditorField label={field.label} key={field.id}>
-                        <textarea className="ws-input" rows={2} maxLength={field.max_chars} value={field.value} onChange={(event) => setContentDraft((current) => current.map((item) => item.id === field.id ? { ...item, value: event.target.value } : item))} />
-                        <small>{field.value.length} / {field.max_chars} characters</small>
-                      </EditorField>
+                      <LimitedCopy
+                        key={field.id}
+                        label={field.label}
+                        value={field.value}
+                        max={field.max_chars}
+                        original={field.default_value}
+                        onChange={(value) => setContentDraft((current) => current.map((item) => item.id === field.id ? { ...item, value } : item))}
+                        onRestore={field.has_override ? () => void restoreField(field) : undefined}
+                      />
                     ))}
                   </div>
                   {fields.length === 0 && <p className="dash-empty">No page copy fields are configured for this section.</p>}
                   <div className="ws-actions">
                     <button className="dash-action" type="button" onClick={() => setPreview((current) => !current)}><Eye size={15} aria-hidden />{preview ? "Hide preview" : "Preview changes"}</button>
+                    <button className="dash-action" type="button" onClick={() => { setConfirmText(""); setRestorePrompt({ scope: "group", group, label: CONTENT_GROUPS[group] || group, confirm: "RESTORE SECTION" }); }}>Restore entire section to original defaults</button>
+                    <button className="dash-action" type="button" onClick={() => { setConfirmText(""); setRestorePrompt({ scope: "page", page: "locations", label: "location and detail pages", confirm: "RESTORE PAGE" }); }}>Restore entire page to original defaults</button>
                     <button className="dash-action dash-action--approve" type="button" disabled={saving || !hasContentChanges(group)} onClick={() => void publishContentGroup(group)}>{saving ? <Loader2 size={15} className="spin" aria-hidden /> : <Save size={15} aria-hidden />}Publish section</button>
                   </div>
                   {preview && <div className="ws-content-preview">{fields.map((field) => <p key={field.id}><strong>{field.label}</strong><br />{field.value || "—"}</p>)}</div>}
