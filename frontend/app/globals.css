@@ -27886,6 +27886,17 @@ select:focus-visible {
   font-weight: 800;
 }
 
+.at-compare-table tbody .at-compare-table__category th {
+  min-width: 0;
+  padding-block: 10px;
+  color: var(--forest);
+  background: #e8eee8;
+  border-right: 0;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .at-compare-table__error {
   color: #905447;
 }
@@ -33518,6 +33529,43 @@ body:has(.discovery-page--home) .callback-dock {
 
   .school-detail-page--polished .school-quick-panel .at-profile-sidebar {
     display: block;
+  }
+
+  .school-detail-page--polished .school-quick-panel .at-profile-sidebar__brand {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 14px;
+  }
+
+  .school-detail-page--polished .school-quick-panel .at-profile-sidebar__brand img,
+  .school-detail-page--polished .school-quick-panel .at-profile-sidebar__brand > span {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    object-fit: contain;
+    border-radius: 9px;
+  }
+
+  .school-detail-page--polished .school-quick-panel .at-profile-sidebar__brand > span {
+    display: grid;
+    place-items: center;
+    color: #173F35;
+    background: #F3EBDD;
+    font-weight: 800;
+  }
+
+  .school-detail-page--polished .school-quick-panel .at-profile-sidebar__brand strong {
+    display: -webkit-box;
+    min-width: 0;
+    overflow: hidden;
+    color: #173F35;
+    font-size: 12px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 }
 

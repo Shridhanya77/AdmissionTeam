@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { apiErrorMessage, schools, type SchoolListItem } from "@/lib/api";
 import { schoolListPath, schoolStateDirectoryPath } from "@/lib/school-urls";
+import ManagedCmsText from "@/components/contact/ManagedCmsText";
 
 type BoardGroup = {
   boardId: string | null;
@@ -79,9 +80,9 @@ export default function StateSchoolHighlights({
   return (
     <section className="at-state-highlights" aria-labelledby="state-school-highlights-title">
       <div className="at-state-highlights__heading">
-        <p>State school guide</p>
-        <h2 id="state-school-highlights-title">Popular boarding schools in {stateName}</h2>
-        <span>Explore popular schools by education board, then browse the full state directory.</span>
+        <ManagedCmsText fieldKey="state-schools-kicker" fallback="State school guide" as="p" />
+        <ManagedCmsText fieldKey="state-schools-heading" fallback="Popular boarding schools in {state}" state={stateName} as="h2" id="state-school-highlights-title" />
+        <ManagedCmsText fieldKey="state-schools-description" fallback="Explore popular schools by education board, then browse the full state directory." as="span" />
       </div>
 
       {loading && <p className="at-state-highlights__status">Loading popular schools…</p>}

@@ -45,6 +45,13 @@ export default function SchoolProfileNavigation({
     setHeadMeta('meta[name="twitter:description"]', "name", "twitter:description", description);
   }, [city, overviewDescription, schoolName]);
 
+  const syncSectionUrl = useCallback((section: SchoolSectionId) => {
+    const nextPath = `${schoolSectionPath(schoolPath, section)}${window.location.search}`;
+    if (`${window.location.pathname}${window.location.search}` !== nextPath) {
+      window.history.replaceState(null, "", nextPath);
+    }
+  }, [schoolPath]);
+
   useEffect(() => {
     applySectionHead(activeSection);
   }, [activeSection, applySectionHead]);
@@ -69,13 +76,17 @@ export default function SchoolProfileNavigation({
           .filter((entry) => entry.isIntersecting)
           .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
         if (clickedSection.current) return;
-        if (visible) setActiveSection(visible.target.id as SchoolSectionId);
+        if (visible) {
+          const section = visible.target.id as SchoolSectionId;
+          setActiveSection(section);
+          syncSectionUrl(section);
+        }
       },
       { rootMargin: "-150px 0px -65% 0px", threshold: [0, 0.1, 0.35, 0.7] },
     );
     targets.forEach((target) => observer.observe(target));
     return () => observer.disconnect();
-  }, []);
+  }, [syncSectionUrl]);
 
   // Deep-linked section URLs (e.g. /…/school/admissions/) scroll into place on load.
   useEffect(() => {
@@ -92,10 +103,7 @@ export default function SchoolProfileNavigation({
     }, 900);
     setActiveSection(id);
     applySectionHead(id);
-    const nextPath = `${schoolSectionPath(schoolPath, id)}${window.location.search}`;
-    if (`${window.location.pathname}${window.location.search}` !== nextPath) {
-      window.history.replaceState(null, "", nextPath);
-    }
+    syncSectionUrl(id);
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 

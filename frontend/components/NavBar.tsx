@@ -233,7 +233,9 @@ export default function NavBar(): JSX.Element {
                 : "/branding/admissionteam-logo.png"
           }
           alt={
-            typeof cms?.branding.brand_name === "string"
+            typeof cms?.branding.logo_alt === "string" && cms.branding.logo_alt
+              ? cms.branding.logo_alt
+              : typeof cms?.branding.brand_name === "string"
               ? `${cms.branding.brand_name} — logo`
               : "AdmissionTeam — Discover, Compare, Get Admitted"
           }

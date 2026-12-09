@@ -33,12 +33,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { colleges, schools, type CollegeDetail, type SchoolFAQListItem } from "@/lib/api";
 import { publicCollegeImageUrl } from "@/lib/school-media";
 import DirectoryMapPreview from "@/components/category/DirectoryMapPreview";
+import ProfileSectionSidebar from "@/components/category/ProfileSectionSidebar";
 import CollegeShortlistButton from "@/components/CollegeShortlistButton";
 import SchoolReviews from "@/components/SchoolReviews";
 import SchoolFaqList from "@/components/SchoolFaqList";
 import JsonLd from "@/components/JsonLd";
 import { collegeDirectoryPath, collegeProfilePath } from "@/lib/college-urls";
 import { usePageCategory } from "@/components/contact/CategoryContact";
+import ManagedCmsText from "@/components/contact/ManagedCmsText";
 import { collegeJsonLd } from "@/lib/structured-data";
 import CollegeEnquiryProvider, { useCollegeEnquiry } from "./CollegeEnquiryDialog";
 import { MAX_COMPARED_INSTITUTIONS, useSearchExperience } from "@/lib/search-experience";
@@ -130,21 +132,6 @@ function sourceFeeRows(tables: DetailTable[]): SourceFee[] {
     }
   }
   return [...unique.values()];
-}
-
-function feeTypeLabel(value: string) {
-  const normalized = value.toLocaleLowerCase();
-  const perYear = /\bper\s+year\b|\/\s*(?:year|yr|annum)\b|\bannually\b/.test(normalized);
-  if (perYear && /\btuition\b/.test(normalized)) return "Annual tuition (as stated)";
-  if (perYear) return "Annual fees (as stated)";
-  if (/\bper\s+semester\b|\/\s*semester\b|\bsemester fee/.test(normalized)) {
-    return "Semester fees (as stated)";
-  }
-  if (/\btotal\b.*\bfees?\b|\bfull course\b|\bentire course\b/.test(normalized)) {
-    return "Total course fees (as stated)";
-  }
-  if (/\bhostel\b/.test(normalized)) return "Hostel fees (as stated)";
-  return "Source-reported fee (period/category not specified)";
 }
 
 function safeSourceUrl(value?: string | null) {
@@ -468,7 +455,7 @@ function OverviewSection({ college }: { college: CollegeDetail }) {
     <section className="at-college__section at-college__overview" id="overview">
       <div className="at-college__section-heading">
         <p className="at-college__eyebrow">Institution overview</p>
-        <h2>About {college.college_name}</h2>
+        <ManagedCmsText fieldKey="detail-about-heading" fallback="About {name}" name={college.college_name} as="h2" />
       </div>
       {college.about
         ? <p className="at-college__about-text">{college.about}</p>
@@ -567,7 +554,7 @@ function CourseCard({
   );
 }
 
-function CoursesSection({ programs }: { programs: CollegeDetail["programs"] }) {
+function CoursesSection({ programs, collegeName }: { programs: CollegeDetail["programs"]; collegeName: string }) {
   const [selectedLevel, setSelectedLevel] = useState("all");
   const levels = [...new Map(programs.map((program) => {
     const value = program.degree_level_display || program.degree_type_display;
@@ -588,7 +575,7 @@ function CoursesSection({ programs }: { programs: CollegeDetail["programs"] }) {
       <div className="at-college__section-heading at-college__section-heading--row">
         <div>
           <p className="at-college__eyebrow">Explore programmes</p>
-          <h2>Courses & programs</h2>
+          <h2>Courses & programs at {collegeName}</h2>
         </div>
         {programs.length > 0 && (
           <span className="at-college__result-count">{visiblePrograms.length} of {programs.length} programs</span>
@@ -630,73 +617,55 @@ function CoursesSection({ programs }: { programs: CollegeDetail["programs"] }) {
 function FeesSection({
   programs,
   sourceFees,
+  collegeName,
 }: {
   programs: CollegeDetail["programs"];
   sourceFees: SourceFee[];
+  collegeName: string;
 }) {
-  const feeRows = programs.flatMap((program) => {
-    const rows: { course: string; label: string; amount: string; sourceUrl: string }[] = [];
+  const rowsByCourse = new Map<string, { course: string; fees: string[] }>();
+  const addFee = (course: string, fee: string) => {
+    const cleanCourse = course.trim();
+    const cleanFee = fee.trim();
+    if (!cleanCourse || !cleanFee) return;
+    const key = cleanCourse.toLocaleLowerCase();
+    const row = rowsByCourse.get(key) ?? { course: cleanCourse, fees: [] };
+    if (!row.fees.some((value) => value.toLocaleLowerCase() === cleanFee.toLocaleLowerCase())) {
+      row.fees.push(cleanFee);
+    }
+    rowsByCourse.set(key, row);
+  };
+  programs.forEach((program) => {
     if (program.annual_tuition_fee != null) {
-      rows.push({
-        course: program.program_name,
-        label: "Annual tuition",
-        amount: `₹${program.annual_tuition_fee}`,
-        sourceUrl: safeSourceUrl(program.fee_source_url || program.source_url),
-      });
+      addFee(program.program_name, `₹${program.annual_tuition_fee} / year`);
     }
     if (program.total_course_fee != null) {
-      rows.push({
-        course: program.program_name,
-        label: "Total course fees",
-        amount: `₹${program.total_course_fee}`,
-        sourceUrl: safeSourceUrl(program.fee_source_url || program.source_url),
-      });
+      addFee(program.program_name, `₹${program.total_course_fee} total`);
     }
-    if (program.fee_source_text.trim()) {
-      rows.push({
-        course: program.program_name,
-          label: feeTypeLabel(program.fee_source_text),
-        amount: program.fee_source_text,
-        sourceUrl: safeSourceUrl(program.fee_source_url),
-      });
-    }
-    return rows;
+    if (program.fee_source_text.trim()) addFee(program.program_name, program.fee_source_text);
   });
-  const knownFeeKeys = new Set(feeRows.map((row) => `${row.course.toLowerCase()}|${row.amount.toLowerCase()}`));
-  const sourceFeeRows = sourceFees.filter((row) =>
-    !knownFeeKeys.has(`${row.course.toLowerCase()}|${row.fee.toLowerCase()}`),
-  );
+  sourceFees.forEach((row) => addFee(row.course, row.fee));
+  const feeRows = [...rowsByCourse.values()];
 
   return (
     <section className="at-college__section" id="fees">
       <div className="at-college__section-heading">
         <p className="at-college__eyebrow">Cost information</p>
-        <h2>Fees</h2>
+        <h2>Fees at {collegeName}</h2>
       </div>
-      {feeRows.length + sourceFeeRows.length > 0 ? (
+      {feeRows.length > 0 ? (
         <div className="at-college__fee-table-wrap">
           <table className="at-college__fee-table">
-            <thead><tr><th scope="col">Course</th><th scope="col">Fee type</th><th scope="col">Amount as published</th><th scope="col">Source</th></tr></thead>
+            <thead><tr><th scope="col">Course</th><th scope="col">Fees</th></tr></thead>
             <tbody>
               {feeRows.map((row, index) => (
-                <tr key={`${row.course}-${row.label}-${index}`}>
+                <tr key={`${row.course}-${index}`}>
                   <th scope="row">{row.course}</th>
-                  <td>{row.label}</td>
-                  <td>{row.amount}</td>
-                  <td>{row.sourceUrl ? <a href={row.sourceUrl} target="_blank" rel="noreferrer">View source</a> : "College data"}</td>
-                </tr>
-              ))}
-              {sourceFeeRows.map((row, index) => (
-                <tr key={`${row.course}-${row.fee}-${index}`}>
-                  <th scope="row">{row.course}</th>
-                  <td>{feeTypeLabel(row.fee)}</td>
-                  <td>{row.fee}</td>
-                  <td>{row.sourceUrl ? <a href={row.sourceUrl} target="_blank" rel="noreferrer">View source</a> : "Imported source"}</td>
+                  <td>{row.fees.join(" · ")}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="at-college__table-note">Fee labels and amounts are shown as recorded. A fee period is identified only when the source states one.</p>
         </div>
       ) : (
         <p className="at-college__empty">No course fee details are published in the available college data.</p>
@@ -718,9 +687,10 @@ function splitCriteriaSentences(criteria: string[]) {
     });
 }
 
-function AdmissionsSection({ programs, sourceRows }: {
+function AdmissionsSection({ programs, sourceRows, collegeName }: {
   programs: CollegeDetail["programs"];
   sourceRows: CollegeDetail["source_details"];
+  collegeName: string;
 }) {
   const sentences = splitCriteriaSentences(programs.map((program) => program.eligibility_criteria).filter(Boolean));
   const qualifications = sentences.filter((sentence) =>
@@ -740,7 +710,7 @@ function AdmissionsSection({ programs, sourceRows }: {
     <section className="at-college__section" id="admissions">
       <div className="at-college__section-heading">
         <p className="at-college__eyebrow">How to apply</p>
-        <h2>Admissions & eligibility</h2>
+        <h2>Admissions & eligibility at {collegeName}</h2>
       </div>
       {hasDetails ? (
         <div className="at-college__admission-grid">
@@ -801,9 +771,11 @@ function AdmissionsSection({ programs, sourceRows }: {
 function PlacementSection({
   placements,
   sourceTables,
+  collegeName,
 }: {
   placements: CollegeDetail["placements"];
   sourceTables: DetailTable[];
+  collegeName: string;
 }) {
   const structuredRows = placements.filter((row) =>
     row.highest_package_lpa || row.average_package_lpa || row.median_package_lpa
@@ -816,7 +788,7 @@ function PlacementSection({
     <section className="at-college__section" id="placements">
       <div className="at-college__section-heading">
         <p className="at-college__eyebrow">Career outcomes</p>
-        <h2>Placements</h2>
+        <h2>Placements at {collegeName}</h2>
       </div>
       {structuredRows.length > 0 && (
         <div className="at-college__placement-grid">
@@ -880,15 +852,17 @@ function FacilitySection({ college }: { college: CollegeDetail }) {
     <section className="at-college__section" id="facilities">
       <div className="at-college__section-heading">
         <p className="at-college__eyebrow">Campus life</p>
-        <h2>Facilities & infrastructure</h2>
+        <h2>Facilities & infrastructure at {college.college_name}</h2>
       </div>
       {facilities.size > 0 ? (
         <ul className="at-college__facility-grid">
-          {[...facilities.values()].map((facility) => {
+          {[...facilities.values()].map((facility, index) => {
             const Icon = facilityIcon(facility.name);
             return (
               <li key={facility.name}>
-                <span><Icon size={21} aria-hidden="true" /></span>
+                <span className={`at-college__facility-icon at-college__facility-icon--${index % 6}`}>
+                  <Icon size={21} aria-hidden="true" />
+                </span>
                 <div>
                   <h3>{facility.name}</h3>
                   {facility.capacity != null && <p>Capacity: {facility.capacity}</p>}
@@ -984,7 +958,7 @@ function GallerySection({
       <div className="at-college__section-heading at-college__section-heading--row">
         <div>
           <p className="at-college__eyebrow">See the campus</p>
-          <h2>Campus gallery</h2>
+          <h2>Campus gallery of {collegeName}</h2>
         </div>
         {photos.length > 0 && <span className="at-college__result-count">{photos.length} images</span>}
       </div>
@@ -1069,59 +1043,22 @@ function SourceRecordGroups({ rows }: { rows: CollegeDetail["source_details"] })
   );
 }
 
-function AdditionalInformation({
-  college,
-  tables,
+function SimilarColleges({
+  rows,
+  collegeName,
 }: {
-  college: CollegeDetail;
-  tables: DetailTable[];
+  rows: CollegeDetail["source_details"];
+  collegeName: string;
 }) {
-  const sourceRows = uniqueSourceRows(college.source_details);
-  const similarRows = sourceRows.filter((row) =>
-    /similar.?colleges?/i.test(`${row.dataset} ${row.section_name} ${row.field}`),
-  );
-  const otherRows = sourceRows.filter((row) => !similarRows.includes(row));
-  const extraTables = tables.filter((table) =>
-    table.sectionType && table.sectionType !== "placement" && table.sectionType !== "cutoff",
-  );
-  const hasAdditional = otherRows.length > 0 || extraTables.length > 0;
-
-  return (
-    <>
-      {hasAdditional && (
-        <section className="at-college__section at-college__additional" id="additional-information">
-          <div className="at-college__section-heading">
-            <p className="at-college__eyebrow">Imported source material</p>
-            <h2>Additional information</h2>
-          </div>
-          <p className="at-college__section-intro">
-            Details that do not map reliably to a primary profile field remain available here with their source references.
-          </p>
-          {extraTables.map((table, index) => (
-            <details className="at-college__additional-table" key={`${table.title}-${index}`}>
-              <summary>{table.title}</summary>
-              <SourceTable table={table} />
-            </details>
-          ))}
-          {otherRows.length > 0 && (
-            <details className="at-college__source-disclosure">
-              <summary>Browse {otherRows.length} original source records</summary>
-              <SourceRecordGroups rows={otherRows} />
-            </details>
-          )}
-        </section>
-      )}
-      {similarRows.length > 0 && (
-        <section className="at-college__section at-college__similar" id="similar-colleges">
-          <div className="at-college__section-heading">
-            <p className="at-college__eyebrow">Continue exploring</p>
-            <h2>Similar colleges</h2>
-          </div>
-          <SourceRecordGroups rows={similarRows} />
-        </section>
-      )}
-    </>
-  );
+  return rows.length > 0 ? (
+    <section className="at-college__section at-college__similar" id="similar-colleges">
+      <div className="at-college__section-heading">
+        <p className="at-college__eyebrow">Continue exploring</p>
+        <h2>Similar institutions to {collegeName}</h2>
+      </div>
+      <SourceRecordGroups rows={rows} />
+    </section>
+  ) : null;
 }
 
 export default function CollegeProfile({
@@ -1186,6 +1123,21 @@ export default function CollegeProfile({
   const tables = detailTables(college);
   const sourceFees = sourceFeeRows(tables);
   const cutoffRows = college.source_details.filter((row) => row.dataset.toLowerCase() === "cutoffs");
+  const similarRows = uniqueSourceRows(college.source_details).filter((row) =>
+    /similar.?colleges?/i.test(`${row.dataset} ${row.section_name} ${row.field}`),
+  );
+  const sectionLinks = useMemo(() => [
+    { id: "overview", label: "Overview" },
+    { id: "courses", label: "Courses" },
+    { id: "fees", label: "Fees" },
+    { id: "admissions", label: "Admissions" },
+    { id: "placements", label: "Placements" },
+    { id: "facilities", label: "Facilities" },
+    { id: "gallery", label: "Images" },
+    ...(similarRows.length ? [{ id: "similar-colleges", label: "Similar colleges" }] : []),
+    { id: "faq", label: "FAQs" },
+    { id: "reviews", label: "Reviews" },
+  ], [similarRows.length]);
   const publicPath = collegeProfilePath(college);
   return (
     <CollegeEnquiryProvider college={college}>
@@ -1199,15 +1151,22 @@ export default function CollegeProfile({
           location={location}
         />
         <div className="at-college__layout">
+          <aside className="at-college__section-sidebar">
+            <ProfileSectionSidebar
+              items={sectionLinks}
+              institutionName={college.college_name}
+              logoUrl={publicCollegeImageUrl(college.logo_url)}
+            />
+          </aside>
           <div className="at-college__content">
             <OverviewSection college={college} />
-            <CoursesSection programs={programs} />
-            <FeesSection programs={programs} sourceFees={sourceFees} />
-            <AdmissionsSection programs={programs} sourceRows={cutoffRows} />
-            <PlacementSection placements={college.placements} sourceTables={tables} />
+            <CoursesSection programs={programs} collegeName={college.college_name} />
+            <FeesSection programs={programs} sourceFees={sourceFees} collegeName={college.college_name} />
+            <AdmissionsSection programs={programs} sourceRows={cutoffRows} collegeName={college.college_name} />
+            <PlacementSection placements={college.placements} sourceTables={tables} collegeName={college.college_name} />
             <FacilitySection college={college} />
             <GallerySection photos={photos} collegeName={college.college_name} />
-            <AdditionalInformation college={college} tables={tables} />
+            <SimilarColleges rows={similarRows} collegeName={college.college_name} />
             <SchoolFaqList
               schoolName={college.college_name}
               city={location}
@@ -1218,7 +1177,7 @@ export default function CollegeProfile({
             <section className="at-college__section" id="reviews">
               <div className="at-college__section-heading">
                 <p className="at-college__eyebrow">Community experiences</p>
-                <h2>Reviews</h2>
+                <h2>Reviews of {college.college_name}</h2>
               </div>
               <SchoolReviews
                 collegeId={college.college_id}

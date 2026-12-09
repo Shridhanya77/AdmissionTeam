@@ -31,6 +31,7 @@ import ReadMore from "@/components/ReadMore";
 import { toSeoSlug } from "@/lib/seo-slugs";
 import { usePageCategory } from "@/components/contact/CategoryContact";
 import SchoolFaqList from "@/components/SchoolFaqList";
+import { useCmsConfig } from "@/components/CmsConfigProvider";
 
 const ACCREDITATION_OPTIONS = ["AICTE", "UGC", "NAAC", "NBA", "NIRF", "University"];
 
@@ -134,6 +135,7 @@ export default function CollegeDirectory({
   initialFilters,
 }: Props) {
   usePageCategory(category === "ENGINEERING" ? "ENGINEERING_COLLEGE" : "MANAGEMENT_COLLEGE");
+  const cms = useCmsConfig();
   const router = useRouter();
   const searchParams = useSearchParams();
   const searchQuery = searchParams.toString();
@@ -157,6 +159,9 @@ export default function CollegeDirectory({
   const { comparedSchools, comparedColleges, toggleCollege } = useSearchExperience();
   const { toast } = useToast();
   const collegeCategory = category === "ENGINEERING" ? "ENGINEERING_COLLEGE" : "MANAGEMENT_COLLEGE";
+  const categoryConfig = cms?.categories?.find((item) => item.category === collegeCategory && item.is_active);
+  const headingKey = category === "ENGINEERING" ? "engineering-heading" : "management-heading";
+  const managedHeading = cms?.content?.find((field) => field.key === headingKey)?.value;
   const courseOptions = courseFacets.length > 0
     ? courseFacets.map((course) => ({
         value: course.degree_type,
@@ -358,7 +363,10 @@ export default function CollegeDirectory({
   const stateName = states.find((state) => state.state_id === filters.state)?.state_name;
   const cityName = cities.find((city) => city.city_id === filters.city)?.city_name;
   const locationSummary = [cityName, stateName].filter(Boolean).join(", ");
-  const readMoreText = `${intro} Browse verified ${category === "ENGINEERING" ? "engineering" : "management"} college profiles${locationSummary ? ` in ${locationSummary}` : " across India"}. Use the directory filters to narrow results by course, ownership, accreditation, entrance exam, and published tuition fees. Compare colleges using the details available on each profile, then shortlist the options that best fit your plans.`;
+  const pageTitle = locationSummary ? title : managedHeading || categoryConfig?.heading || categoryConfig?.title || title;
+  const pageIntro = categoryConfig?.description || categoryConfig?.subtitle || intro;
+  const pageImage = categoryConfig?.banner || image;
+  const readMoreText = `${pageIntro} Browse verified ${category === "ENGINEERING" ? "engineering" : "management"} college profiles${locationSummary ? ` in ${locationSummary}` : " across India"}. Use the directory filters to narrow results by course, ownership, accreditation, entrance exam, and published tuition fees. Compare colleges using the details available on each profile, then shortlist the options that best fit your plans.`;
   const chips = [
     ...(stateName ? [{ key: "state" as const, label: stateName }] : []),
     ...(cityName ? [{ key: "city" as const, label: cityName }] : []),
@@ -396,19 +404,19 @@ export default function CollegeDirectory({
             <span aria-hidden="true">/</span>
             <Link href="/colleges/">Colleges</Link>
             <span aria-hidden="true">/</span>
-            <span>{title}</span>
+            <span>{pageTitle}</span>
           </nav>
           <div className="at-college-directory__hero-content">
             <div className="at-college-directory__hero-copy">
               <p className="at-kicker">College discovery, made clearer</p>
-              <h1>{title}</h1>
-              <p>{intro}</p>
+              <h1>{pageTitle}</h1>
+              <p>{pageIntro}</p>
               <div className="at-listing__read-more">
-                <ReadMore text={readMoreText} title={`About ${title}`} limit={190} />
+                <ReadMore text={readMoreText} title={`About ${pageTitle}`} limit={190} />
               </div>
             </div>
             <div className="at-college-directory__hero-image">
-              <Image src={image} alt="" width={900} height={600} priority />
+              <Image src={pageImage} alt={categoryConfig?.display_name || ""} width={900} height={600} priority unoptimized />
               <span>Explore your next step</span>
             </div>
           </div>

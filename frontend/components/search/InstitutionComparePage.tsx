@@ -111,18 +111,6 @@ function valuesFor(
     const accommodation = facilities
       .filter((facility) => /hostel|accommodation|boarding|residential/i.test(facility.facility_name))
       .map((facility) => facility.facility_name);
-    const admission = school?.admission_open === undefined
-      ? unavailable
-      : school.admission_open
-        ? "Admissions open"
-        : "Admissions closed";
-    const admissionResources = school?.admission_resources_detail
-      .map((resource) => [
-        resource.title,
-        resource.description,
-        resource.resource_type === "BROCHURE" ? "Admission brochure" : "Required document",
-      ].filter(Boolean).join(" — "))
-      .filter(Boolean) ?? [];
     const typeLabel = institution.item.school_types_detail
       .map((type) => schoolTypeLabel(type.type_code, type.slug, type.type_name))
       .filter(Boolean)
@@ -149,10 +137,6 @@ function valuesFor(
       Sports: sports.join(", ") || unavailable,
       "Hostel / Accommodation": hostel,
       Transportation: transport.join(", ") || unavailable,
-      "Admission Information": [
-        admission,
-        ...admissionResources,
-      ].filter((value) => value !== unavailable).join(" · ") || unavailable,
     };
   }
 
@@ -179,13 +163,6 @@ function valuesFor(
   const annualFees = fees.length
     ? `${feeLabel(String(Math.min(...fees)))}${Math.min(...fees) !== Math.max(...fees) ? ` – ${feeLabel(String(Math.max(...fees)))}` : ""} / year`
     : unavailable;
-  const admissionDetails = programmes
-    .flatMap((program) => [
-      ...program.entrance_exams,
-      program.eligibility_criteria,
-    ])
-    .map((value) => value.trim())
-    .filter(Boolean);
   const rating = college?.average_rating ?? institution.item.average_rating;
   const reviewCount = college?.review_count ?? institution.item.review_count;
   const categories = institution.item.categories
@@ -205,9 +182,16 @@ function valuesFor(
     Sports: sports.join(", ") || unavailable,
     "Hostel / Accommodation": hostel,
     Transportation: transport.join(", ") || unavailable,
-    "Admission Information": admissionDetails.join(" · ") || unavailable,
   };
 }
+
+const comparisonGroups = [
+  { label: "Overview", rows: ["Institution Name", "Institution Type", "Location", "Rating"] },
+  { label: "Academics", rows: ["Courses / Programmes"] },
+  { label: "Fees", rows: ["Annual Fees"] },
+  { label: "Campus & facilities", rows: ["Facilities"] },
+  { label: "Student life", rows: ["Sports", "Hostel / Accommodation", "Transportation"] },
+] as const;
 
 export default function InstitutionComparePage() {
   const {
@@ -363,20 +347,6 @@ export default function InstitutionComparePage() {
     return <main className="at-compare-page"><p role="status">Restoring your comparison…</p></main>;
   }
 
-  const comparisonRows = [
-    "Institution Name",
-    "Institution Type",
-    "Location",
-    "Rating",
-    "Annual Fees",
-    "Courses / Programmes",
-    "Facilities",
-    "Sports",
-    "Hostel / Accommodation",
-    "Transportation",
-    "Admission Information",
-  ];
-
   return (
     <main className="at-compare-page">
       <Link className="at-compare-page__back" href="/schools/">
@@ -520,36 +490,41 @@ export default function InstitutionComparePage() {
                   {selected.map((institution) => <th scope="col" key={keyFor(institution)}>{institutionName(institution)}</th>)}
                 </tr>
               </thead>
-              <tbody>
-                {comparisonRows.map((label) => (
-                  <tr key={label}>
-                    <th scope="row">{label}</th>
-                    {selected.map((institution) => {
-                      const key = keyFor(institution);
-                      const values = valuesFor(institution, details[key], schoolFees[key]);
-                      const hasListData = label === "Institution Name"
-                        || label === "Institution Type"
-                        || label === "Location"
-                        || label === "Rating"
-                        || (institution.type === "school" && label === "Annual Fees");
-                      return (
-                        <td key={key}>
-                          {detailsLoading && !details[key] && !hasListData
-                            ? "Loading…"
-                            : detailErrors[key]
-                            ? label === "Institution Name" || label === "Location" || label === "Rating" || label === "Institution Type"
-                              ? values[label]
-                              : "Not Available"
-                            : values[label]}
-                          {detailErrors[key] && label === "Courses / Programmes" && (
-                            <span className="at-compare-table__error"> Profile details unavailable.</span>
-                          )}
-                        </td>
-                      );
-                    })}
+              {comparisonGroups.map((group) => (
+                <tbody key={group.label}>
+                  <tr className="at-compare-table__category">
+                    <th scope="rowgroup" colSpan={selected.length + 1}>{group.label}</th>
                   </tr>
-                ))}
-              </tbody>
+                  {group.rows.map((label) => (
+                    <tr key={label}>
+                      <th scope="row">{label}</th>
+                      {selected.map((institution) => {
+                        const key = keyFor(institution);
+                        const values = valuesFor(institution, details[key], schoolFees[key]);
+                        const hasListData = label === "Institution Name"
+                          || label === "Institution Type"
+                          || label === "Location"
+                          || label === "Rating"
+                          || (institution.type === "school" && label === "Annual Fees");
+                        return (
+                          <td key={key}>
+                            {detailsLoading && !details[key] && !hasListData
+                              ? "Loading…"
+                              : detailErrors[key]
+                              ? label === "Institution Name" || label === "Location" || label === "Rating" || label === "Institution Type"
+                                ? values[label]
+                                : "Not Available"
+                              : values[label]}
+                            {detailErrors[key] && label === "Courses / Programmes" && (
+                              <span className="at-compare-table__error"> Profile details unavailable.</span>
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
             </table>
           </div>
         </section>

@@ -54,6 +54,8 @@ export type CmsCategorySettings = {
   description: string;
   heading: string;
   subtitle: string;
+  banner: string;
+  logo: string;
   contact_number: string;
   whatsapp_number: string;
   enquiry_email: string;

@@ -36,6 +36,7 @@ const NAV_ITEMS: { href: string; label: string; Icon: typeof LayoutDashboard; ro
   { href: "/dashboard/school/", label: "School admin panel", Icon: Building2, roles: ["SCHOOL_ADMIN"] },
   { href: "/dashboard/staff-admin/", label: "Staff admin", Icon: ShieldCheck, roles: ["STAFF_ADMIN", "SUPER_ADMIN"] },
   { href: "/dashboard/admin/", label: "Platform admin", Icon: GraduationCap, roles: ["STAFF_ADMIN", "SUPER_ADMIN"] },
+  { href: "/dashboard/admin/website/", label: "Website settings", Icon: LayoutDashboard, roles: ["SUPER_ADMIN"] },
 ];
 
 /** Fetches a role dashboard payload once auth is ready. */
@@ -198,6 +199,10 @@ export function DashboardShell({
   if (!user) return null;
 
   const allowed = !roles || roles.includes(user.role);
+  const activeNavHref = NAV_ITEMS
+    .filter((item) => item.roles.includes(user.role))
+    .sort((left, right) => right.href.length - left.href.length)
+    .find((item) => pathname === item.href || pathname.startsWith(item.href))?.href;
 
   return (
     <main className="dash-page">
@@ -221,18 +226,10 @@ export function DashboardShell({
             </Link>
             {NAV_ITEMS.filter((item) => item.roles.includes(user.role)).map(({ href, label, Icon }) => (
               <Link
-                className={`dash-sidebar__link${
-                  pathname === href || (href !== "/dashboard/" && pathname.startsWith(href))
-                    ? " is-active"
-                    : ""
-                }`}
+                className={`dash-sidebar__link${activeNavHref === href ? " is-active" : ""}`}
                 href={href}
                 key={href}
-                aria-current={
-                  pathname === href || (href !== "/dashboard/" && pathname.startsWith(href))
-                    ? "page"
-                    : undefined
-                }
+                aria-current={activeNavHref === href ? "page" : undefined}
               >
                 <Icon size={16} aria-hidden /> {label}
               </Link>

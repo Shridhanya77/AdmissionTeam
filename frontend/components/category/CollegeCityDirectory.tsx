@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { collegeDirectoryPath } from "@/lib/college-urls";
 import CollegeDirectory from "@/components/category/CollegeDirectory";
+import ManagedCmsText from "@/components/contact/ManagedCmsText";
 
 export default function CollegeCityDirectory({
   cityId,
@@ -31,9 +32,9 @@ export default function CollegeCityDirectory({
   return (
     <div className="at-college-city">
       <header className="at-college-city__header">
-        <p>Explore by city</p>
-        <h1>Colleges in this city</h1>
-        <span>Choose an engineering or management directory to browse the local listings.</span>
+        <ManagedCmsText fieldKey="city-college-kicker" fallback="Explore by city" as="p" />
+        <ManagedCmsText fieldKey="city-college-heading" fallback="Colleges in this city" as="h1" />
+        <ManagedCmsText fieldKey="city-college-description" fallback="Choose an engineering or management directory to browse the local listings." as="span" />
       </header>
       <div className="at-college-city__tabs" role="group" aria-label="Choose a college category">
         <button

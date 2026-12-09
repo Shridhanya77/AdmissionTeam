@@ -243,9 +243,74 @@
 
 .at-college__layout {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(270px, 3fr);
+  grid-template-columns: minmax(155px, 0.8fr) minmax(0, 4fr) minmax(240px, 1.45fr);
   align-items: start;
   gap: 26px;
+}
+
+.at-college__section-sidebar {
+  position: sticky;
+  top: 18px;
+  min-width: 0;
+  align-self: start;
+}
+
+.at-college__section-sidebar .at-profile-sidebar {
+  margin: 0;
+  padding: 14px 10px;
+  background: var(--card);
+  border: 1px solid rgb(23 63 53 / 9%);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.at-college__section-sidebar .at-profile-sidebar ul {
+  max-height: calc(100vh - 118px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.at-college__section-sidebar .at-profile-sidebar > p {
+  padding-inline: 8px;
+}
+
+.at-college__section-sidebar .at-profile-sidebar__brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  margin: 0 6px 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.at-college__section-sidebar .at-profile-sidebar__brand img,
+.at-college__section-sidebar .at-profile-sidebar__brand > span {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  object-fit: contain;
+  border-radius: 9px;
+}
+
+.at-college__section-sidebar .at-profile-sidebar__brand > span {
+  display: grid;
+  place-items: center;
+  color: var(--forest);
+  background: var(--gold-soft);
+  font-weight: 800;
+}
+
+.at-college__section-sidebar .at-profile-sidebar__brand strong {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--forest);
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .at-college__content {
@@ -736,9 +801,34 @@
   height: 36px;
   flex: 0 0 36px;
   place-items: center;
-  color: var(--forest);
-  background: var(--gold-soft);
+  color: #155e49;
+  background: #d8f3e7;
   border-radius: 11px;
+}
+
+.at-college__facility-grid li > .at-college__facility-icon--1 {
+  color: #245c9a;
+  background: #dcecff;
+}
+
+.at-college__facility-grid li > .at-college__facility-icon--2 {
+  color: #7041a1;
+  background: #eee2ff;
+}
+
+.at-college__facility-grid li > .at-college__facility-icon--3 {
+  color: #b25424;
+  background: #ffeadb;
+}
+
+.at-college__facility-grid li > .at-college__facility-icon--4 {
+  color: #a23d5c;
+  background: #ffe1e9;
+}
+
+.at-college__facility-grid li > .at-college__facility-icon--5 {
+  color: #80621a;
+  background: #f9edc9;
 }
 
 .at-college__facility-grid h3 {
@@ -1121,9 +1211,50 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .at-college__section-sidebar {
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    grid-row: 1;
+    padding: 0;
+  }
+
+  .at-college__section-sidebar .at-profile-sidebar {
+    padding: 8px;
+    background: rgb(255 255 255 / 96%);
+    backdrop-filter: blur(12px);
+  }
+
+  .at-college__section-sidebar .at-profile-sidebar > p {
+    display: none;
+  }
+
+  .at-college__section-sidebar .at-profile-sidebar__brand {
+    display: none;
+  }
+
+  .at-college__section-sidebar .at-profile-sidebar ul {
+    display: flex;
+    max-height: none;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .at-college__section-sidebar .at-profile-sidebar li {
+    flex: 0 0 auto;
+  }
+
+  .at-college__section-sidebar .at-profile-sidebar a {
+    padding: 8px 11px;
+    white-space: nowrap;
+    border: 0;
+    border-radius: 999px;
+  }
+
   .at-college__contact-card {
     position: static;
-    grid-row: 1;
+    grid-row: 3;
   }
 
   .at-college__content {

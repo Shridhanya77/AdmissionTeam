@@ -305,15 +305,6 @@ export default function ComparePage({
           value: (school) => school.gender || "Not listed",
         },
         {
-          label: "Admission status",
-          value: (school) =>
-            school.admission_open === undefined
-              ? "Ask the school"
-              : school.admission_open
-                ? "Admissions open"
-                : "Admissions closed",
-        },
-        {
           label: "Established",
           value: (school) => school.established_year?.toString() ?? "Not listed",
         },

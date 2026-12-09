@@ -31,6 +31,7 @@ import { MAX_COMPARED_SCHOOLS, useSearchExperience } from "@/lib/search-experien
 import { publicSchoolImageUrl } from "@/lib/school-media";
 import { toSeoSlug } from "@/lib/seo-slugs";
 import { usePageCategory } from "@/components/contact/CategoryContact";
+import { useCmsConfig } from "@/components/CmsConfigProvider";
 
 export type InstitutionCategory = "BOARDING_SCHOOL" | "MANAGEMENT_COLLEGE" | "ENGINEERING_COLLEGE";
 
@@ -159,6 +160,7 @@ export default function CategoryListing({
   contactCategory,
 }: CategoryListingProps) {
   usePageCategory(contactCategory ?? category);
+  const cms = useCmsConfig();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -480,7 +482,20 @@ export default function CategoryListing({
     : category === "ENGINEERING_COLLEGE"
       ? "engineering colleges"
       : "management colleges";
-  const readMoreText = `${intro} Browse published ${institutionLabel}${locationSummary ? ` in ${locationSummary}` : " across India"}${boardName ? ` following ${boardName}` : ""}. Use the filters to compare education boards, classes, school type, gender, and published fee details. Each profile includes the verified information currently available for that institution, so families can explore options and follow up directly.`;
+  const configCategory = contactCategory ?? category;
+  const categoryConfig = cms?.categories?.find((item) => item.category === configCategory && item.is_active);
+  const headingKey = configCategory === "BOARDING_SCHOOL"
+    ? "boarding-schools-heading"
+    : configCategory === "DAY_SCHOOL"
+      ? "day-schools-heading"
+      : configCategory === "ENGINEERING_COLLEGE"
+        ? "engineering-heading"
+        : "management-heading";
+  const managedHeading = cms?.content?.find((field) => field.key === headingKey)?.value;
+  const pageTitle = locationSummary ? title : managedHeading || categoryConfig?.heading || categoryConfig?.title || title;
+  const pageIntro = categoryConfig?.description || categoryConfig?.subtitle || intro;
+  const pageImage = categoryConfig?.banner || image;
+  const readMoreText = `${pageIntro} Browse published ${institutionLabel}${locationSummary ? ` in ${locationSummary}` : " across India"}${boardName ? ` following ${boardName}` : ""}. Use the filters to compare education boards, classes, school type, gender, and published fee details. Each profile includes the verified information currently available for that institution, so families can explore options and follow up directly.`;
   const firstSchoolByLetter = useMemo(() => {
     const anchors = new Map<string, string>();
     rows.forEach((school) => {
@@ -500,19 +515,19 @@ export default function CategoryListing({
           <nav className="at-crumbs" aria-label="Breadcrumb">
             <Link href="/">Home</Link>
             <span aria-hidden="true">/</span>
-            <span>{title}</span>
+            <span>{pageTitle}</span>
           </nav>
           <div className="at-college-directory__hero-content">
             <div className="at-college-directory__hero-copy">
               <p className="at-kicker">{category === "BOARDING_SCHOOL" ? "School discovery, made clearer" : "College discovery, made clearer"}</p>
-              <h1>{title}</h1>
-              <p>{intro}</p>
+              <h1>{pageTitle}</h1>
+              <p>{pageIntro}</p>
               <div className="at-listing__read-more">
-                <ReadMore text={readMoreText} title={`About ${title}`} limit={190} />
+                <ReadMore text={readMoreText} title={`About ${pageTitle}`} limit={190} />
               </div>
             </div>
             <div className="at-college-directory__hero-image">
-              <Image src={image} alt="" width={900} height={600} priority />
+              <Image src={pageImage} alt={categoryConfig?.display_name || ""} width={900} height={600} priority unoptimized />
               <span>Explore your next step</span>
             </div>
           </div>

@@ -1,13 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
+import { schoolSectionPath } from "@/lib/school-sections";
 
 export type ProfileSectionLink = {
   id: string;
   label: string;
 };
 
-export default function ProfileSectionSidebar({ items }: { items: readonly ProfileSectionLink[] }) {
+export default function ProfileSectionSidebar({
+  items,
+  institutionName,
+  logoUrl,
+  basePath,
+}: {
+  items: readonly ProfileSectionLink[];
+  institutionName?: string;
+  logoUrl?: string;
+  basePath?: string;
+}) {
   const [activeSection, setActiveSection] = useState(items[0]?.id ?? "");
   const [isCompact, setIsCompact] = useState(false);
 
@@ -25,7 +37,21 @@ export default function ProfileSectionSidebar({ items }: { items: readonly Profi
               const target = document.getElementById(id);
               return target && target.getBoundingClientRect().top <= Math.max(170, window.innerHeight * 0.4);
             }) ?? items[0];
-      if (current) setActiveSection(current.id);
+      if (current) {
+        setActiveSection(current.id);
+        const nextHash = `#${current.id}`;
+        const nextUrl = basePath
+          ? `${schoolSectionPath(basePath, current.id)}${window.location.search}`
+          : `${window.location.pathname}${window.location.search}${nextHash}`;
+        const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        if (currentUrl !== nextUrl) {
+          window.history.replaceState(
+            null,
+            "",
+            nextUrl,
+          );
+        }
+      }
     };
     const update = () => {
       updateScrollState();
@@ -39,13 +65,21 @@ export default function ProfileSectionSidebar({ items }: { items: readonly Profi
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
     };
-  }, [items]);
+  }, [basePath, items]);
 
   return (
     <nav
       className={`at-profile-sidebar${isCompact ? " is-compact" : ""}`}
       aria-label="Profile sections"
     >
+      {institutionName && (
+        <div className="at-profile-sidebar__brand">
+          {logoUrl
+            ? <Image src={logoUrl} alt="" width={36} height={36} unoptimized />
+            : <span aria-hidden="true">{institutionName.slice(0, 1)}</span>}
+          <strong>{institutionName}</strong>
+        </div>
+      )}
       <p>On this page</p>
       <ul>
         {items.map((item) => (

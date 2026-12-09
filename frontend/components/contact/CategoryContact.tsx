@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
+import { PhoneCall } from "lucide-react";
 import { useCmsConfig } from "@/components/CmsConfigProvider";
 import type { ContactCategory } from "@/lib/contact-category";
 
@@ -63,11 +64,12 @@ export function ContactStrip() {
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-end gap-2 px-4 py-2 text-sm">
         <p className="min-w-0 truncate">
           <a
-            className="inline-flex rounded-full border border-white/40 bg-white px-3 py-1 font-semibold tracking-wide text-[#173F35]"
+            className="inline-flex items-center gap-2 rounded-full border border-white/40 bg-white px-3 py-1 font-semibold tracking-wide text-[#173F35]"
             href={`tel:${tel}`}
             aria-label={`Call ${label} at ${phone}`}
           >
-            Contact: {phone}
+            <PhoneCall size={14} aria-hidden="true" />
+            <span>Contact: {phone}</span>
           </a>
         </p>
         {whatsappDigits ? (

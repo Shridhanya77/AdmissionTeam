@@ -1189,7 +1189,7 @@
 }
 
 .at-dossier--boarding .at-dossier__stage {
-  grid-template-columns: minmax(0, 7fr) minmax(270px, 3fr);
+  grid-template-columns: minmax(150px, 180px) minmax(0, 1fr) minmax(270px, 300px);
   gap: 26px;
 }
 
@@ -2227,8 +2227,8 @@
     overflow: visible;
   }
 
-  .at-dossier--boarding .at-dossier__stage > aside {
-    order: -1;
+  .at-dossier--boarding .at-dossier__stage > .at-dossier__card {
+    order: 1;
   }
 
   .at-dossier--boarding .at-dossier__card {

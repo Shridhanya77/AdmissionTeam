@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { DM_Sans, DM_Serif_Display, Manrope, Playfair_Display } from "next/font/google";
 import "./globals.css";
+import "./website-settings.css";
 import "./admission-home.css";
 import "./editorial.css";
 import "./college-profile.css";

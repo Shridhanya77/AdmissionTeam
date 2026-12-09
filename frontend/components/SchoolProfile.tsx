@@ -41,6 +41,7 @@ import { publicSchoolImageUrl, schoolCoverImageUrl } from "@/lib/school-media";
 import { boardLabel, boardsAffiliatedLabel } from "@/lib/board-labels";
 import { formatGradesRange } from "@/lib/grade-labels";
 import SchoolProfileNavigation from "./SchoolProfileNavigation";
+import ProfileSectionSidebar from "./category/ProfileSectionSidebar";
 import RecentSchoolTracker from "./RecentSchoolTracker";
 import SchoolFeesAndGrades from "./SchoolFeesAndGrades";
 import SchoolFacilitiesInteractive from "./SchoolFacilitiesInteractive";
@@ -50,7 +51,7 @@ import SchoolShortlistButton from "./SchoolShortlistButton";
 import SchoolReviews from "./SchoolReviews";
 import SchoolTravelPanel from "./SchoolTravelPanel";
 import ReadMore from "./ReadMore";
-import type { SchoolSectionId } from "@/lib/school-sections";
+import { schoolSections, type SchoolSectionId } from "@/lib/school-sections";
 import { publicBrandText, SITE_PHONE } from "@/lib/site";
 import { isBoardingOnlySelection } from "@/lib/location-preferences";
 
@@ -507,7 +508,7 @@ export default async function SchoolProfile({
             <article className="detail-panel" id="overview">
               <div className="detail-panel__heading">
                 <span className="detail-panel__icon"><Landmark size={18} /></span>
-                <div><h2>Overview</h2></div>
+                <div><h2>Overview of {school.school_name}</h2></div>
               </div>
               <ReadMore
                 text={
@@ -539,6 +540,7 @@ export default async function SchoolProfile({
               boards={school.boards_detail}
               selectedBoardId={selectedBoard?.board_id}
               profilePath={schoolProfilePath(school)}
+              schoolName={school.school_name}
             />
             <Link
               className="school-fee-calculator-link"
@@ -551,7 +553,7 @@ export default async function SchoolProfile({
               <div className="detail-panel__heading">
                 <span className="detail-panel__icon"><BookOpen size={18} /></span>
                 <div>
-                  <h2>Admission documents</h2>
+                  <h2>Admission documents for {school.school_name}</h2>
                   <p>Brochures and documents shared by the school.</p>
                 </div>
               </div>
@@ -608,7 +610,7 @@ export default async function SchoolProfile({
               <div className="detail-panel__heading">
                 <span className="detail-panel__icon"><Star size={18} /></span>
                 <div>
-                  <h2>Campus &amp; facilities</h2>
+                  <h2>Campus &amp; facilities at {school.school_name}</h2>
                   <p>Tap a facility to see details.</p>
                 </div>
               </div>
@@ -633,7 +635,7 @@ export default async function SchoolProfile({
               <div className="detail-panel__heading">
                 <span className="detail-panel__icon"><BookOpen size={18} /></span>
                 <div>
-                  <h2>Photos &amp; Videos</h2>
+                  <h2>Photos &amp; videos of {school.school_name}</h2>
                   <p>Browse campus photos by category or open a video to learn more about {school.school_name}.</p>
                 </div>
               </div>
@@ -652,7 +654,7 @@ export default async function SchoolProfile({
               <div className="detail-panel__heading">
                 <span className="detail-panel__icon"><Star size={18} /></span>
                 <div>
-                  <h2>Reviews</h2>
+                  <h2>Reviews of {school.school_name}</h2>
                   <p>Experiences shared by families.</p>
                 </div>
               </div>
@@ -668,7 +670,7 @@ export default async function SchoolProfile({
             <article className="detail-panel" id="location">
               <div className="detail-panel__heading">
                 <span className="detail-panel__icon"><MapPin size={18} /></span>
-                <div><h2>Location &amp; address</h2><p>Contact the school to confirm visiting details.</p></div>
+                <div><h2>Location &amp; address for {school.school_name}</h2><p>Contact the school to confirm visiting details.</p></div>
               </div>
               <section className="school-travel" aria-labelledby="school-travel-heading">
                 <div className="school-travel__heading">
@@ -730,6 +732,12 @@ export default async function SchoolProfile({
                   <p>The details families check first.</p>
                 </div>
               </div>
+              <ProfileSectionSidebar
+                items={schoolSections}
+                institutionName={school.school_name}
+                logoUrl={publicSchoolImageUrl(school.school_logo_url) || undefined}
+                basePath={schoolProfilePath(school)}
+              />
               {schoolTagline && <p className="school-detail__tagline">{schoolTagline}</p>}
               <dl className="school-quick-stats school-quick-stats--side">
                 {quickStats.map(({ label, value, icon: Icon }) => (

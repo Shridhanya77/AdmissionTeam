@@ -18,12 +18,14 @@ export default function SchoolFeesAndGrades({
   boards,
   selectedBoardId,
   profilePath,
+  schoolName,
 }: {
   schoolId: string;
   grades: GradeRow[];
   boards: BoardListItem[];
   selectedBoardId?: string;
   profilePath: string;
+  schoolName?: string;
 }) {
   const sortedGrades = useMemo(
     () =>
@@ -40,7 +42,7 @@ export default function SchoolFeesAndGrades({
       <article className="detail-panel" id="fees">
         <div className="detail-panel__heading">
           <div>
-            <h2>Fees</h2>
+            <h2>{schoolName ? `Fees at ${schoolName}` : "Fees"}</h2>
           </div>
         </div>
         <SchoolFeeSummary

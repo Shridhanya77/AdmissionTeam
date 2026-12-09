@@ -13,7 +13,9 @@ import SchoolFeesAndGrades from "@/components/SchoolFeesAndGrades";
 import { publicBrandText } from "@/lib/site";
 import { collegeDirectoryPath } from "@/lib/college-urls";
 import InstitutionProfileFAQs from "@/components/category/InstitutionProfileFAQs";
+import ProfileSectionSidebar from "@/components/category/ProfileSectionSidebar";
 import DirectoryMapPreview from "@/components/category/DirectoryMapPreview";
+import ManagedCmsText from "@/components/contact/ManagedCmsText";
 
 type Fact = { label: string; value: string };
 type Block =
@@ -245,6 +247,15 @@ export default async function CategoryInstitutionProfile({
   const visibleSections = isBoardingSchool
     ? sections.filter((item) => item.id === "fees" || item.blocks.length > 0)
     : sections;
+  const sectionLinks = [
+    { id: "about", label: "Overview" },
+    ...visibleSections.map((item) => ({
+      id: item.id,
+      label: item.id === "gallery" ? "Images" : item.title,
+    })),
+    { id: "faq", label: "FAQs" },
+    { id: "similar", label: "Similar institutions" },
+  ];
   const heroBadges = [...new Set([
     ...boards.map((board) => board.board_name),
     school.verification_status === "Verified" ? "Verified" : "",
@@ -279,6 +290,13 @@ export default async function CategoryInstitutionProfile({
     <SchoolEnquiryProvider school={school} initialOpen={initialEnquiryOpen}>
       <main className={isBoardingSchool ? "at-dossier at-dossier--boarding" : "at-dossier"}>
         <div className="at-dossier__stage">
+          <aside className="at-dossier__section-sidebar">
+            <ProfileSectionSidebar
+              items={sectionLinks}
+              institutionName={school.school_name}
+              logoUrl={schoolImage || undefined}
+            />
+          </aside>
           <div>
             {isBoardingSchool && breadcrumbs}
             <header className="at-dossier__hero">
@@ -340,7 +358,7 @@ export default async function CategoryInstitutionProfile({
             <article className="at-dossier__about" id="about">
               <div className="at-dossier__section-heading">
                 <p className="at-dossier__eyebrow">School overview</p>
-                <h2>About {school.school_name}</h2>
+                <ManagedCmsText fieldKey="detail-about-heading" fallback="About {name}" name={school.school_name} as="h2" />
               </div>
               {school.verification_status === "Verified" && <p className="at-dossier__pill">Verified</p>}
               {aboutText ? (
@@ -366,13 +384,14 @@ export default async function CategoryInstitutionProfile({
                     boards={boards}
                     selectedBoardId={school.board_detail?.board_id}
                     profilePath={schoolListPath(school)}
+                    schoolName={school.school_name}
                   />
                 );
               }
 
               return (
                 <section key={item.id} id={item.id} className="at-dossier__section">
-                  <h2>{item.title}</h2>
+                  <h2>{item.id === "gallery" ? `Gallery of ${school.school_name}` : `${item.title} at ${school.school_name}`}</h2>
                   {item.blocks.length === 0 && <p className="at-dossier__missing">{NOT_AVAILABLE}</p>}
                   {item.blocks.map((block, index) => {
                     if (block.kind === "text") return <p key={index}>{block.text}</p>;
@@ -441,7 +460,7 @@ export default async function CategoryInstitutionProfile({
               schoolTypeId={school.school_type ?? undefined}
             />
             <section className="at-dossier__section" id="similar">
-              <h2>Similar institutions</h2>
+              <ManagedCmsText fieldKey="detail-related-heading" fallback="Similar institutions to {name}" name={school.school_name} as="h2" />
               {similar.length === 0 ? <p className="at-dossier__missing">{NOT_AVAILABLE}</p> : (
                 <div className="at-places__grid">
                   {similar.map((item) => (
@@ -477,7 +496,7 @@ export default async function CategoryInstitutionProfile({
               query={mapQuery}
             />
             <ProfileCardActions school={school} />
-            <h2>Quick facts</h2>
+            <ManagedCmsText fieldKey="detail-facts-heading" fallback="Quick facts" as="h2" />
             <dl className="at-dossier__quick">
               {quickFacts.map((fact) => (
                 <div key={fact.label}>

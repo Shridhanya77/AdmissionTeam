@@ -1533,9 +1533,74 @@
 
 .at-dossier__stage {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
+  grid-template-columns: minmax(150px, 180px) minmax(0, 1fr) 300px;
   gap: 28px;
   align-items: start;
+}
+
+.at-dossier__section-sidebar {
+  position: sticky;
+  top: 18px;
+  min-width: 0;
+  align-self: start;
+}
+
+.at-dossier__section-sidebar .at-profile-sidebar {
+  margin: 0;
+  padding: 14px 10px;
+  background: #fff;
+  border: 1px solid #DCE4DE;
+  border-radius: 14px;
+  box-shadow: 0 8px 26px rgb(23 63 53 / 6%);
+}
+
+.at-dossier__section-sidebar .at-profile-sidebar > p {
+  padding-inline: 8px;
+}
+
+.at-dossier__section-sidebar .at-profile-sidebar__brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  margin: 0 6px 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #DCE4DE;
+}
+
+.at-dossier__section-sidebar .at-profile-sidebar__brand img,
+.at-dossier__section-sidebar .at-profile-sidebar__brand > span {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  object-fit: contain;
+  border-radius: 9px;
+}
+
+.at-dossier__section-sidebar .at-profile-sidebar__brand > span {
+  display: grid;
+  place-items: center;
+  color: #173F35;
+  background: #F3EBDD;
+  font-weight: 800;
+}
+
+.at-dossier__section-sidebar .at-profile-sidebar__brand strong {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  color: #173F35;
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.at-dossier__section-sidebar .at-profile-sidebar ul {
+  max-height: calc(100vh - 118px);
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .at-dossier__hero {
@@ -1823,7 +1888,47 @@
   .at-dossier__stage {
     display: flex;
     flex-direction: column;
-    overflow: hidden;
+    overflow: visible;
+  }
+
+  .at-dossier__section-sidebar {
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    width: 100%;
+  }
+
+  .at-dossier__section-sidebar .at-profile-sidebar {
+    padding: 8px;
+    background: rgb(255 255 255 / 96%);
+    backdrop-filter: blur(12px);
+  }
+
+  .at-dossier__section-sidebar .at-profile-sidebar > p {
+    display: none;
+  }
+
+  .at-dossier__section-sidebar .at-profile-sidebar__brand {
+    display: none;
+  }
+
+  .at-dossier__section-sidebar .at-profile-sidebar ul {
+    display: flex;
+    max-height: none;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .at-dossier__section-sidebar .at-profile-sidebar li {
+    flex: 0 0 auto;
+  }
+
+  .at-dossier__section-sidebar .at-profile-sidebar a {
+    padding: 8px 11px;
+    white-space: nowrap;
+    border: 0;
+    border-radius: 999px;
   }
 
   .at-dossier__stage > div,

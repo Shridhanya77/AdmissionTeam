@@ -50,7 +50,7 @@ export default function SchoolFaqList({
         <div className="detail-panel__heading">
           <span className="detail-panel__icon"><CircleHelp size={18} /></span>
           <div>
-            <h2>Frequently asked questions</h2>
+            <h2>Frequently asked questions about {schoolName}</h2>
             <p>{description ?? `Common questions about ${schoolName} in ${city}.`}</p>
           </div>
         </div>
