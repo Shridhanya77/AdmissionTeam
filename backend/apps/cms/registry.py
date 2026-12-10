@@ -46,6 +46,12 @@ BRAND_IMAGES = (
 )
 
 CONTENT_REGISTRY = {
+    "homepage-hero-eyebrow": {
+        "label": "Homepage hero eyebrow",
+        "group": "homepage",
+        "default": "Find your next step",
+        "max_chars": 40,
+    },
     "homepage-heading": {
         "label": "Homepage hero heading",
         "group": "homepage",
@@ -75,6 +81,90 @@ CONTENT_REGISTRY = {
         "group": "homepage",
         "default": "Answers about boarding schools, engineering colleges, management colleges, and getting started.",
         "max_chars": 180,
+    },
+    "homepage-category-heading": {
+        "label": "Homepage category section heading",
+        "group": "homepage",
+        "default": "Explore schools and colleges",
+        "max_chars": 80,
+    },
+    "homepage-trust-heading": {
+        "label": "Homepage trust section heading",
+        "group": "homepage",
+        "default": "A clearer way to choose",
+        "max_chars": 80,
+    },
+    "homepage-places-kicker": {
+        "label": "Homepage cities section eyebrow",
+        "group": "homepage",
+        "default": "Find your place",
+        "max_chars": 40,
+    },
+    "homepage-places-heading": {
+        "label": "Homepage cities section heading",
+        "group": "homepage",
+        "default": "Explore top cities and states",
+        "max_chars": 80,
+    },
+    "homepage-places-link": {
+        "label": "Homepage cities link",
+        "group": "homepage",
+        "default": "All cities",
+        "max_chars": 30,
+    },
+    "homepage-compare-kicker": {
+        "label": "Homepage compare eyebrow",
+        "group": "homepage",
+        "default": "Compare and shortlist",
+        "max_chars": 40,
+    },
+    "homepage-compare-heading": {
+        "label": "Homepage compare heading",
+        "group": "homepage",
+        "default": "Keep the institutions you are seriously considering.",
+        "max_chars": 100,
+    },
+    "homepage-compare-description": {
+        "label": "Homepage compare description",
+        "group": "homepage",
+        "default": "Add published profiles to a shortlist, then compare the details those records actually contain.",
+        "max_chars": 180,
+    },
+    "homepage-compare-primary-cta": {
+        "label": "Homepage compare button",
+        "group": "homepage",
+        "default": "Compare institutions",
+        "max_chars": 40,
+    },
+    "homepage-compare-secondary-cta": {
+        "label": "Homepage shortlist button",
+        "group": "homepage",
+        "default": "View shortlist",
+        "max_chars": 40,
+    },
+    "homepage-reviews-kicker": {
+        "label": "Homepage reviews eyebrow",
+        "group": "homepage",
+        "default": "Reviews",
+        "max_chars": 30,
+    },
+    "homepage-reviews-heading": {
+        "label": "Homepage reviews heading",
+        "group": "homepage",
+        "default": "What families have published.",
+        "max_chars": 80,
+    },
+    "homepage-faq-kicker": {
+        "label": "Homepage FAQ eyebrow",
+        "group": "homepage",
+        "default": "FAQ",
+        "max_chars": 20,
+    },
+    "homepage-faq-heading": {
+        "label": "Homepage FAQ heading",
+        "group": "homepage",
+        "default": "Questions parents search for",
+        "max_chars": 80,
     },
     "home-card-boarding-title": {
         "label": "Boarding schools card title",

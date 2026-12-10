@@ -23,11 +23,11 @@ export default function HomepageBanners() {
                 ) : null}
               </div>
             </div>
-            {banner.desktop_image || banner.mobile_image ? (
+            {banner.desktop_image || banner.mobile_image || banner.background_image ? (
               <picture>
                 {banner.mobile_image ? <source media="(max-width: 767px)" srcSet={banner.mobile_image} /> : null}
                 <img
-                  src={banner.desktop_image || banner.mobile_image || ""}
+                  src={banner.desktop_image || banner.background_image || banner.mobile_image || ""}
                   alt={banner.alt_text || banner.heading || banner.internal_name}
                   className="h-48 w-full rounded-xl object-cover md:h-56"
                 />

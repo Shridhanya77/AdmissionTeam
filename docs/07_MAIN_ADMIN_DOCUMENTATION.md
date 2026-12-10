@@ -15,6 +15,12 @@ Jazzmin (`JAZZMIN_SETTINGS` in `config/settings.py`) themes Django Admin: Boardi
 
 There is no Next.js screen for creating users, boards, or cities. That work is Django Admin or the API.
 
+## Website content and branding
+
+Super admins can use `/dashboard/admin/website/` to publish shared website copy, logos, favicon and touch icon, homepage hero image/video, banner desktop/mobile/background images, category logos and banners, brand colours, and fonts. Homepage copy is grouped by page section and has restore-to-default actions. Saved logo, favicon, manifest, and social-preview settings are used by the public site.
+
+The Django Admin CMS models also manage site settings, footer details, navigation menus, social links, page sections, SEO, legal pages, and reusable media. Institution data and functional workflows remain managed in their respective admin screens. Only text fields connected to the CMS are editable as site copy; changing application behavior still requires a software change.
+
 ## Platform dashboard
 
 `GET /api/dashboards/admin/` returns:

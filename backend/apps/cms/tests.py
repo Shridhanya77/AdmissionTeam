@@ -75,6 +75,16 @@ class WebsiteControlTests(APITestCase):
         )
         self.assertEqual(response.status_code, 400)
 
+    def test_extended_homepage_copy_is_seeded_and_public(self):
+        field = ContentField.objects.get(key="homepage-compare-heading")
+        self.assertEqual(field.default_value, "Keep the institutions you are seriously considering.")
+
+        response = self.client.get(reverse("cms:cms-config-list"))
+
+        self.assertEqual(response.status_code, 200)
+        public_field = next(item for item in response.data["content"] if item["key"] == field.key)
+        self.assertEqual(public_field["value"], field.default_value)
+
     def test_public_config_hides_draft_banners_and_exposes_category_numbers(self):
         HomepageBanner.objects.create(
             number=1,

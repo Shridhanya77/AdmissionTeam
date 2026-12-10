@@ -19,6 +19,9 @@ type CmsAdminCategory = CmsCategorySettings & {
   display_order: number;
   banner: string;
   logo: string;
+  seo_title: string;
+  meta_description: string;
+  canonical_url: string;
 };
 type CmsAdminBanner = CmsBanner & {
   status: string;
@@ -47,7 +50,14 @@ const BRAND_IMAGES = [
   ["footer_logo", "Footer logo"],
   ["logo", "Primary logo"],
   ["mobile_logo", "Mobile logo"],
+  ["dark_logo", "Dark logo"],
+  ["light_logo", "Light logo"],
   ["favicon", "Favicon"],
+  ["apple_touch_icon", "Apple touch icon"],
+  ["sharing_image", "Sharing image"],
+  ["og_image", "Social preview image"],
+  ["placeholder_image", "Placeholder image"],
+  ["hero_image", "Homepage hero image"],
 ] as const;
 const DEFAULT_SITE_LOGO = "/branding/admissionteam-logo.png";
 
@@ -168,10 +178,13 @@ export default function WebsiteSettingsPage() {
   const [categoryDraft, setCategoryDraft] = useState<CmsAdminCategory[]>([]);
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [categoryBannerFile, setCategoryBannerFile] = useState<File | null>(null);
+  const [categoryLogoFile, setCategoryLogoFile] = useState<File | null>(null);
   const [categoryBannerPreview, setCategoryBannerPreview] = useState("");
   const [banners, setBanners] = useState<CmsAdminBanner[]>([]);
   const [bannerDraft, setBannerDraft] = useState<CmsAdminBanner | null>(null);
   const [bannerFile, setBannerFile] = useState<File | null>(null);
+  const [bannerMobileFile, setBannerMobileFile] = useState<File | null>(null);
+  const [bannerBackgroundFile, setBannerBackgroundFile] = useState<File | null>(null);
   const [bannerImagePreview, setBannerImagePreview] = useState("");
   const [newBanner, setNewBanner] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -210,9 +223,12 @@ export default function WebsiteSettingsPage() {
         ? current
         : nextCategories[0]?.id ?? null);
       setCategoryBannerFile(null);
+      setCategoryLogoFile(null);
       setBanners(nextBanners);
       setBannerDraft(nextBanners[0] ?? null);
       setBannerFile(null);
+      setBannerMobileFile(null);
+      setBannerBackgroundFile(null);
       setNewBanner(false);
       const styles = rows(styleRows);
       setSectionStyles(styles);
@@ -274,7 +290,7 @@ export default function WebsiteSettingsPage() {
   const logoUrl = brandingLogoPreview || display(brandingDraft?.header_logo) || display(brandingDraft?.logo) || DEFAULT_SITE_LOGO;
   const categoryDirty = selectedCategory
     ? JSON.stringify(selectedCategory) !== JSON.stringify(categories.find((item) => item.id === selectedCategory.id)) ||
-      Boolean(categoryBannerFile)
+      Boolean(categoryBannerFile || categoryLogoFile)
     : false;
   const brandingDirty = Boolean(brandingFiles && Object.keys(brandingFiles).length) ||
     BRAND_TEXT_FIELDS.some((key) => display(branding?.[key]) !== display(brandingDraft?.[key]));
@@ -284,7 +300,7 @@ export default function WebsiteSettingsPage() {
   );
   const bannerDirty = Boolean(selectedBanner && (
     newBanner ||
-    Boolean(bannerFile) ||
+    Boolean(bannerFile || bannerMobileFile || bannerBackgroundFile) ||
     JSON.stringify(selectedBanner) !== JSON.stringify(banners.find((item) => item.id === selectedBanner.id))
   ));
 
@@ -432,6 +448,31 @@ export default function WebsiteSettingsPage() {
     }
   }
 
+  async function restoreBrandImage(key: string) {
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const saved = await authRequest<CmsBranding>("/cms/branding/1/restore/", {
+        method: "POST",
+        body: JSON.stringify({ images: [key] }),
+      });
+      setBranding(saved);
+      setBrandingDraft(saved);
+      setBrandingFiles((files) => {
+        const next = { ...files };
+        delete next[key];
+        return next;
+      });
+      refreshPublicCmsConfig();
+      setNotice("Original image setting restored.");
+    } catch (reason) {
+      setError(apiErrorMessage(reason));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function publishHeroStyle() {
     if (!heroStyle) return;
     setSaving(true);
@@ -492,6 +533,7 @@ export default function WebsiteSettingsPage() {
         "id", "banner", "logo",
       ]);
       if (categoryBannerFile) body.set("banner", categoryBannerFile);
+      if (categoryLogoFile) body.set("logo", categoryLogoFile);
       const saved = await authRequest<CmsAdminCategory>(`/cms/categories/${selectedCategory.id}/`, {
         method: "PATCH",
         body,
@@ -499,6 +541,7 @@ export default function WebsiteSettingsPage() {
       setCategories((current) => current.map((item) => item.id === saved.id ? saved : item));
       setCategoryDraft((current) => current.map((item) => item.id === saved.id ? saved : item));
       setCategoryBannerFile(null);
+      setCategoryLogoFile(null);
       refreshPublicCmsConfig();
       setNotice(`${saved.display_name} listing settings published.`);
     } catch (reason) {
@@ -518,6 +561,8 @@ export default function WebsiteSettingsPage() {
         "id", "desktop_image", "mobile_image", "background_image",
       ]);
       if (bannerFile) body.set("desktop_image", bannerFile);
+      if (bannerMobileFile) body.set("mobile_image", bannerMobileFile);
+      if (bannerBackgroundFile) body.set("background_image", bannerBackgroundFile);
       const url = newBanner ? "/cms/banners/" : `/cms/banners/${selectedBanner.id}/`;
       const saved = await authRequest<CmsAdminBanner>(url, {
         method: newBanner ? "POST" : "PATCH",
@@ -528,6 +573,8 @@ export default function WebsiteSettingsPage() {
         : current.map((item) => item.id === saved.id ? saved : item));
       setBannerDraft(saved);
       setBannerFile(null);
+      setBannerMobileFile(null);
+      setBannerBackgroundFile(null);
       setNewBanner(false);
       refreshPublicCmsConfig();
       setNotice("Homepage banner published.");
@@ -564,6 +611,8 @@ export default function WebsiteSettingsPage() {
     });
     setNewBanner(true);
     setBannerFile(null);
+    setBannerMobileFile(null);
+    setBannerBackgroundFile(null);
   }
 
   return (
@@ -635,8 +684,13 @@ export default function WebsiteSettingsPage() {
                 <h3 className="ws-subheading">Logo assets</h3>
                 <div className="ws-grid">
                   {BRAND_IMAGES.map(([key, label]) => {
-                    const current = display(brandingDraft[key]) ||
-                      (key === "favicon" ? "/branding/favicon.svg" : DEFAULT_SITE_LOGO);
+                    const current = display(brandingDraft[key]) || (
+                      key === "favicon" ? "/branding/favicon.svg" :
+                      key === "hero_image" ? "/branding/hero-campus.jpg" :
+                      ["header_logo", "footer_logo", "logo", "mobile_logo", "dark_logo", "light_logo"].includes(key)
+                        ? DEFAULT_SITE_LOGO
+                        : ""
+                    );
                     return (
                       <div className="ws-upload" key={key}>
                         <strong>{label}</strong>
@@ -648,10 +702,33 @@ export default function WebsiteSettingsPage() {
                           }} />
                         </EditorField>
                         {brandingFiles[key] && <small>Selected: {brandingFiles[key].name}</small>}
+                        {display(brandingDraft[key]) && (
+                          <button className="dash-action" type="button" disabled={saving} onClick={() => void restoreBrandImage(key)}>
+                            Clear override / Restore default
+                          </button>
+                        )}
                       </div>
                     );
                   })}
                 </div>
+                <h3 className="ws-subheading">Homepage hero video</h3>
+                {display(brandingDraft.hero_video) && (
+                  <video className="ws-banner-preview" controls preload="metadata" src={display(brandingDraft.hero_video)}>
+                    Your browser does not support video playback.
+                  </video>
+                )}
+                <EditorField label="Replace homepage hero video">
+                  <input className="ws-input" type="file" accept="video/mp4,video/webm,video/quicktime" onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) setBrandingFiles((files) => ({ ...files, hero_video: file }));
+                  }} />
+                </EditorField>
+                {brandingFiles.hero_video && <small>Selected: {brandingFiles.hero_video.name}</small>}
+                {display(brandingDraft.hero_video) && (
+                  <button className="dash-action" type="button" disabled={saving} onClick={() => void restoreBrandImage("hero_video")}>
+                    Clear override / Restore default video
+                  </button>
+                )}
 
                 <h3 className="ws-subheading">Colours and buttons</h3>
                 <div className="ws-grid ws-grid--colours">
@@ -765,6 +842,8 @@ export default function WebsiteSettingsPage() {
                       }
                       setBannerDraft(banners.find((item) => item.id === Number(event.target.value)) ?? null);
                       setBannerFile(null);
+                      setBannerMobileFile(null);
+                      setBannerBackgroundFile(null);
                       setNewBanner(false);
                     }}>
                       {banners.map((banner) => <option value={banner.id} key={banner.id}>{banner.internal_name}</option>)}
@@ -795,12 +874,28 @@ export default function WebsiteSettingsPage() {
                           <option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option>
                         </select>
                       </EditorField>
+                      <EditorField label="Display order">
+                        <input className="ws-input" type="number" min="0" value={selectedBanner.display_order} onChange={(event) => setBannerDraft((current) => current ? { ...current, display_order: Number(event.target.value) } : current)} />
+                      </EditorField>
+                      <EditorField label="Show this banner">
+                        <input type="checkbox" checked={selectedBanner.is_active} onChange={(event) => setBannerDraft((current) => current ? { ...current, is_active: event.target.checked } : current)} />
+                      </EditorField>
                       <EditorField label="Replace desktop image">
                         <input className="ws-input" type="file" accept="image/*" onChange={(event) => setBannerFile(event.target.files?.[0] ?? null)} />
                       </EditorField>
+                      <EditorField label="Replace mobile image">
+                        <input className="ws-input" type="file" accept="image/*" onChange={(event) => setBannerMobileFile(event.target.files?.[0] ?? null)} />
+                      </EditorField>
+                      <EditorField label="Replace background image">
+                        <input className="ws-input" type="file" accept="image/*" onChange={(event) => setBannerBackgroundFile(event.target.files?.[0] ?? null)} />
+                      </EditorField>
                     </div>
                     {(bannerImagePreview || selectedBanner.desktop_image) && <Image src={bannerImagePreview || selectedBanner.desktop_image || ""} alt={selectedBanner.alt_text || selectedBanner.heading} width={480} height={200} unoptimized className="ws-banner-preview" />}
+                    {selectedBanner.mobile_image && <Image src={selectedBanner.mobile_image} alt={`Current mobile image for ${selectedBanner.internal_name}`} width={240} height={140} unoptimized className="ws-banner-preview" />}
+                    {selectedBanner.background_image && <Image src={selectedBanner.background_image} alt={`Current background image for ${selectedBanner.internal_name}`} width={240} height={140} unoptimized className="ws-banner-preview" />}
                     {bannerFile && <small>Selected: {bannerFile.name}</small>}
+                    {bannerMobileFile && <small>Selected mobile image: {bannerMobileFile.name}</small>}
+                    {bannerBackgroundFile && <small>Selected background image: {bannerBackgroundFile.name}</small>}
                     <div className="ws-actions">
                       <button className="dash-action" type="button" onClick={() => setPreview((current) => !current)}><Eye size={15} aria-hidden />{preview ? "Hide preview" : "Preview changes"}</button>
                       <button className="dash-action dash-action--approve" type="button" disabled={saving || !bannerDirty} onClick={() => void publishBanner()}>{saving ? <Loader2 size={15} className="spin" aria-hidden /> : <Save size={15} aria-hidden />}{newBanner ? "Publish banner" : "Publish changes"}</button>
@@ -819,6 +914,7 @@ export default function WebsiteSettingsPage() {
                   <select className="ws-input" value={categoryId ?? ""} onChange={(event) => {
                     setCategoryId(Number(event.target.value));
                     setCategoryBannerFile(null);
+                    setCategoryLogoFile(null);
                   }}>
                     {categoryDraft.map((item) => <option key={item.id} value={item.id}>{item.display_name}</option>)}
                   </select>
@@ -832,15 +928,25 @@ export default function WebsiteSettingsPage() {
                         ["heading", "Main heading"],
                         ["subtitle", "Short description"],
                         ["description", "Page introduction"],
+                        ["seo_title", "Search result title"],
+                        ["meta_description", "Search result description"],
+                        ["canonical_url", "Canonical URL"],
                         ["cta_text", "Call-to-action text"],
                         ["cta_url", "Call-to-action link"],
                         ["contact_number", "Contact phone"],
                         ["whatsapp_number", "WhatsApp number"],
+                        ["enquiry_email", "Enquiry email"],
                       ] as const).map(([key, label]) => (
                         <EditorField label={label} key={key}>
                           <input className="ws-input" value={display(selectedCategory[key])} onChange={(event) => setCategoryDraft((current) => current.map((item) => item.id === selectedCategory.id ? { ...item, [key]: event.target.value } : item))} />
                         </EditorField>
                       ))}
+                      <EditorField label="Display order">
+                        <input className="ws-input" type="number" min="0" value={selectedCategory.display_order} onChange={(event) => setCategoryDraft((current) => current.map((item) => item.id === selectedCategory.id ? { ...item, display_order: Number(event.target.value) } : item))} />
+                      </EditorField>
+                      <EditorField label="Show this category">
+                        <input type="checkbox" checked={selectedCategory.is_active} onChange={(event) => setCategoryDraft((current) => current.map((item) => item.id === selectedCategory.id ? { ...item, is_active: event.target.checked } : item))} />
+                      </EditorField>
                     </div>
                     <div className="ws-upload">
                       <strong>Listing banner</strong>
@@ -849,6 +955,14 @@ export default function WebsiteSettingsPage() {
                         <input className="ws-input" type="file" accept="image/*" onChange={(event) => setCategoryBannerFile(event.target.files?.[0] ?? null)} />
                       </EditorField>
                       {categoryBannerFile && <small>Selected: {categoryBannerFile.name}</small>}
+                    </div>
+                    <div className="ws-upload">
+                      <strong>Category logo</strong>
+                      {selectedCategory.logo ? <Image src={selectedCategory.logo} alt={`Current ${selectedCategory.display_name} logo`} width={180} height={72} unoptimized /> : <span className="ws-empty-image">No category logo uploaded</span>}
+                      <EditorField label="Replace category logo">
+                        <input className="ws-input" type="file" accept="image/*" onChange={(event) => setCategoryLogoFile(event.target.files?.[0] ?? null)} />
+                      </EditorField>
+                      {categoryLogoFile && <small>Selected: {categoryLogoFile.name}</small>}
                     </div>
                     <div className="ws-actions">
                       <button className="dash-action" type="button" onClick={() => setPreview((current) => !current)}><Eye size={15} aria-hidden />{preview ? "Hide preview" : "Preview changes"}</button>

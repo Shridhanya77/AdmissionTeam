@@ -185,6 +185,8 @@ function ManagedHomeFAQs() {
     "homepage-faq-description",
     "Answers about boarding schools, engineering colleges, management colleges, and getting started.",
   );
+  const faqEyebrow = useCmsText("homepage-faq-kicker", "FAQ");
+  const faqHeading = useCmsText("homepage-faq-heading", "Questions parents search for");
   const [items, setItems] = useState<SchoolFAQListItem[]>(HOME_FAQ_FALLBACKS);
 
   useEffect(() => {
@@ -218,6 +220,8 @@ function ManagedHomeFAQs() {
       city="India"
       items={items}
       description={faqDescription}
+      eyebrow={faqEyebrow}
+      heading={faqHeading}
       contactEmail="contact@admissionteam.com"
     />
   );
@@ -275,6 +279,7 @@ function HeroSearch({
     "Search by State, City or Institution Name...",
   );
   const searchButton = useCmsText("homepage-search-button", "Search");
+  const heroEyebrow = useCmsText("homepage-hero-eyebrow", "Find your next step");
   const cms = useCmsConfig();
   const heroStyle = cms?.section_styles?.find((item) => item.key === "homepage-hero");
   const heroImage = typeof cms?.branding.hero_image === "string" && cms.branding.hero_image
@@ -486,6 +491,7 @@ function HeroSearch({
       </video>
       <div className="ed-hero__shade" />
       <div className="ed-hero__copy">
+        <p className="ed-kicker">{heroEyebrow}</p>
         <HeroHeading id={`${routerId}-heading`} />
         <p className="ed-hero__lead line-clamp-3">{lead}</p>
         <form className="ed-search ed-search--hero" role="search" onSubmit={onSubmit}>
@@ -626,6 +632,8 @@ function CategoryRibbon({
 }: {
   onOpenLocationPicker: (category: LocationCategory) => void;
 }) {
+  const cms = useCmsConfig();
+  const heading = useCmsText("homepage-category-heading", "Explore schools and colleges");
   const cardCopy = {
     boarding: {
       title: useCmsText("home-card-boarding-title", "Boarding Schools"),
@@ -645,27 +653,43 @@ function CategoryRibbon({
   };
   return (
     <section className="ed-ribbon" aria-label="Institution categories">
+      <div className="ed-wrap">
+        <h2>{heading}</h2>
+      </div>
       <div className="ed-wrap ed-ribbon__track">
-        {CATEGORY_CARDS.map((card) => (
-          <button
-            type="button"
-            className="ed-catcard"
-            aria-haspopup="dialog"
-            aria-controls="ed-location-picker"
-            onClick={() => onOpenLocationPicker(card.category)}
-            key={card.key}
-          >
-            <span className="ed-catcard__media">
-              <Image src={card.image} alt={card.alt} fill sizes="180px" />
-            </span>
-            <span className="ed-catcard__body">
-              <span className="ed-catcard__icon"><card.icon size={18} aria-hidden /></span>
-              <strong>{cardCopy[card.key].title}</strong>
-              <span>{cardCopy[card.key].line}</span>
-              <span className="ed-catcard__action">{cardCopy[card.key].cta} <ArrowRight size={14} aria-hidden /></span>
-            </span>
-          </button>
-        ))}
+        {CATEGORY_CARDS.filter((card) =>
+          !cms?.categories || cms.categories.some((item) => item.category === card.category),
+        ).map((card) => {
+          const category = cms?.categories?.find((item) => item.category === card.category && item.is_active);
+          const titleKey = `home-card-${card.key}-title`;
+          const lineKey = `home-card-${card.key}-line`;
+          const ctaKey = `home-card-${card.key}-cta`;
+          const title = cms?.content?.find((field) => field.key === titleKey)?.value || category?.display_name || cardCopy[card.key].title;
+          const line = cms?.content?.find((field) => field.key === lineKey)?.value || category?.subtitle || cardCopy[card.key].line;
+          const cta = cms?.content?.find((field) => field.key === ctaKey)?.value || category?.cta_text || cardCopy[card.key].cta;
+          return (
+            <button
+              type="button"
+              className="ed-catcard"
+              aria-haspopup="dialog"
+              aria-controls="ed-location-picker"
+              onClick={() => category?.cta_url
+                ? window.location.assign(category.cta_url)
+                : onOpenLocationPicker(card.category)}
+              key={card.key}
+            >
+              <span className="ed-catcard__media">
+                <Image src={category?.banner || card.image} alt={category?.display_name || card.alt} fill sizes="180px" unoptimized={Boolean(category?.banner?.startsWith("http"))} />
+              </span>
+              <span className="ed-catcard__body">
+                <span className="ed-catcard__icon"><card.icon size={18} aria-hidden /></span>
+                <strong>{title}</strong>
+                <span>{line}</span>
+                <span className="ed-catcard__action">{cta} <ArrowRight size={14} aria-hidden /></span>
+              </span>
+            </button>
+          );
+        })}
       </div>
     </section>
   );
@@ -710,6 +734,9 @@ function CITY_SKYLINE() {
 }
 
 function PlacesSection() {
+  const kicker = useCmsText("homepage-places-kicker", "Find your place");
+  const heading = useCmsText("homepage-places-heading", "Explore top cities and states");
+  const allCities = useCmsText("homepage-places-link", "All cities");
   const rail = useRef<HTMLDivElement>(null);
   const [cities, setCities] = useState<CityDirectoryCard[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -747,10 +774,10 @@ function PlacesSection() {
       <div className="ed-wrap">
         <div className="ed-cities__head">
           <div>
-            <p className="ed-kicker">Cities</p>
-            <h2 id="cities-heading">Explore by city</h2>
+            <p className="ed-kicker">{kicker}</p>
+            <h2 id="cities-heading">{heading}</h2>
           </div>
-          <Link className="ed-cities__all" href="/cities/">All cities <ArrowRight size={16} aria-hidden /></Link>
+          <Link className="ed-cities__all" href="/cities/">{allCities} <ArrowRight size={16} aria-hidden /></Link>
         </div>
 
         {loading && <p className="ed-note">Loading cities…</p>}
@@ -854,6 +881,7 @@ function QuickActionStrip() {
 }
 
 function TrustSection() {
+  const heading = useCmsText("homepage-trust-heading", "A clearer way to choose");
   const items = [
     { icon: ShieldCheck, title: "Trusted directory", text: "Published institution records" },
     { icon: BadgeCheck, title: "Verified institutions", text: "Authentic published information" },
@@ -863,6 +891,7 @@ function TrustSection() {
   ];
   return (
     <section className="ed-trust" aria-label="How AdmissionTeam helps">
+      <div className="ed-wrap"><h2>{heading}</h2></div>
       <div className="ed-wrap ed-trust__row">
         {items.map((item) => {
           const Icon = item.icon;
@@ -882,15 +911,20 @@ function TrustSection() {
 }
 
 function ComparePromo() {
+  const kicker = useCmsText("homepage-compare-kicker", "Compare and shortlist");
+  const heading = useCmsText("homepage-compare-heading", "Keep the institutions you are seriously considering.");
+  const description = useCmsText("homepage-compare-description", "Add published profiles to a shortlist, then compare the details those records actually contain.");
+  const compareLabel = useCmsText("homepage-compare-primary-cta", "Compare institutions");
+  const shortlistLabel = useCmsText("homepage-compare-secondary-cta", "View shortlist");
   return (
     <section className="ed-wrap ed-compare" aria-labelledby="compare-promo">
       <div>
-        <p className="ed-kicker">Compare and shortlist</p>
-        <h2 id="compare-promo">Keep the institutions you are seriously considering.</h2>
-        <p>Add published profiles to a shortlist, then compare the details those records actually contain.</p>
+        <p className="ed-kicker">{kicker}</p>
+        <h2 id="compare-promo">{heading}</h2>
+        <p>{description}</p>
         <div className="ed-hero__actions">
-          <Link href="/compare/">Compare institutions</Link>
-          <Link href="/compare/?source=shortlist">View shortlist</Link>
+          <Link href="/compare/">{compareLabel}</Link>
+          <Link href="/compare/?source=shortlist">{shortlistLabel}</Link>
         </div>
       </div>
     </section>
@@ -898,6 +932,8 @@ function ComparePromo() {
 }
 
 function ReviewStrip() {
+  const kicker = useCmsText("homepage-reviews-kicker", "Reviews");
+  const heading = useCmsText("homepage-reviews-heading", "What families have published.");
   const [items, setItems] = useState<ReviewListItem[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -920,8 +956,8 @@ function ReviewStrip() {
 
   return (
     <section className="ed-wrap ed-reviews" aria-labelledby="reviews-heading">
-      <p className="ed-kicker">Reviews</p>
-      <h2 id="reviews-heading">What families have published.</h2>
+      <p className="ed-kicker">{kicker}</p>
+      <h2 id="reviews-heading">{heading}</h2>
       <div className="ed-reviews__grid">
         {items.map((review) => (
           <blockquote key={review.review_id}>

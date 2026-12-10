@@ -63,6 +63,14 @@ export default function SiteFooterSeo({
   showCallbackDock = true,
 }: Props) {
   const cms = useCmsConfig();
+  const supportEmail = [
+    cms?.settings.default_contact_email,
+    cms?.settings.support_email,
+  ].find((value): value is string => typeof value === "string" && Boolean(value.trim())) || SITE_EMAIL;
+  const supportPhone = typeof cms?.settings.support_phone === "string" ? cms.settings.support_phone : "";
+  const contactAddress = typeof cms?.settings.contact_address === "string" && cms.settings.contact_address
+    ? cms.settings.contact_address
+    : typeof cms?.settings.default_country === "string" ? cms.settings.default_country : "India";
   const exploreHeading = useCmsText("footer-explore-heading", "Explore");
   const coursesHeading = useCmsText("footer-courses-heading", "Colleges by course");
   const institutionsHeading = useCmsText("footer-institutions-heading", "For institutions");
@@ -268,10 +276,10 @@ export default function SiteFooterSeo({
           <div className="footer-brand">
             <Image
               src={
-                typeof cms?.footer.logo === "string" && cms.footer.logo
-                  ? cms.footer.logo
-                  : typeof cms?.branding.footer_logo === "string" && cms.branding.footer_logo
+                typeof cms?.branding.footer_logo === "string" && cms.branding.footer_logo
                     ? cms.branding.footer_logo
+                    : typeof cms?.footer.logo === "string" && cms.footer.logo
+                      ? cms.footer.logo
                     : "/branding/admissionteam-logo.png"
               }
               alt={
@@ -295,13 +303,14 @@ export default function SiteFooterSeo({
             </p>
           </div>
           <div className="footer-contact">
-            <a href={`mailto:${SITE_EMAIL}`} className="footer-contact__item">
+            <a href={`mailto:${supportEmail}`} className="footer-contact__item">
               <Mail size={16} />
-              <span>{SITE_EMAIL}</span>
+              <span>{supportEmail}</span>
             </a>
+            {supportPhone ? <a href={`tel:${supportPhone.replace(/[^\d+]/g, "")}`} className="footer-contact__item">{supportPhone}</a> : null}
             <div className="footer-contact__item">
               <MapPin size={16} />
-            <span>India</span>
+            <span>{contactAddress}</span>
             </div>
           </div>
         </div>

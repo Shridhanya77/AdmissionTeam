@@ -157,10 +157,11 @@ export type CmsSeoSettings = {
   robots?: string;
 };
 
-export async function getPublicCmsConfig(): Promise<CmsConfig> {
-  const response = await fetch(apiRequestUrl("/cms/config/"), {
-    cache: "no-store",
-  });
+export async function getPublicCmsConfig(revalidateSeconds?: number): Promise<CmsConfig> {
+  const fetchOptions = revalidateSeconds
+    ? { next: { revalidate: revalidateSeconds } }
+    : { cache: "no-store" as const };
+  const response = await fetch(apiRequestUrl("/cms/config/"), fetchOptions);
   if (!response.ok) throw new Error("Website configuration could not be loaded.");
   return response.json();
 }

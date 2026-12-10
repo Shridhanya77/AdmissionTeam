@@ -26,6 +26,7 @@ import { organizationJsonLd, websiteJsonLd } from "@/lib/structured-data";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import CmsConfigProvider from "@/components/CmsConfigProvider";
 import { CategoryContactProvider, ContactStrip } from "@/components/contact/CategoryContact";
+import { getPublicCmsConfig } from "@/lib/cms";
 
 const manrope = Manrope({
   subsets: ["latin"],
@@ -54,12 +55,23 @@ const collegeDisplay = DM_Serif_Display({
 
 const googleSiteVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
 
-export const viewport: Viewport = {
-  themeColor: "#173F35",
-  colorScheme: "light",
-  width: "device-width",
-  initialScale: 1,
-};
+export async function generateViewport(): Promise<Viewport> {
+  let themeColor = "#173F35";
+  try {
+    const config = await getPublicCmsConfig(60);
+    if (typeof config.branding.primary_color === "string" && config.branding.primary_color) {
+      themeColor = config.branding.primary_color;
+    }
+  } catch (error) {
+    console.error("CMS theme colour could not be loaded.", error);
+  }
+  return {
+    themeColor,
+    colorScheme: "light",
+    width: "device-width",
+    initialScale: 1,
+  };
+}
 
 const fallbackRootMetadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -109,7 +121,39 @@ const fallbackRootMetadata: Metadata = {
   },
 };
 
-export const metadata: Metadata = fallbackRootMetadata;
+export async function generateMetadata(): Promise<Metadata> {
+  try {
+    const config = await getPublicCmsConfig(60);
+    const brandName = typeof config.branding.brand_name === "string" && config.branding.brand_name
+      ? config.branding.brand_name
+      : SITE_NAME;
+    const favicon = typeof config.branding.favicon === "string" ? config.branding.favicon : "";
+    const appleIcon = typeof config.branding.apple_touch_icon === "string" ? config.branding.apple_touch_icon : "";
+    const sharingImage = typeof config.branding.og_image === "string"
+      ? config.branding.og_image
+      : typeof config.branding.sharing_image === "string" ? config.branding.sharing_image : "";
+    return {
+      ...fallbackRootMetadata,
+      applicationName: brandName,
+      authors: [{ name: brandName, url: SITE_URL }],
+      creator: brandName,
+      publisher: brandName,
+      icons: {
+        icon: favicon || "/branding/favicon.svg",
+        shortcut: favicon || "/branding/favicon.svg",
+        apple: appleIcon || "/branding/admissionteam-icon.svg",
+      },
+      openGraph: {
+        ...fallbackRootMetadata.openGraph,
+        siteName: brandName,
+        ...(sharingImage ? { images: [{ url: sharingImage }] } : {}),
+      },
+    };
+  } catch (error) {
+    console.error("CMS branding metadata could not be loaded.", error);
+    return fallbackRootMetadata;
+  }
+}
 
 export default function RootLayout({
   children,

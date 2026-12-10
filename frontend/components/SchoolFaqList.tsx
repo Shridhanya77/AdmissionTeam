@@ -8,6 +8,8 @@ export default function SchoolFaqList({
   city,
   items,
   description,
+  eyebrow,
+  heading,
   variant = "default",
   contactEmail,
 }: {
@@ -15,6 +17,8 @@ export default function SchoolFaqList({
   city: string;
   items: { question: string; answer: string }[];
   description?: string;
+  eyebrow?: string;
+  heading?: string;
   variant?: "default" | "home";
   contactEmail?: string;
 }) {
@@ -36,8 +40,8 @@ export default function SchoolFaqList({
     <article className={`detail-panel school-faq${variant === "home" ? " school-faq--home" : ""}`} id="faq">
       {variant === "home" ? (
         <div className="school-faq__home-intro">
-          <span>FAQ</span>
-          <h2>Any questions?</h2>
+          <span>{eyebrow || "FAQ"}</span>
+          <h2>{heading || "Any questions?"}</h2>
           <p>{description ?? `Common questions about ${schoolName} in ${city}.`}</p>
           {contactEmail && (
             <p className="school-faq__home-contact">
