@@ -212,7 +212,7 @@ class AdmissionEnquirySerializer(serializers.ModelSerializer):
         child = attrs.get('child')
         school = attrs.get("school", self.instance.school if self.instance else None)
         college = attrs.get("college", self.instance.college if self.instance else None)
-        if self.instance is None and bool(school) == bool(college):
+        if self.instance is None and not getattr(self, "partial", False) and bool(school) == bool(college):
             raise serializers.ValidationError(
                 {"non_field_errors": ["Choose exactly one school or college for this enquiry."]}
             )
@@ -320,8 +320,10 @@ class AdmissionEnquirySerializer(serializers.ModelSerializer):
                 validated_data.get("academic_year"),
                 validated_data.get("applying_for_grade"),
                 validated_data.get("child"),
+                college=validated_data.get("college"),
+                college_program=validated_data.get("college_program"),
             )
-            if validated_data.get("school")
+            if validated_data.get("school") or validated_data.get("college")
             else None
         )
         if existing is not None:
@@ -351,8 +353,11 @@ class AdmissionEnquirySerializer(serializers.ModelSerializer):
             Q(school_id=enquiry.school_id) | Q(college_id=enquiry.college_id),
             user__is_active=True,
         ).exclude(user__email="").values_list("user__email", flat=True)
-        institution_recipients = _unique_emails(
-            [institution_email, *institution_admin_emails]
+        from apps.subscriptions.access import institution_has_enquiry_access
+        institution_recipients = (
+            _unique_emails([institution_email, *institution_admin_emails])
+            if institution_has_enquiry_access(institution)
+            else []
         )
         platform_admin_emails = User.objects.filter(
             is_active=True,

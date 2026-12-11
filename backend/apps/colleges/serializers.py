@@ -22,8 +22,12 @@ class CollegeListSerializer(serializers.ModelSerializer):
     city_slug = serializers.CharField(source="city.slug", read_only=True)
     ownership_display = serializers.SerializerMethodField()
     average_rating = serializers.FloatField(read_only=True, allow_null=True)
-    review_count = serializers.IntegerField(read_only=True)
-    profile_view_count = serializers.IntegerField(read_only=True)
+    review_count = serializers.SerializerMethodField()
+    profile_view_count = serializers.SerializerMethodField()
+    actual_review_count = serializers.IntegerField(read_only=True)
+    actual_view_count = serializers.IntegerField(read_only=True)
+    display_review_count = serializers.IntegerField(read_only=True)
+    display_view_count = serializers.IntegerField(read_only=True)
     listing_click_count = serializers.IntegerField(read_only=True)
     search_result_click_count = serializers.IntegerField(read_only=True)
     shortlist_count = serializers.IntegerField(read_only=True)
@@ -58,7 +62,11 @@ class CollegeListSerializer(serializers.ModelSerializer):
             "verification_status",
             "average_rating",
             "review_count",
+            "actual_review_count",
+            "display_review_count",
             "profile_view_count",
+            "actual_view_count",
+            "display_view_count",
             "listing_click_count",
             "search_result_click_count",
             "shortlist_count",
@@ -78,6 +86,12 @@ class CollegeListSerializer(serializers.ModelSerializer):
         if detail and detail.ownership_type:
             return detail.get_ownership_type_display()
         return obj.ownership or obj.institution_type or ""
+
+    def get_review_count(self, obj):
+        return int(obj.display_review_count)
+
+    def get_profile_view_count(self, obj):
+        return int(obj.display_view_count)
 
 
 class CollegeFacilitySerializer(serializers.ModelSerializer):

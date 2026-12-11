@@ -8,8 +8,8 @@ from .payments import PaymentRecordError, record_full_refund, record_payment_rec
 
 @admin.register(SubscriptionPlan)
 class SubscriptionPlanAdmin(ModelAdmin):
-    list_display = ("name", "price", "currency", "duration_days", "lead_access", "lead_quota", "status", "sort_order")
-    list_filter = ("status", "lead_access")
+    list_display = ("name", "price", "currency", "duration_days", "lead_access", "enquiry_access", "featured_placement", "promoted_placement", "lead_quota", "status", "sort_order")
+    list_filter = ("status", "lead_access", "enquiry_access", "featured_placement", "promoted_placement")
     search_fields = ("name", "description")
     ordering = ("sort_order", "price")
 

@@ -140,7 +140,7 @@ def _notify_saved_search(saved_search, schools, now):
     subject = f"{count} new school{'s' if count != 1 else ''} match {label}"
     body = (
         f"{count} new school{'s' if count != 1 else ''} match your saved search "
-        f"“{label}”: {names}. Review them on your BoardingEdu dashboard."
+        f"“{label}”: {names}. Review them on your AdmissionTeam dashboard."
     )
     queue_email(
         recipient=user.email,

@@ -7,9 +7,11 @@ from django.http import HttpResponseForbidden, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
 from django.utils.html import format_html
+from django.utils import timezone
 from unfold.admin import ModelAdmin, TabularInline
 
 from apps.users.models import User
+from apps.schools.models import InstitutionDisplayCountAudit
 from .models import (
     College,
     CollegeCategory,
@@ -146,6 +148,142 @@ class CollegeAdmin(ModelAdmin):
     inlines = [CollegeCategoryAssignmentInline, CollegeDetailInline]
     list_select_related = ("state", "city")
     date_hierarchy = "created_at"
+    fieldsets = (
+        (
+            None,
+            {
+                "fields": (
+                    "college_code",
+                    "college_name",
+                    "slug",
+                    "country",
+                    "state",
+                    "city",
+                    "address",
+                    "locality",
+                    "pincode",
+                )
+            },
+        ),
+        (
+            "Profile",
+            {
+                "fields": (
+                    "phone",
+                    "email",
+                    "website",
+                    "about",
+                    "established_year",
+                    "ownership",
+                    "institution_type",
+                    "logo_url",
+                    "cover_image_url",
+                )
+            },
+        ),
+        (
+            "Publishing",
+            {
+                "fields": (
+                    "status",
+                    "verification_status",
+                )
+            },
+        ),
+        (
+            "Popularity display counts",
+            {
+                "fields": (
+                    "use_manual_review_count",
+                    "managed_review_count",
+                    "review_count_updated_by",
+                    "review_count_updated_at",
+                    "use_manual_view_count",
+                    "managed_view_count",
+                    "view_count_updated_by",
+                    "view_count_updated_at",
+                ),
+                "description": (
+                    "Super Admin only. Managed values are promotional display figures "
+                    "and never overwrite genuine reviews or visitor analytics."
+                ),
+            },
+        ),
+    )
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        is_super_admin = (
+            getattr(request.user, "is_superuser", False)
+            or getattr(request.user, "role", None) == User.ROLE_SUPER_ADMIN
+        )
+        if not is_super_admin:
+            fields.extend([
+                "use_manual_review_count",
+                "managed_review_count",
+                "use_manual_view_count",
+                "managed_view_count",
+                "review_count_updated_by",
+                "review_count_updated_at",
+                "view_count_updated_by",
+                "view_count_updated_at",
+            ])
+        return list(dict.fromkeys(fields))
+
+    def save_model(self, request, obj, form, change):
+        previous_review = None
+        previous_view = None
+        if change:
+            previous_review = (
+                obj.__class__.objects.filter(pk=obj.pk)
+                .values("use_manual_review_count", "managed_review_count")
+                .first()
+            )
+            previous_view = (
+                obj.__class__.objects.filter(pk=obj.pk)
+                .values("use_manual_view_count", "managed_view_count")
+                .first()
+            )
+        super().save_model(request, obj, form, change)
+        now = timezone.now()
+        is_super_admin = (
+            getattr(request.user, "is_superuser", False)
+            or getattr(request.user, "role", None) == User.ROLE_SUPER_ADMIN
+        )
+        if not is_super_admin:
+            return
+        if change and previous_review and (
+            previous_review["use_manual_review_count"] != obj.use_manual_review_count
+            or previous_review["managed_review_count"] != obj.managed_review_count
+        ):
+            obj.review_count_updated_by = request.user
+            obj.review_count_updated_at = now
+            obj.save(update_fields=["review_count_updated_by", "review_count_updated_at"])
+            InstitutionDisplayCountAudit.objects.create(
+                college=obj,
+                count_type=InstitutionDisplayCountAudit.COUNT_REVIEW,
+                previous_value=previous_review["managed_review_count"],
+                new_value=obj.managed_review_count,
+                previous_manual_enabled=previous_review["use_manual_review_count"],
+                new_manual_enabled=obj.use_manual_review_count,
+                updated_by=request.user,
+            )
+        if change and previous_view and (
+            previous_view["use_manual_view_count"] != obj.use_manual_view_count
+            or previous_view["managed_view_count"] != obj.managed_view_count
+        ):
+            obj.view_count_updated_by = request.user
+            obj.view_count_updated_at = now
+            obj.save(update_fields=["view_count_updated_by", "view_count_updated_at"])
+            InstitutionDisplayCountAudit.objects.create(
+                college=obj,
+                count_type=InstitutionDisplayCountAudit.COUNT_VIEW,
+                previous_value=previous_view["managed_view_count"],
+                new_value=obj.managed_view_count,
+                previous_manual_enabled=previous_view["use_manual_view_count"],
+                new_manual_enabled=obj.use_manual_view_count,
+                updated_by=request.user,
+            )
 
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related(

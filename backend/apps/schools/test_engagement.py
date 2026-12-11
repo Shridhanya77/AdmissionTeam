@@ -265,6 +265,42 @@ class SchoolEngagementTests(TestCase):
             response = client.get(reverse(route_name, args=args))
             self.assertEqual(response.status_code, 200, route_name)
 
+    def test_manual_display_counts_preserve_actual_review_and_view_values(self):
+        Review.objects.create(
+            school=self.school_a,
+            rating=5,
+            status=Review.STATUS_APPROVED,
+        )
+        Review.objects.create(
+            school=self.school_a,
+            rating=2,
+            status=Review.STATUS_PENDING,
+        )
+        now = timezone.now()
+        self._create_event(
+            self.school_a,
+            SchoolEngagement.EVENT_SCHOOL_VIEW,
+            "manual-count-visitor",
+            now,
+        )
+
+        self.assertEqual(self.school_a.actual_review_count, 1)
+        self.assertEqual(self.school_a.actual_view_count, 1)
+        self.school_a.managed_review_count = 250
+        self.school_a.managed_view_count = 500
+        self.school_a.use_manual_review_count = True
+        self.school_a.use_manual_view_count = True
+
+        self.assertEqual(self.school_a.display_review_count, 250)
+        self.assertEqual(self.school_a.display_view_count, 500)
+        self.assertEqual(self.school_a.actual_review_count, 1)
+        self.assertEqual(self.school_a.actual_view_count, 1)
+
+        self.school_a.use_manual_review_count = False
+        self.school_a.use_manual_view_count = False
+        self.assertEqual(self.school_a.display_review_count, 1)
+        self.assertEqual(self.school_a.display_view_count, 1)
+
     def _create_event(self, school, event_type, identity_hash, occurred_at):
         SchoolEngagement.objects.create(
             school=school,

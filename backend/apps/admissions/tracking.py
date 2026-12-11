@@ -94,23 +94,21 @@ def sync_application_timeline(enquiry, previous):
         _notify(enquiry, created=False)
 
 
-def find_open_duplicate(parent_profile, school, academic_year, grade, child):
+def find_open_duplicate(parent_profile, school=None, academic_year=None, grade=None, child=None, college=None, college_program=None):
     from .models import AdmissionEnquiry
 
-    if parent_profile is None or school is None or academic_year is None:
+    if parent_profile is None or academic_year is None or (school is None and college is None):
         return None
-    return (
-        AdmissionEnquiry.objects.filter(
-            parent_profile=parent_profile,
-            school=school,
-            academic_year=academic_year,
-            applying_for_grade=grade,
-            child=child,
-            application_status__in=OPEN_APPLICATION_STATUSES,
-        )
-        .order_by("-created_at")
-        .first()
+    qs = AdmissionEnquiry.objects.filter(
+        parent_profile=parent_profile,
+        academic_year=academic_year,
+        application_status__in=OPEN_APPLICATION_STATUSES,
     )
+    if school is not None:
+        qs = qs.filter(school=school, applying_for_grade=grade, child=child)
+    else:
+        qs = qs.filter(college=college, college_program=college_program)
+    return qs.order_by("-created_at").first()
 
 
 def _notify(enquiry, created):

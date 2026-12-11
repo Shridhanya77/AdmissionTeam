@@ -56,7 +56,6 @@ def current_subscription(institution):
             starts_at__lte=now,
             expires_at__gt=now,
             plan__status=True,
-            plan__lead_access=True,
         )
         .order_by("-expires_at")
         .first()
@@ -74,6 +73,11 @@ def latest_subscription(institution):
         .order_by("-created_at")
         .first()
     )
+
+
+def institution_has_enquiry_access(institution):
+    subscription = current_subscription(institution)
+    return bool(subscription and subscription.plan.enquiry_access)
 
 
 def _within_quota(subscription, enquiry):
@@ -104,7 +108,7 @@ def viewer_can_see_contacts(user, enquiry):
     if field is None or getattr(enquiry, f"{field}_id") != institution.pk:
         return False
     subscription = current_subscription(institution)
-    if subscription is None:
+    if subscription is None or not subscription.plan.lead_access:
         return False
     return _within_quota(subscription, enquiry)
 
@@ -127,6 +131,9 @@ def subscription_summary(institution):
             "expires_at": None,
             "lead_access": False,
             "lead_quota": None,
+            "enquiry_access": False,
+            "featured_placement": False,
+            "promoted_placement": False,
         }
     return {
         "active": current is not None,
@@ -137,4 +144,7 @@ def subscription_summary(institution):
         "expires_at": _iso(chosen.expires_at),
         "lead_access": bool(current and chosen.plan.lead_access),
         "lead_quota": chosen.plan.lead_quota,
+        "enquiry_access": bool(current and chosen.plan.enquiry_access),
+        "featured_placement": bool(current and chosen.plan.featured_placement),
+        "promoted_placement": bool(current and chosen.plan.promoted_placement),
     }

@@ -56,6 +56,38 @@ class College(models.Model):
     source_name = models.CharField(max_length=160, blank=True)
     source_url = models.URLField(max_length=500, blank=True)
     status = models.BooleanField(default=True, db_index=True)
+    use_manual_review_count = models.BooleanField(
+        default=False,
+        help_text="When enabled, the public review count uses the managed value below.",
+    )
+    managed_review_count = models.PositiveIntegerField(
+        default=0,
+        help_text="Promotional display review count. This never changes approved review records.",
+    )
+    use_manual_view_count = models.BooleanField(
+        default=False,
+        help_text="When enabled, the public view count uses the managed value below.",
+    )
+    managed_view_count = models.PositiveIntegerField(
+        default=0,
+        help_text="Promotional display view count. This never changes visitor analytics.",
+    )
+    review_count_updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    review_count_updated_at = models.DateTimeField(null=True, blank=True)
+    view_count_updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    view_count_updated_at = models.DateTimeField(null=True, blank=True)
     verification_status = models.CharField(
         max_length=20,
         choices=VERIFICATION_CHOICES,
@@ -80,6 +112,43 @@ class College(models.Model):
 
     def __str__(self):
         return f"{self.college_code} - {self.college_name}"
+
+    @property
+    def actual_review_count(self):
+        from apps.reviews.models import Review
+        return Review.objects.filter(college_id=self.pk, status=Review.STATUS_APPROVED).count()
+
+    @property
+    def actual_average_rating(self):
+        from apps.reviews.models import Review
+        value = Review.objects.filter(
+            college_id=self.pk,
+            status=Review.STATUS_APPROVED,
+        ).aggregate(value=models.Avg("rating"))["value"]
+        return round(float(value), 2) if value is not None else None
+
+    @property
+    def actual_view_count(self):
+        return CollegeEngagement.objects.filter(
+            college_id=self.pk,
+            event_type=CollegeEngagement.EVENT_PROFILE_VIEW,
+        ).values("identity_hash").distinct().count()
+
+    @property
+    def display_review_count(self):
+        return self.managed_review_count if self.use_manual_review_count else self.actual_review_count
+
+    @property
+    def display_view_count(self):
+        return self.managed_view_count if self.use_manual_view_count else self.actual_view_count
+
+    @property
+    def manual_review_count_enabled(self):
+        return self.use_manual_review_count
+
+    @property
+    def manual_view_count_enabled(self):
+        return self.use_manual_view_count
 
 
 class CollegeEngagement(models.Model):

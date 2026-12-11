@@ -23,6 +23,18 @@ class SubscriptionPlan(models.Model):
         blank=True,
         help_text="Newest leads whose contacts are included. Leave empty for every lead during the term.",
     )
+    enquiry_access = models.BooleanField(
+        default=True,
+        help_text="Allow eligible institution dashboards to receive and manage enquiries.",
+    )
+    featured_placement = models.BooleanField(
+        default=False,
+        help_text="Allow featured institution placement.",
+    )
+    promoted_placement = models.BooleanField(
+        default=False,
+        help_text="Allow promotional or sponsored placement.",
+    )
     status = models.BooleanField(default=True, db_index=True)
     sort_order = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)

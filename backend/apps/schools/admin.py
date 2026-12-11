@@ -50,6 +50,7 @@ from .models import (
     SchoolPopularityConfig,
     InstitutionFactSource,
     BoardingSchoolProfile,
+    InstitutionDisplayCountAudit,
 )
 
 from .utils import next_school_code
@@ -623,6 +624,10 @@ class SchoolAdmin(AssignedSchoolAdminMixin, ModelAdmin):
         "school_logo_preview",
         "school_image_preview",
         "profile_review_status",
+        "review_count_updated_by",
+        "review_count_updated_at",
+        "view_count_updated_by",
+        "view_count_updated_at",
     )
 
     fieldsets = (
@@ -727,6 +732,25 @@ class SchoolAdmin(AssignedSchoolAdminMixin, ModelAdmin):
                     "verification_status",
                     "published_at",
                 )
+            },
+        ),
+        (
+            "Popularity display counts",
+            {
+                "fields": (
+                    "use_manual_review_count",
+                    "managed_review_count",
+                    "review_count_updated_by",
+                    "review_count_updated_at",
+                    "use_manual_view_count",
+                    "managed_view_count",
+                    "view_count_updated_by",
+                    "view_count_updated_at",
+                ),
+                "description": (
+                    "Super Admin only. Managed values are promotional display figures "
+                    "and never overwrite genuine approved reviews or visitor analytics."
+                ),
             },
         ),
         (
@@ -1111,7 +1135,13 @@ class SchoolAdmin(AssignedSchoolAdminMixin, ModelAdmin):
             for name in ("school_code",):
                 if name not in fields:
                     fields.append(name)
-        if manages_own_school(request.user):
+        if (
+            manages_own_school(request.user)
+            or (
+                not getattr(request.user, "is_superuser", False)
+                and getattr(request.user, "role", None) != User.ROLE_SUPER_ADMIN
+            )
+        ):
             for name in (
                 "school_code",
                 "slug",
@@ -1121,6 +1151,14 @@ class SchoolAdmin(AssignedSchoolAdminMixin, ModelAdmin):
                 "published_at",
                 "boarding_required",
                 "school_admin_fee_workspace_link",
+                "use_manual_review_count",
+                "managed_review_count",
+                "use_manual_view_count",
+                "managed_view_count",
+                "review_count_updated_by",
+                "review_count_updated_at",
+                "view_count_updated_by",
+                "view_count_updated_at",
             ):
                 if name not in fields:
                     fields.append(name)
@@ -1197,7 +1235,55 @@ class SchoolAdmin(AssignedSchoolAdminMixin, ModelAdmin):
             elif values:
                 messages.info(request, "There are no profile changes awaiting review.")
             return
+        previous_review = None
+        previous_view = None
+        if change:
+            previous_review = (
+                obj.__class__.objects.filter(pk=obj.pk)
+                .values("use_manual_review_count", "managed_review_count")
+                .first()
+            )
+            previous_view = (
+                obj.__class__.objects.filter(pk=obj.pk)
+                .values("use_manual_view_count", "managed_view_count")
+                .first()
+            )
         super().save_model(request, obj, form, change)
+        now = timezone.now()
+        review_changed = change and previous_review and (
+            previous_review["use_manual_review_count"] != obj.use_manual_review_count
+            or previous_review["managed_review_count"] != obj.managed_review_count
+        )
+        view_changed = change and previous_view and (
+            previous_view["use_manual_view_count"] != obj.use_manual_view_count
+            or previous_view["managed_view_count"] != obj.managed_view_count
+        )
+        if review_changed:
+            obj.review_count_updated_by = request.user
+            obj.review_count_updated_at = now
+            obj.save(update_fields=["review_count_updated_by", "review_count_updated_at"])
+            InstitutionDisplayCountAudit.objects.create(
+                school=obj,
+                count_type=InstitutionDisplayCountAudit.COUNT_REVIEW,
+                previous_value=previous_review["managed_review_count"],
+                new_value=obj.managed_review_count,
+                previous_manual_enabled=previous_review["use_manual_review_count"],
+                new_manual_enabled=obj.use_manual_review_count,
+                updated_by=request.user,
+            )
+        if view_changed:
+            obj.view_count_updated_by = request.user
+            obj.view_count_updated_at = now
+            obj.save(update_fields=["view_count_updated_by", "view_count_updated_at"])
+            InstitutionDisplayCountAudit.objects.create(
+                school=obj,
+                count_type=InstitutionDisplayCountAudit.COUNT_VIEW,
+                previous_value=previous_view["managed_view_count"],
+                new_value=obj.managed_view_count,
+                previous_manual_enabled=previous_view["use_manual_view_count"],
+                new_manual_enabled=obj.use_manual_view_count,
+                updated_by=request.user,
+            )
 
     def save_related(self, request, form, formsets, change):
         if manages_own_school(request.user):
@@ -1391,6 +1477,42 @@ class SchoolEngagementAdmin(ModelAdmin):
         return False
 
     def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(InstitutionDisplayCountAudit)
+class InstitutionDisplayCountAuditAdmin(ModelAdmin):
+    list_display = (
+        "institution",
+        "count_type",
+        "previous_value",
+        "new_value",
+        "previous_manual_enabled",
+        "new_manual_enabled",
+        "updated_by",
+        "created_at",
+    )
+    list_filter = ("count_type", "new_manual_enabled", "created_at")
+    search_fields = (
+        "school__school_name",
+        "school__school_code",
+        "college__college_name",
+        "college__college_code",
+        "updated_by__username",
+    )
+    readonly_fields = tuple(field.name for field in InstitutionDisplayCountAudit._meta.fields)
+
+    @admin.display(description="Institution")
+    def institution(self, obj):
+        return obj.school or obj.college
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
         return False
 
 

@@ -22,6 +22,7 @@ def _create_admin_panel_notifications(
     college_id=None,
     school_url="",
     college_url="",
+    include_institution_admins=True,
 ):
     from apps.users.models import User
 
@@ -30,14 +31,14 @@ def _create_admin_panel_notifications(
         | Q(role__in=(User.ROLE_STAFF_ADMIN, User.ROLE_SUPER_ADMIN))
     )
     recipients = {user.pk: user for user in platform_admins}
-    if school_id is not None:
+    if include_institution_admins and school_id is not None:
         school_admins = User.objects.filter(
             is_active=True,
             role=User.ROLE_SCHOOL_ADMIN,
             school_admin_profile__school_id=school_id,
         )
         recipients.update({user.pk: user for user in school_admins})
-    if college_id is not None:
+    if include_institution_admins and college_id is not None:
         college_admins = User.objects.filter(
             is_active=True,
             role=User.ROLE_SCHOOL_ADMIN,
@@ -77,6 +78,9 @@ def _create_admin_panel_notifications(
 
 
 def notify_admin_panel_of_enquiry(enquiry):
+    from apps.subscriptions.access import institution_has_enquiry_access
+    institution = enquiry.school if enquiry.school_id else enquiry.college
+    enquiry_access = institution_has_enquiry_access(institution)
     detail_url = reverse(
         "admin:admissions_admissionenquiry_change",
         args=[enquiry.pk],
@@ -94,6 +98,7 @@ def notify_admin_panel_of_enquiry(enquiry):
         url=detail_url,
         school_url=detail_url,
         college_url=detail_url,
+        include_institution_admins=enquiry_access,
     )
 
 
@@ -234,52 +239,106 @@ def queue_email(
     return delivery
 
 
+def _template_values(key, **values):
+    from apps.cms.models import EmailTemplate
+    template = EmailTemplate.objects.filter(key=key, enabled=True).first()
+    if template is None:
+        return None
+    context = dict(values)
+    context.setdefault("site_name", getattr(settings, "FRONTEND_NAME", "AdmissionTeam"))
+    context.setdefault("site_url", settings.FRONTEND_URL)
+    subject = template.subject.format_map(_SafeFormat(context))
+    content = (template.text_body or template.content).format_map(_SafeFormat(context))
+    return subject, content
+
+
+class _SafeFormat(dict):
+    def __missing__(self, key):
+        return "{" + key + "}"
+
+
 def send_password_reset_notification(recipient):
+    templated = _template_values(
+        "password_reset",
+        reset_url=f"{settings.FRONTEND_URL}/reset-password/",
+    )
+    if templated:
+        subject, body = templated
+    else:
+        subject = "Password reset requested for AdmissionTeam"
+        body = "A password reset was requested for your AdmissionTeam account. If this was not you, secure your account and contact support."
     return queue_email(
         recipient=recipient,
-        subject="Password reset requested for BoardingEdu",
+        subject=subject,
         notification_type="password_reset_notification",
         heading="Password reset requested",
-        body="A password reset was requested for your BoardingEdu account. If this was not you, secure your account and contact support.",
-        action_label="Visit BoardingEdu",
+        body=body,
+        action_label="Visit AdmissionTeam",
         action_url=settings.FRONTEND_URL,
     )
 
 
 def send_admission_enquiry_confirmation(recipient, school_name, enquiry_code):
+    templated = _template_values(
+        "admission_enquiry_confirmation",
+        institution_name=school_name,
+        enquiry_code=enquiry_code,
+    )
+    if templated:
+        subject, body = templated
+    else:
+        subject = f"Your admission enquiry for {school_name}"
+        body = f"Your enquiry for {school_name} has been received. Reference: {enquiry_code}."
     return queue_email(
         recipient=recipient,
-        subject=f"Your admission enquiry for {school_name}",
+        subject=subject,
         notification_type="admission_enquiry_confirmation",
         heading="Your enquiry has been received",
-        body=f"Your enquiry for {school_name} has been received. Reference: {enquiry_code}.",
-        action_label="Explore BoardingEdu",
+        body=body,
+        action_label="Explore AdmissionTeam",
         action_url=settings.FRONTEND_URL,
     )
 
 
 def send_school_enquiry_notification(recipient, school_name, enquiry_code):
+    templated = _template_values(
+        "school_admission_enquiry",
+        institution_name=school_name,
+        enquiry_code=enquiry_code,
+    )
+    if templated:
+        subject, body = templated
+    else:
+        subject = f"New admission enquiry for {school_name}"
+        body = f"A family has submitted an admission enquiry for {school_name}. Reference: {enquiry_code}."
     return queue_email(
         recipient=recipient,
-        subject=f"New admission enquiry for {school_name}",
+        subject=subject,
         notification_type="school_admission_enquiry",
         heading="A new admission enquiry was received",
-        body=f"A family has submitted an admission enquiry for {school_name}. Reference: {enquiry_code}.",
-        action_label="Open BoardingEdu",
-        action_url=settings.FRONTEND_URL,
+        body=body,
+        action_label="Open dashboard",
+        action_url=f"{settings.FRONTEND_URL}/dashboard/school/",
     )
 
 
 def send_platform_enquiry_notification(recipient, school_name, enquiry_code):
+    templated = _template_values(
+        "platform_admission_enquiry",
+        institution_name=school_name,
+        enquiry_code=enquiry_code,
+    )
+    if templated:
+        subject, body = templated
+    else:
+        subject = f"New admission enquiry requires review: {school_name}"
+        body = f"A family has submitted an enquiry for {school_name}. Reference: {enquiry_code}. Review the lead and coordinate follow-up."
     return queue_email(
         recipient=recipient,
-        subject=f"New admission enquiry requires review: {school_name}",
+        subject=subject,
         notification_type="platform_admission_enquiry",
         heading="A new admission enquiry was received",
-        body=(
-            f"A family has submitted an enquiry for {school_name}. "
-            f"Reference: {enquiry_code}. Review the lead and coordinate follow-up."
-        ),
+        body=body,
         action_label="Review enquiries",
         action_url=f"{settings.FRONTEND_URL}/dashboard/staff-admin/",
     )
@@ -304,7 +363,7 @@ def send_school_staff_notification(recipient, subject, body):
         notification_type="school_staff_notification",
         heading="School staff account notification",
         body=body,
-        action_label="Visit BoardingEdu",
+        action_label="Visit AdmissionTeam",
         action_url=settings.FRONTEND_URL,
     )
 
