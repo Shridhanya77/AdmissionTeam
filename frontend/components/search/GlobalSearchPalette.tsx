@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   geography,
   schools,
+  colleges,
   type BoardListItem,
   type SchoolTypeListItem,
 } from "@/lib/api";
@@ -15,8 +16,8 @@ import {
   schoolDirectoryPath,
   schoolDirectoryFilteredPath,
   schoolListPath,
-  schoolSearchPath,
 } from "@/lib/school-urls";
+import { collegeProfilePath } from "@/lib/college-urls";
 import {
   SEARCH_HISTORY_UPDATED_EVENT,
 } from "@/lib/search-palette";
@@ -137,7 +138,28 @@ export default function GlobalSearchPalette() {
     } catch {
       setOptionsError("Live school matching is unavailable. Showing keyword search results instead.");
     }
-    router.push(schoolSearchPath(query));
+    try {
+      const [engineeringPage, managementPage] = await Promise.all([
+        colleges.list({ category: "ENGINEERING", search: query, page_size: 10 }),
+        colleges.list({ category: "MANAGEMENT", search: query, page_size: 10 }),
+      ]);
+      const collegeResults = [
+        ...engineeringPage.results,
+        ...managementPage.results,
+      ].filter((item, index, rows) =>
+        rows.findIndex((row) => row.college_id === item.college_id) === index
+      );
+      const exactCollege = collegeResults.find(
+        (item) => toSeoSlug(item.college_name) === normalizedQuery || toSeoSlug(item.slug) === normalizedQuery,
+      );
+      if (exactCollege) {
+        router.push(collegeProfilePath(exactCollege));
+        return;
+      }
+    } catch {
+      setOptionsError("Live college matching is unavailable. Showing keyword search results instead.");
+    }
+    router.push(`/search/?q=${encodeURIComponent(query)}`);
   }
 
   function selectBoard(board: BoardListItem) {

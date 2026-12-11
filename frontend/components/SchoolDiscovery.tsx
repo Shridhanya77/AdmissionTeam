@@ -38,6 +38,7 @@ import {
   guideContent,
   reviews,
   schools,
+  colleges,
 } from "@/lib/api";
 import { publicSchoolImageUrl, schoolCoverImageUrl } from "@/lib/school-media";
 import { boardsAffiliatedLabel } from "@/lib/board-labels";
@@ -166,6 +167,7 @@ import {
   type HomeSchoolCategory,
 } from "@/lib/seo-slugs";
 import { boardListingPath, indiaRegionBoardListingPath, indiaRegionListingPath, placeListingPath, schoolDirectoryPath, schoolEnquiryPath, schoolSearchPath } from "@/lib/school-urls";
+import { collegeProfilePath } from "@/lib/college-urls";
 
 function schoolHref(school: SchoolListItem) {
   return schoolProfilePathFromSlugs({
@@ -2700,7 +2702,28 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
     } catch {
       // The slugged search route remains available if live school matching is unavailable.
     }
-    router.push(schoolSearchPath(query));
+    try {
+      const [engineeringPage, managementPage] = await Promise.all([
+        colleges.list({ category: "ENGINEERING", search: query, page_size: 10 }),
+        colleges.list({ category: "MANAGEMENT", search: query, page_size: 10 }),
+      ]);
+      const collegeResults = [
+        ...engineeringPage.results,
+        ...managementPage.results,
+      ].filter((item, index, rows) =>
+        rows.findIndex((row) => row.college_id === item.college_id) === index
+      );
+      const exactCollege = collegeResults.find(
+        (item) => toSeoSlug(item.college_name) === normalizedQuery || toSeoSlug(item.slug) === normalizedQuery,
+      );
+      if (exactCollege) {
+        router.push(collegeProfilePath(exactCollege));
+        return;
+      }
+    } catch {
+      // Fall through to the unified search page.
+    }
+    router.push(`/search/?q=${encodeURIComponent(query)}`);
   }
 
   function selectBoard(selectedBoard: BoardListItem) {

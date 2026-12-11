@@ -8,6 +8,7 @@ grade ranges, ratings) and keep the query cheap.
 from rest_framework import serializers
 
 from apps.schools.models import School
+from apps.colleges.models import College
 from config.school_media import cover_image_url_for_school, rewrite_school_media_url
 
 
@@ -28,6 +29,8 @@ class SchoolSuggestionSerializer(serializers.ModelSerializer):
     verification_status = serializers.CharField(
         source="get_verification_status_display", read_only=True
     )
+    review_count = serializers.SerializerMethodField()
+    profile_view_count = serializers.SerializerMethodField()
 
     class Meta:
         model = School
@@ -49,6 +52,8 @@ class SchoolSuggestionSerializer(serializers.ModelSerializer):
             "board_name",
             "verification_status",
             "is_featured",
+            "review_count",
+            "profile_view_count",
         ]
 
     def get_school_image_url(self, obj):
@@ -75,6 +80,52 @@ class SchoolSuggestionSerializer(serializers.ModelSerializer):
         from apps.schools.display import board_label
 
         return board_label(self._first_related(obj, "boards"))
+
+    def get_review_count(self, obj):
+        return int(obj.display_review_count)
+
+    def get_profile_view_count(self, obj):
+        return int(obj.actual_view_count if not obj.use_manual_view_count else obj.managed_view_count)
+
+
+class CollegeSuggestionSerializer(serializers.ModelSerializer):
+    state_slug = serializers.SlugField(source="state.slug", read_only=True)
+    state_name = serializers.CharField(source="state.state_name", read_only=True)
+    city_slug = serializers.SlugField(source="city.slug", read_only=True)
+    city_name = serializers.CharField(source="city.city_name", read_only=True)
+    categories = serializers.SerializerMethodField()
+    review_count = serializers.SerializerMethodField()
+    profile_view_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = College
+        fields = [
+            "college_id",
+            "college_name",
+            "slug",
+            "state_slug",
+            "state_name",
+            "city_slug",
+            "city_name",
+            "logo_url",
+            "cover_image_url",
+            "categories",
+            "review_count",
+            "profile_view_count",
+            "verification_status",
+        ]
+
+    def get_categories(self, obj):
+        return [
+            assignment.category.category
+            for assignment in obj.category_assignments.select_related("category")
+        ]
+
+    def get_review_count(self, obj):
+        return int(obj.display_review_count)
+
+    def get_profile_view_count(self, obj):
+        return int(obj.display_view_count)
 
 
 class LocationSuggestionSerializer(serializers.Serializer):

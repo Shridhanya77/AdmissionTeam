@@ -421,6 +421,10 @@ export type SchoolListItem = {
   annual_fee: string | null;
   average_rating: number | null;
   review_count: number;
+  actual_review_count?: number;
+  display_review_count?: number;
+  actual_view_count?: number;
+  display_view_count?: number;
   shortlist_count?: number;
   academics_rating?: number | null;
   facilities_rating?: number | null;
@@ -792,6 +796,10 @@ export type CollegeListItem = {
   verification_status: string;
   average_rating: number | null;
   review_count: number;
+  actual_review_count?: number;
+  display_review_count?: number;
+  actual_view_count?: number;
+  display_view_count?: number;
   profile_view_count?: number;
   listing_click_count?: number;
   search_result_click_count?: number;
@@ -1123,6 +1131,24 @@ export type SearchSchoolSuggestion = {
   board_name: string | null;
   verification_status: string;
   is_featured: boolean;
+  review_count?: number;
+  profile_view_count?: number;
+};
+
+export type SearchCollegeSuggestion = {
+  college_id: string;
+  college_name: string;
+  slug: string;
+  state_slug: string;
+  state_name: string;
+  city_slug: string;
+  city_name: string;
+  logo_url: string;
+  cover_image_url: string;
+  categories: Array<"ENGINEERING" | "MANAGEMENT">;
+  review_count: number;
+  profile_view_count: number;
+  verification_status: string;
 };
 
 export type SearchLocationKind = "state" | "city" | "locality";
@@ -1141,6 +1167,7 @@ export type SearchLocationSuggestion = {
 export type SearchSuggestions = {
   query: string;
   schools: SearchSchoolSuggestion[];
+  colleges?: SearchCollegeSuggestion[];
   locations: SearchLocationSuggestion[];
 };
 

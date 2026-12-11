@@ -7,13 +7,16 @@ import {
   searchApi,
   type SearchLocationSuggestion,
   type SearchSchoolSuggestion,
+  type SearchCollegeSuggestion,
 } from "@/lib/api";
-import { publicSchoolImageUrl } from "@/lib/school-media";
+import { publicCollegeImageUrl, publicSchoolImageUrl } from "@/lib/school-media";
 import { schoolProfilePathFromSlugs } from "@/lib/seo-slugs";
-import { placeListingPath, schoolSearchPath } from "@/lib/school-urls";
+import { placeListingPath } from "@/lib/school-urls";
+import { collegeProfilePath } from "@/lib/college-urls";
 
 type Option =
   | { kind: "school"; school: SearchSchoolSuggestion }
+  | { kind: "college"; college: SearchCollegeSuggestion }
   | { kind: "location"; location: SearchLocationSuggestion };
 
 type Props = {
@@ -71,9 +74,16 @@ function locationHref(location: SearchLocationSuggestion): string {
 }
 
 function optionHref(option: Option): string {
-  return option.kind === "school"
-    ? schoolHref(option.school)
-    : locationHref(option.location);
+  if (option.kind === "school") return schoolHref(option.school);
+  if (option.kind === "college") {
+    return collegeProfilePath({
+      slug: option.college.slug,
+      college_name: option.college.college_name,
+      state_slug: option.college.state_slug,
+      city_slug: option.college.city_slug,
+    });
+  }
+  return locationHref(option.location);
 }
 
 function locationLabel(kind: SearchLocationSuggestion["kind"]): string {
@@ -102,6 +112,7 @@ export default function SchoolSearchAutocomplete({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [schools, setSchools] = useState<SearchSchoolSuggestion[]>([]);
+  const [colleges, setColleges] = useState<SearchCollegeSuggestion[]>([]);
   const [locations, setLocations] = useState<SearchLocationSuggestion[]>([]);
   const [activeIndex, setActiveIndex] = useState(-1);
 
@@ -112,15 +123,17 @@ export default function SchoolSearchAutocomplete({
   const options = useMemo<Option[]>(
     () => [
       ...schools.map((school) => ({ kind: "school" as const, school })),
+      ...colleges.map((college) => ({ kind: "college" as const, college })),
       ...locations.map((location) => ({ kind: "location" as const, location })),
     ],
-    [schools, locations],
+    [schools, colleges, locations],
   );
 
   useEffect(() => {
     const normalized = query.trim();
     if (normalized.length < MIN_QUERY_LENGTH) {
       setSchools([]);
+      setColleges([]);
       setLocations([]);
       setLoading(false);
       setError(null);
@@ -136,6 +149,7 @@ export default function SchoolSearchAutocomplete({
         .then((response) => {
           if (cancelled) return;
           setSchools(response.schools);
+          setColleges(response.colleges ?? []);
           setLocations(response.locations);
           setError(null);
           setActiveIndex(-1);
@@ -143,6 +157,7 @@ export default function SchoolSearchAutocomplete({
         .catch((reason: unknown) => {
           if (cancelled) return;
           setSchools([]);
+          setColleges([]);
           setLocations([]);
           setError(
             reason instanceof Error ? reason.message : "Could not load suggestions.",
@@ -187,7 +202,7 @@ export default function SchoolSearchAutocomplete({
       onFreeTextSubmit(normalized);
       return;
     }
-    router.push(schoolSearchPath(normalized));
+    router.push(`/search/?q=${encodeURIComponent(normalized)}`);
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -278,6 +293,7 @@ export default function SchoolSearchAutocomplete({
             onClick={() => {
               setQuery("");
               setSchools([]);
+              setColleges([]);
               setLocations([]);
               setActiveIndex(-1);
             }}
@@ -337,6 +353,42 @@ export default function SchoolSearchAutocomplete({
                               .join(", ")}
                             {school.school_type_name ? ` · ${school.school_type_name}` : ""}
                             {school.board_name ? ` · ${school.board_name}` : ""}
+                            {(school.review_count ?? 0) > 0 ? ` · ${school.review_count} reviews` : ""}
+                            {(school.profile_view_count ?? 0) > 0 ? ` · ${school.profile_view_count} views` : ""}
+                          </small>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {colleges.length > 0 && (
+                <div className="search-ac__group">
+                  <p className="search-ac__group-label">Colleges</p>
+                  {colleges.map((college, index) => {
+                    const globalIndex = schools.length + index;
+                    const image = publicCollegeImageUrl(college.logo_url || college.cover_image_url);
+                    return (
+                      <button
+                        type="button"
+                        role="option"
+                        id={`${listId}-option-${globalIndex}`}
+                        aria-selected={activeIndex === globalIndex}
+                        key={college.college_id}
+                        className={`search-ac__option${activeIndex === globalIndex ? " is-active" : ""}`}
+                        onMouseEnter={() => setActiveIndex(globalIndex)}
+                        onClick={() => go(optionHref({ kind: "college", college }))}
+                      >
+                        <span className="search-ac__thumb" aria-hidden>
+                          {image ? <img src={image} alt="" loading="lazy" /> : <GraduationCap size={18} />}
+                        </span>
+                        <span className="search-ac__option-copy">
+                          <strong><Highlighted text={college.college_name} query={query} /></strong>
+                          <small>
+                            {[college.city_name, college.state_name].filter(Boolean).join(", ")}
+                            {college.review_count > 0 ? ` · ${college.review_count} reviews` : ""}
+                            {college.profile_view_count > 0 ? ` · ${college.profile_view_count} views` : ""}
                           </small>
                         </span>
                       </button>
@@ -349,7 +401,7 @@ export default function SchoolSearchAutocomplete({
                 <div className="search-ac__group">
                   <p className="search-ac__group-label">Locations</p>
                   {locations.map((location, index) => {
-                    const globalIndex = schools.length + index;
+                    const globalIndex = schools.length + colleges.length + index;
                     return (
                       <button
                         type="button"

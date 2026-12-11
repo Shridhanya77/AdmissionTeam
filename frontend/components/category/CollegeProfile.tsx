@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Coffee,
   ExternalLink,
+  Eye,
   GraduationCap,
   HeartPulse,
   Home,
@@ -333,6 +334,12 @@ function CollegeHero({
                   )}
                   {formatInstitutionType(college.institution_type) && (
                     <span>{formatInstitutionType(college.institution_type)}</span>
+                  )}
+                  {(college.display_view_count ?? college.profile_view_count ?? 0) > 0 && (
+                    <span>
+                      <Eye size={16} aria-hidden="true" />
+                      {(college.display_view_count ?? college.profile_view_count ?? 0).toLocaleString("en-IN")} views
+                    </span>
                   )}
                 </div>
                 {badges.length > 0 && (

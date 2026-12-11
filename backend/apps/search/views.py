@@ -17,10 +17,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.geography.models import City, Location, State
+from apps.colleges.models import College
+from apps.colleges.querysets import public_college_queryset
 from apps.schools.models import School
 from apps.schools.querysets import public_school_queryset, publicly_listed_school_q
 
-from .serializers import LocationSuggestionSerializer, SchoolSuggestionSerializer
+from .serializers import (
+    CollegeSuggestionSerializer,
+    LocationSuggestionSerializer,
+    SchoolSuggestionSerializer,
+)
 from .meilisearch import search_school_ids
 
 MIN_QUERY_LENGTH = 2
@@ -55,11 +61,12 @@ class SuggestionView(APIView):
         limit = _clamp_limit(request.query_params.get("limit"))
 
         if len(query) < MIN_QUERY_LENGTH:
-            return Response({"query": query, "schools": [], "locations": []})
+            return Response({"query": query, "schools": [], "colleges": [], "locations": []})
 
         return Response({
             "query": query,
             "schools": self._schools(query, limit),
+            "colleges": self._colleges(query, limit),
             "locations": self._locations(query, limit),
         })
 
@@ -100,6 +107,29 @@ class SuggestionView(APIView):
             .order_by("_match_rank", "-is_featured", "school_name")[:limit]
         )
         return SchoolSuggestionSerializer(
+            queryset, many=True, context={"request": self.request}
+        ).data
+
+    def _colleges(self, query: str, limit: int):
+        rank = Case(
+            When(college_name__istartswith=query, then=Value(0)),
+            When(slug__istartswith=query, then=Value(1)),
+            default=Value(2),
+            output_field=IntegerField(),
+        )
+        queryset = (
+            public_college_queryset()
+            .filter(
+                Q(college_name__icontains=query)
+                | Q(slug__icontains=query)
+                | Q(college_code__icontains=query)
+            )
+            .select_related("country", "state", "city")
+            .prefetch_related("category_assignments__category")
+            .annotate(_match_rank=rank)
+            .order_by("_match_rank", "college_name")[:limit]
+        )
+        return CollegeSuggestionSerializer(
             queryset, many=True, context={"request": self.request}
         ).data
 

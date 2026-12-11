@@ -6,6 +6,7 @@ import {
   BookOpen,
   CalendarDays,
   CheckCircle2,
+  Eye,
   GraduationCap,
   Landmark,
   MessageSquare,
@@ -465,6 +466,11 @@ export default async function SchoolProfile({
                 {school.gender && <span className="school-chip">{school.gender}</span>}
                 {school.established_year && (
                   <span className="school-chip">Est. {school.established_year}</span>
+                )}
+                {(school.display_view_count ?? 0) > 0 && (
+                  <span className="school-chip">
+                    <Eye size={14} /> {school.display_view_count?.toLocaleString("en-IN")} views
+                  </span>
                 )}
               </div>
             </div>

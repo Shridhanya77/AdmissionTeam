@@ -333,7 +333,11 @@ class ReviewViewSet(viewsets.ModelViewSet):
         )
         payload = {
             "average_rating": average,
-            "review_count": aggregate["review_count"],
+            "review_count": (
+                school.display_review_count
+                if school
+                else college.display_review_count
+            ),
             "distribution": distribution,
             "category_ratings": {
                 field: {

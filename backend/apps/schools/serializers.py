@@ -372,10 +372,6 @@ class SchoolListSerializer(
     actual_view_count = serializers.SerializerMethodField()
     display_review_count = serializers.SerializerMethodField()
     display_view_count = serializers.SerializerMethodField()
-    actual_review_count = serializers.SerializerMethodField()
-    actual_view_count = serializers.SerializerMethodField()
-    display_review_count = serializers.SerializerMethodField()
-    display_view_count = serializers.SerializerMethodField()
     shortlist_count = serializers.IntegerField(read_only=True)
     academics_rating = serializers.FloatField(read_only=True, allow_null=True)
     facilities_rating = serializers.FloatField(read_only=True, allow_null=True)
@@ -403,10 +399,6 @@ class SchoolListSerializer(
             'slug',
             'average_rating',
             'review_count',
-            'actual_review_count',
-            'display_review_count',
-            'actual_view_count',
-            'display_view_count',
             'actual_review_count',
             'display_review_count',
             'actual_view_count',
@@ -532,18 +524,6 @@ class SchoolListSerializer(
 
     def get_review_count(self, obj):
         return int(obj.display_review_count)
-
-    def get_actual_review_count(self, obj):
-        return int(obj.actual_review_count)
-
-    def get_actual_view_count(self, obj):
-        return int(obj.actual_view_count)
-
-    def get_display_review_count(self, obj):
-        return int(obj.display_review_count)
-
-    def get_display_view_count(self, obj):
-        return int(obj.display_view_count)
 
     def get_actual_review_count(self, obj):
         return int(obj.actual_review_count)
