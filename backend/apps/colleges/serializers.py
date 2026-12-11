@@ -126,7 +126,6 @@ class CollegeSourceDetailSerializer(serializers.ModelSerializer):
             "page_title",
             "field",
             "value",
-            "payload",
         ]
 
 
@@ -192,11 +191,12 @@ class CollegeDetailViewSerializer(CollegeListSerializer):
         return CollegeFacilitySerializer(facilities, many=True).data
 
     def get_source_facilities(self, obj):
-        records = self._source_records(obj)
         names = []
-        for record in records:
-            if record.dataset == "facilities":
-                names.extend(record.payload.get("facilities", []))
+        for record in self._source_records(obj):
+            if record.dataset == "facilities" and record.value:
+                names.extend(
+                    part.strip() for part in record.value.split(";") if part.strip()
+                )
         return list(dict.fromkeys(names))
 
     def get_placements(self, obj):
@@ -232,45 +232,15 @@ class CollegeDetailViewSerializer(CollegeListSerializer):
         return CollegeSourceDetailSerializer(records, many=True).data
 
     def get_profile_details(self, obj):
-        record = next(
-            (
-                source
-                for source in self._source_records(obj)
-                if source.dataset == "profiles_jsonl"
-            ),
-            None,
-        )
-        if record is None or not isinstance(record.payload, dict):
+        detail = getattr(obj, "detail", None)
+        pages = getattr(detail, "profile_detail_pages", None) if detail else None
+        if not pages:
             return None
-
-        payload = record.payload
-        raw_extra = payload.get("extra")
-        allowed_extra = (
-            "recognition",
-            "cutoffs",
-            "scholarships",
-            "faculty",
-            "faculty_rating",
-            "course_data_gaps",
-        )
-        details = {
-            key: payload[key]
-            for key in ("placements", "detail_pages", "affiliation", "accreditation")
-            if payload.get(key)
-        }
-        if isinstance(raw_extra, dict):
-            extra = {
-                key: raw_extra[key]
-                for key in allowed_extra
-                if raw_extra.get(key) not in (None, "", [], {})
-            }
-            if extra:
-                details["extra"] = extra
         return {
-            "source_name": record.source_name,
-            "source_url": record.source_url,
-            "collected_at": payload.get("scraped_at", ""),
-            "details": details,
+            "source_name": "CollegeDekho",
+            "source_url": obj.source_url,
+            "collected_at": "",
+            "details": {"detail_pages": pages},
         }
 
     @staticmethod
@@ -282,7 +252,6 @@ class CollegeDetailViewSerializer(CollegeListSerializer):
             dataset__in=(
                 "facilities",
                 "affiliations",
-                "profiles_jsonl",
                 "placements",
                 "cutoffs",
                 "scholarships",

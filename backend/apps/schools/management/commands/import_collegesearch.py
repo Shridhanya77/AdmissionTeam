@@ -354,7 +354,6 @@ class Command(BaseCommand):
                         "Captured from CollegeSearch; requires independent "
                         "verification before publication."
                     ),
-                    "payload": source_payload,
                 },
             )
 

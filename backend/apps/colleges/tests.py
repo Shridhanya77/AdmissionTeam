@@ -1,5 +1,3 @@
-import json
-import tempfile
 from datetime import date
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -25,6 +23,7 @@ from apps.colleges.models import (
     College,
     CollegeCategory,
     CollegeCategoryAssignment,
+    CollegeDetail,
     CollegeFacility,
     CollegeProgram,
     CollegeProgramSpecialization,
@@ -50,75 +49,6 @@ class CollegeImportCodeTests(SimpleTestCase):
 
     def test_next_code_starts_at_one_for_empty_catalogue(self):
         self.assertEqual(_next_college_code([]), "CLG0001")
-
-
-class CollegeJsonlImportTests(SimpleTestCase):
-    def test_jsonl_profiles_are_validated_and_indexed_for_import(self):
-        first_profile = {"source_url": "https://example.com/first"}
-        profile = {
-            "source_url": "https://www.collegedekho.com/colleges/example/?utm_source=test",
-            "courses": [{"name": "B.Tech"}],
-        }
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / "profiles.jsonl"
-            first_line = json.dumps(first_profile) + "\n"
-            path.write_bytes(
-                (first_line + json.dumps(profile) + "\n").encode("utf-8")
-            )
-            imported_rows = []
-
-            urls = Command()._validate_jsonl_profiles(
-                path,
-                expected_urls={
-                    "https://example.com/first",
-                    "https://www.collegedekho.com/colleges/example",
-                },
-                imported_rows=imported_rows,
-            )
-
-        self.assertEqual(
-            urls,
-            {
-                "https://example.com/first",
-                "https://www.collegedekho.com/colleges/example",
-            },
-        )
-        self.assertEqual(imported_rows[1][0], "https://www.collegedekho.com/colleges/example")
-        self.assertEqual(imported_rows[1][1]["_jsonl_offset"], len(first_line.encode("utf-8")))
-
-    def test_jsonl_source_record_reference_loads_full_profile_payload(self):
-        profile = {"source_url": "https://example.com/college", "courses": [{"name": "MBA"}]}
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / "profiles.jsonl"
-            first_line = json.dumps(
-                {"source_url": "https://example.com/first", "name": "Café"}
-            ) + "\n"
-            path.write_bytes(
-                (first_line + json.dumps(profile) + "\n").encode("utf-8")
-            )
-
-            _payload_hash, values = Command()._source_record_values(
-                "profiles_jsonl",
-                {
-                    "_jsonl_path": str(path),
-                    "_jsonl_offset": len(first_line.encode("utf-8")),
-                },
-            )
-
-        self.assertEqual(values["payload"], profile)
-
-    def test_jsonl_profiles_must_match_csv_urls(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / "profiles.jsonl"
-            path.write_text(
-                json.dumps({"source_url": "https://example.com/college"}) + "\n",
-                encoding="utf-8",
-            )
-            with self.assertRaises(CommandError):
-                Command()._validate_jsonl_profiles(
-                    path,
-                    expected_urls={"https://example.com/other-college"},
-                )
 
 
 class CollegeProfileIdentityTests(TestCase):
@@ -164,40 +94,6 @@ class CollegeProfileIdentityTests(TestCase):
         self.assertIsNone(college)
         self.assertTrue(created)
 
-    def test_profile_source_records_move_to_the_new_profile_owner(self):
-        target = College.objects.create(
-            college_code="CLG0099",
-            college_name="Separate Same Name College",
-            slug="same-name-college-separate",
-            country=self.college.country,
-            state=self.college.state,
-            city=self.college.city,
-            source_url="https://www.collegedekho.com/colleges/another-profile",
-        )
-        matching = CollegeSourceRecord.objects.create(
-            college=self.college,
-            dataset="profiles_jsonl",
-            source_name="CollegeDekho",
-            source_url=target.source_url,
-            payload={"source_url": target.source_url},
-            payload_hash="a" * 64,
-        )
-        unrelated = CollegeSourceRecord.objects.create(
-            college=self.college,
-            dataset="profiles_jsonl",
-            source_name="CollegeDekho",
-            source_url=self.college.source_url,
-            payload={"source_url": self.college.source_url},
-            payload_hash="b" * 64,
-        )
-
-        self.command._move_profile_source_records(target.source_url, target)
-
-        matching.refresh_from_db()
-        unrelated.refresh_from_db()
-        self.assertEqual(matching.college, target)
-        self.assertEqual(unrelated.college, self.college)
-
 
 class CollegeRelatedDataRefreshTests(TestCase):
     def test_completed_profile_import_backfills_program_fee_and_source_urls(self):
@@ -232,66 +128,59 @@ class CollegeRelatedDataRefreshTests(TestCase):
             category=College.CATEGORY_ENGINEERING,
         )
         CollegeCategoryAssignment.objects.create(college=college, category=category)
+        CollegeDetail.objects.create(
+            college=college,
+            profile_detail_pages=[
+                {
+                    "page_title": "Fees",
+                    "section_name": "Courses",
+                    "section_type": "TABLE",
+                    "source_url": f"{source_url}/courses",
+                    "tables": {"headers": ["Course"], "rows": [["B.Tech"]]},
+                }
+            ],
+        )
         program = CollegeProgram.objects.create(
             institution=college,
             degree_type=CollegeProgram.DEGREE_BTECH,
             program_name="B.Tech in Computer Science",
             specialization="Computer Science",
         )
-        profile_row = {
-            "source": "CollegeDekho",
-            "source_url": source_url,
-            "name": college.college_name,
+        course = {
+            "name": program.program_name,
+            "degree_type": program.degree_type,
+            "specialization": program.specialization,
+            "degree_level": "UG",
+            "duration_years": 4,
+            "eligibility": "10+2 with PCM",
+            "exams": ["JEE Main"],
+            "fee_source_text": "INR 3,18,000",
+            "source_url": f"{source_url}/courses",
+            "eligibility_url": f"{source_url}/eligibility",
+            "exams_url": f"{source_url}/exams",
         }
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / "profiles.jsonl"
-            path.write_text(json.dumps(profile_row) + "\n", encoding="utf-8")
-            profile_ref = {"_jsonl_path": str(path), "_jsonl_offset": 0}
-            profile_hash, values = Command()._source_record_values(
-                "profiles_jsonl",
-                profile_ref,
-            )
-            CollegeSourceRecord.objects.create(
-                college=college,
-                dataset="profiles_jsonl",
-                payload_hash=profile_hash,
-                **values,
-            )
-            course = {
-                "name": program.program_name,
-                "degree_type": program.degree_type,
-                "specialization": program.specialization,
-                "degree_level": "UG",
-                "duration_years": 4,
-                "eligibility": "10+2 with PCM",
-                "exams": ["JEE Main"],
-                "fee_source_text": "INR 3,18,000",
-                "source_url": f"{source_url}/courses",
-                "eligibility_url": f"{source_url}/eligibility",
-                "exams_url": f"{source_url}/exams",
-            }
-            command = Command()
-            command.publish_after_verify = False
-            command._import_profiles(
-                {
-                    source_url: {
-                        "metadata": {
-                            "name": college.college_name,
-                            "source_url": source_url,
-                            "affiliation": "Example University",
-                        },
-                        "categories": ["Engineering"],
-                        "courses": [course],
-                        "accreditations": [],
-                        "facilities": [],
-                        "collected_on": date(2026, 11, 28),
-                    }
-                },
-                {source_url: (country, state, city)},
-                {"profiles_jsonl": [(source_url, profile_ref)]},
-                None,
-                None,
-            )
+        command = Command()
+        command.publish_after_verify = False
+        command._import_profiles(
+            {
+                source_url: {
+                    "metadata": {
+                        "name": college.college_name,
+                        "source_url": source_url,
+                        "affiliation": "Example University",
+                    },
+                    "categories": ["Engineering"],
+                    "courses": [course],
+                    "accreditations": [],
+                    "facilities": [],
+                    "collected_on": date(2026, 11, 28),
+                }
+            },
+            {source_url: (country, state, city)},
+            {},
+            None,
+            None,
+        )
 
         program.refresh_from_db()
         self.assertEqual(program.fee_source_text, "INR 3,18,000")
@@ -433,7 +322,6 @@ class CollegeSourceRecordBulkImportTests(TestCase):
         self.assertEqual(source_record.page_title, "Example College Faculty")
         self.assertEqual(source_record.field, "faculty_count")
         self.assertEqual(source_record.value, "24")
-        self.assertEqual(source_record.payload, row)
 
 
 class CollegeSearchMasterImportTests(TestCase):
@@ -660,7 +548,7 @@ class CollegeCatalogueApiTests(TestCase):
             source_name="CollegeDekho",
             source_url=college.source_url or "https://www.collegedekho.com/colleges/example",
             payload_hash="f" * 64,
-            payload={"facilities": ["Robotics Lab"]},
+            value="Robotics Lab",
         )
         CollegeSourceRecord.objects.create(
             college=college,
@@ -672,24 +560,6 @@ class CollegeCatalogueApiTests(TestCase):
             field="highest_package_lpa",
             value="12.00",
             payload_hash="a" * 64,
-            payload={"field": "highest_package_lpa", "value": "12.00"},
-        )
-        CollegeSourceRecord.objects.create(
-            college=college,
-            dataset="profiles_jsonl",
-            source_name="CollegeDekho",
-            source_url="https://www.collegedekho.com/colleges/example",
-            payload_hash="b" * 64,
-            payload={
-                "scraped_at": "2026-11-28T00:00:00Z",
-                "image_files": ["C:\\scraper\\local-image.jpg"],
-                "placements": [{"academic_year_label": "2025", "highest_package_lpa": "12.00"}],
-                "detail_pages": [{"section_name": "Campus", "text": "Campus information"}],
-                "extra": {
-                    "cutoffs": [{"title": "B.Tech", "rows": [["JEE Main", "100"]]}],
-                    "enrichment_errors": ["do not expose this internal error"],
-                },
-            },
         )
         InstitutionAccreditation.objects.create(
             college=college,
@@ -705,6 +575,21 @@ class CollegeCatalogueApiTests(TestCase):
                     "affiliation": "Example University",
                 },
                 "collected_on": date(2026, 11, 28),
+                "detail_pages": [
+                    {
+                        "page_title": "Fees",
+                        "section_name": "Courses",
+                        "section_type": "TABLE",
+                        "source_url": "https://www.collegedekho.com/colleges/example/courses",
+                        "tables": {"headers": ["Course"], "rows": [["B.Tech"]]},
+                    },
+                    {
+                        "page_title": "About",
+                        "section_name": "Campus",
+                        "section_type": "TEXT",
+                        "text": "Prose without tables is dropped.",
+                    },
+                ],
             },
         )
 
@@ -722,12 +607,10 @@ class CollegeCatalogueApiTests(TestCase):
             {row["dataset"] for row in response.data["source_details"]},
             {"affiliations", "placements"},
         )
-        profile_details = response.data["profile_details"]["details"]
-        self.assertIn("placements", profile_details)
-        self.assertIn("detail_pages", profile_details)
-        self.assertIn("cutoffs", profile_details.get("extra", {}))
-        self.assertNotIn("image_files", profile_details)
-        self.assertNotIn("enrichment_errors", profile_details.get("extra", {}))
+        detail_pages = response.data["profile_details"]["details"]["detail_pages"]
+        self.assertEqual(len(detail_pages), 1)
+        self.assertEqual(detail_pages[0]["section_name"], "Courses")
+        self.assertNotIn("text", detail_pages[0])
 
     def test_college_categories_have_separate_catalogue_endpoint(self):
         response = self.client.get(

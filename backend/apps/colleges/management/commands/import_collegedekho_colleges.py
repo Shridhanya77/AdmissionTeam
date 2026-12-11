@@ -1,7 +1,6 @@
 import csv
 import hashlib
 import json
-import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
@@ -31,8 +30,6 @@ from apps.schools.images import (
 )
 from apps.schools.models import Facility
 from apps.schools.management.commands.import_collegedekho import (
-    COLLEGE_FILES,
-    COURSE_FILES,
     Command as ExportParser,
     canonical_profile_url,
     clean_text,
@@ -56,6 +53,29 @@ CATEGORY_MAP = {
 def _row_hash(row):
     payload = json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest(), payload
+
+
+def _trim_detail_pages(pages):
+    """Keep only the table-bearing source pages the profile renders."""
+    if not isinstance(pages, list):
+        return []
+    trimmed = []
+    for page in pages:
+        if not isinstance(page, dict):
+            continue
+        tables = page.get("tables")
+        if not tables:
+            continue
+        trimmed.append(
+            {
+                "page_title": page.get("page_title") or "",
+                "section_name": page.get("section_name") or "",
+                "section_type": page.get("section_type") or "",
+                "source_url": page.get("source_url") or "",
+                "tables": tables,
+            }
+        )
+    return trimmed
 
 
 def _collected_date(value):
@@ -177,21 +197,7 @@ class Command(BaseCommand):
     def _load_source_rows(self, data_dir, profiles):
         known_urls = set(profiles)
         self.skipped_empty_status_rows = {}
-        rows_by_dataset = {"profiles": [], "courses": []}
-        for category in CATEGORY_MAP:
-            for dataset, filename in (
-                ("profiles", COLLEGE_FILES[category]),
-                ("courses", COURSE_FILES[category]),
-            ):
-                for row_number, row in enumerate(self._read_csv(data_dir / filename), start=2):
-                    source_url = canonical_profile_url(
-                        row.get("source_url") or row.get("college_source_url")
-                    )
-                    if source_url not in known_urls:
-                        raise CommandError(
-                            f"{filename} row {row_number} references an unknown college profile."
-                        )
-                    rows_by_dataset[dataset].append((source_url, row))
+        rows_by_dataset = {}
 
         for category in CATEGORY_MAP:
             for dataset in DETAIL_DATASETS:
@@ -219,70 +225,7 @@ class Command(BaseCommand):
                         )
                     rows_by_dataset.setdefault(dataset, []).append((source_url, row))
 
-        aggregate_jsonl = data_dir / "collegedekho_all_colleges.jsonl"
-        for category in CATEGORY_MAP:
-            path = data_dir / f"collegedekho_{category.lower()}_colleges.jsonl"
-            self._validate_jsonl_profiles(
-                path,
-                expected_urls={
-                    source_url
-                    for source_url, payload in profiles.items()
-                    if category in payload["categories"]
-                },
-            )
-        self._validate_jsonl_profiles(
-            aggregate_jsonl,
-            expected_urls=known_urls,
-            imported_rows=rows_by_dataset.setdefault("profiles_jsonl", []),
-        )
-
         return rows_by_dataset
-
-    def _validate_jsonl_profiles(self, path, *, expected_urls, imported_rows=None):
-        if not path.is_file():
-            raise CommandError(f"Missing input file: {path}")
-        found_urls = set()
-        with path.open("rb") as handle:
-            while True:
-                offset = handle.tell()
-                line = handle.readline()
-                if not line:
-                    break
-                try:
-                    row = json.loads(line)
-                except json.JSONDecodeError as exc:
-                    raise CommandError(
-                        f"{path.name} contains invalid JSON at line "
-                        f"{len(found_urls) + 1}."
-                    ) from exc
-                if not isinstance(row, dict):
-                    raise CommandError(
-                        f"{path.name} line {len(found_urls) + 1} must be a JSON object."
-                    )
-                source_url = canonical_profile_url(row.get("source_url"))
-                if not source_url or source_url in found_urls:
-                    raise CommandError(
-                        f"{path.name} contains a missing or duplicate profile URL."
-                    )
-                found_urls.add(source_url)
-                if imported_rows is not None:
-                    imported_rows.append(
-                        (
-                            source_url,
-                            {
-                                "_jsonl_path": str(path),
-                                "_jsonl_offset": offset,
-                            },
-                        )
-                    )
-        if found_urls != expected_urls:
-            missing = len(expected_urls - found_urls)
-            unexpected = len(found_urls - expected_urls)
-            raise CommandError(
-                f"{path.name} does not match the CSV profile set "
-                f"(missing={missing}, unexpected={unexpected})."
-            )
-        return found_urls
 
     def _read_csv(self, path):
         if not path.is_file():
@@ -311,12 +254,13 @@ class Command(BaseCommand):
             "photos": 0,
             "published": 0,
         }
-        completed_profiles = set(
-            CollegeSourceRecord.objects.filter(dataset="profiles_jsonl").values_list(
-                "college_id",
-                "payload_hash",
+        completed_profiles = {
+            college_id
+            for college_id, pages in CollegeDetail.objects.values_list(
+                "college_id", "profile_detail_pages"
             )
-        )
+            if pages
+        }
         existing_codes = list(
             College.objects.order_by().values_list("college_code", flat=True)
         )
@@ -327,49 +271,36 @@ class Command(BaseCommand):
                 city = parser._create_source_city(state, payload)
 
             college, created = self._find_college(payload)
-            profile_row = next(
-                (
-                    row
-                    for dataset, row in source_rows_by_url.get(source_url, ())
-                    if dataset == "profiles_jsonl"
-                ),
-                None,
-            )
-            if not created and profile_row is not None:
-                profile_hash, _ = self._source_record_values(
-                    "profiles_jsonl",
-                    profile_row,
+            if not created and college.pk in completed_profiles:
+                assigned_categories = set(
+                    CollegeCategoryAssignment.objects.filter(
+                        college=college
+                    ).values_list("category__category", flat=True)
                 )
-                if (college.pk, profile_hash) in completed_profiles:
-                    assigned_categories = set(
-                        CollegeCategoryAssignment.objects.filter(
-                            college=college
-                        ).values_list("category__category", flat=True)
-                    )
-                    expected_categories = {
-                        CATEGORY_MAP[category]
-                        for category in payload["categories"]
-                    }
-                    if expected_categories <= assigned_categories:
-                        with transaction.atomic():
-                            self._save_detail(college, payload)
-                            totals["programs"] += self._save_programs(college, payload)
-                            self._save_accreditations(college, payload)
-                            totals["facilities"] += self._save_facilities(college, payload)
-                            totals["source_rows"] += self._save_source_records(
-                                college,
-                                source_rows_by_url.get(source_url, ()),
-                            )
-                        if self.publish_after_verify:
-                            self._verify_and_publish(
-                                college.pk,
-                                payload["metadata"],
-                                expected_logo_url=college.logo_url,
-                                expected_cover_image_url=college.cover_image_url,
-                            )
-                            totals["published"] += 1
-                        totals["matched"] += 1
-                        continue
+                expected_categories = {
+                    CATEGORY_MAP[category]
+                    for category in payload["categories"]
+                }
+                if expected_categories <= assigned_categories:
+                    with transaction.atomic():
+                        self._save_detail(college, payload)
+                        totals["programs"] += self._save_programs(college, payload)
+                        self._save_accreditations(college, payload)
+                        totals["facilities"] += self._save_facilities(college, payload)
+                        totals["source_rows"] += self._save_source_records(
+                            college,
+                            source_rows_by_url.get(source_url, ()),
+                        )
+                    if self.publish_after_verify:
+                        self._verify_and_publish(
+                            college.pk,
+                            payload["metadata"],
+                            expected_logo_url=college.logo_url,
+                            expected_cover_image_url=college.cover_image_url,
+                        )
+                        totals["published"] += 1
+                    totals["matched"] += 1
+                    continue
 
             media = self._prepare_media(
                 college,
@@ -391,7 +322,6 @@ class Command(BaseCommand):
                 )
                 if created:
                     existing_codes.append(college.college_code)
-                    self._move_profile_source_records(source_url, college)
                 totals["created"] += int(created)
                 totals["matched"] += int(not created)
                 for category in payload["categories"]:
@@ -443,11 +373,6 @@ class Command(BaseCommand):
                 f"Multiple College records match {metadata['name']!r}; resolve duplicates first."
             )
         return (matches[0] if matches else None), not matches
-
-    def _move_profile_source_records(self, source_url, college):
-        CollegeSourceRecord.objects.filter(source_url=source_url).exclude(
-            college=college
-        ).update(college=college)
 
     def _save_college(
         self,
@@ -579,9 +504,16 @@ class Command(BaseCommand):
             "central": CollegeDetail.OWNERSHIP_CENTRAL,
         }.get(clean_text(metadata.get("ownership")).lower())
         detail, _ = CollegeDetail.objects.get_or_create(college=college)
+        updates = []
         if ownership and not detail.ownership_type:
             detail.ownership_type = ownership
-            detail.save(update_fields=["ownership_type"])
+            updates.append("ownership_type")
+        pages = _trim_detail_pages(payload.get("detail_pages"))
+        if pages:
+            detail.profile_detail_pages = pages
+            updates.append("profile_detail_pages")
+        if updates:
+            detail.save(update_fields=updates)
         affiliation = clean_text(metadata.get("affiliation"))
         if affiliation:
             self._save_source_record(
@@ -680,7 +612,7 @@ class Command(BaseCommand):
                     "source": "CollegeDekho",
                     "source_url": metadata["source_url"],
                     "collected_on": payload["collected_on"].isoformat(),
-                    "facilities": names,
+                    "value": "; ".join(names),
                 },
                 fact_scope="FACILITIES",
                 fact_key="facilities",
@@ -763,12 +695,7 @@ class Command(BaseCommand):
         source_url="",
         collected_on=None,
     ):
-        if "_jsonl_path" in row:
-            path = Path(row["_jsonl_path"])
-            with path.open("rb") as handle:
-                handle.seek(row["_jsonl_offset"])
-                row = json.loads(handle.readline())
-        payload_hash, serialized = _row_hash(row)
+        payload_hash, _serialized = _row_hash(row)
         source_url = (
             source_url
             or clean_text(row.get("source_url"))
@@ -794,7 +721,6 @@ class Command(BaseCommand):
                 "Captured from CollegeDekho; requires independent verification "
                 "before publication."
             ),
-            "payload": json.loads(serialized),
         }
 
     def _prepare_media(self, college, payload, cache, image_executor):

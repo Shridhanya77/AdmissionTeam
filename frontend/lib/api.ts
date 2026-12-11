@@ -886,7 +886,6 @@ export type CollegeDetail = CollegeListItem & {
     page_title: string;
     field: string;
     value: string;
-    payload: unknown;
   }[];
   profile_details: {
     source_name: string;

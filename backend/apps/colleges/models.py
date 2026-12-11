@@ -220,7 +220,6 @@ class CollegeSourceRecord(models.Model):
     )
     verification_notes = models.TextField(blank=True)
     import_key = models.CharField(max_length=120, blank=True)
-    payload = models.JSONField(default=dict)
     payload_hash = models.CharField(max_length=64)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -383,6 +382,14 @@ class CollegeDetail(models.Model):
         blank=True,
         default=None,
         help_text="On-campus hostel only when a source states it. Empty means unknown.",
+    )
+    profile_detail_pages = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=(
+            "Trimmed source 'detail tables' (course/fee tables) powering the "
+            "profile Fees and detail sections. Stores only pages that contain tables."
+        ),
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

@@ -12,7 +12,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError, IntegrityError, transaction
-from django.utils.timezone import localdate
+from django.utils.timezone import localdate, now
 from django.utils.text import slugify
 
 from apps.fees.models import AcademicYear, FeeItem, FeeStructure, FeeTerm
@@ -543,8 +543,8 @@ class Command(BaseCommand):
                     payment_terms=term,
                     description=source["description"],
                     status=source["status"],
-                    published=False,
-                    published_at=None,
+                    published=True,
+                    published_at=now(),
                 )
             else:
                 structure.structure_name = source["structure_name"] or f"Fees {year.year_code}"
@@ -553,8 +553,8 @@ class Command(BaseCommand):
                 structure.payment_terms = term
                 structure.description = source["description"]
                 structure.status = source["status"]
-                structure.published = False
-                structure.published_at = None
+                structure.published = True
+                structure.published_at = structure.published_at or now()
                 structure.save()
             for item in source["items"]:
                 grade = None

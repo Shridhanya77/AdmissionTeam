@@ -221,7 +221,6 @@ class CollegeViewSet(viewsets.ReadOnlyModelViewSet):
                         dataset__in=(
                             "facilities",
                             "affiliations",
-                            "profiles_jsonl",
                             "placements",
                             "cutoffs",
                             "scholarships",
