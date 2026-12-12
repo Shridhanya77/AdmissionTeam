@@ -48,6 +48,7 @@ import SchoolFeesAndGrades from "./SchoolFeesAndGrades";
 import SchoolFacilitiesInteractive from "./SchoolFacilitiesInteractive";
 import SchoolEnquiryProvider from "./SchoolEnquiryDialog";
 import SchoolProfileActions, { SchoolEnquiryButton } from "./SchoolProfileActions";
+import SchoolClaimAction from "./SchoolClaimAction";
 import SchoolShortlistButton from "./SchoolShortlistButton";
 import SchoolReviews from "./SchoolReviews";
 import SchoolTravelPanel from "./SchoolTravelPanel";
@@ -483,6 +484,7 @@ export default async function SchoolProfile({
               </SchoolEnquiryButton>
               <SchoolProfileActions school={school} />
             </div>
+            <SchoolClaimAction schoolId={school.school_id} schoolName={school.school_name} />
           </div>
         </section>
 

@@ -60,6 +60,9 @@ from .models import (
     SchoolType,
     SchoolVerificationEvent,
     SchoolVideo,
+    SchoolClaimRequest,
+    SchoolClaimDocument,
+    SchoolOwnership,
 )
 from .profile_changes import review_school_profile_change
 from .content_changes import review_school_content_change, submit_school_content_change
@@ -75,6 +78,60 @@ from .seo import school_seo_keywords
 from .utils import unique_school_slug
 from .test_support import publish_school
 from .views import SchoolFilter, SchoolViewSet
+
+
+class SchoolClaimWorkflowTests(TestCase):
+    def setUp(self):
+        self.country = Country.objects.create(country_name="India", slug="india", status=True)
+        self.state = State.objects.create(state_name="Karnataka", slug="karnataka", country=self.country, status=True)
+        self.city = City.objects.create(city_name="Bengaluru", slug="bengaluru", state=self.state, status=True)
+        self.school = School.objects.create(
+            school_code="CLAIM-TEST",
+            school_name="Claim Test School",
+            slug="claim-test-school",
+            country=self.country,
+            state=self.state,
+            city=self.city,
+            address="Test address",
+            institution_category=School.CATEGORY_BOARDING_SCHOOL,
+        )
+        self.applicant = User.objects.create_user(username="claim-parent", password="Test@12345", role=User.ROLE_PARENT)
+        self.superadmin = User.objects.create_superuser(username="claim-super", password="Test@12345", role=User.ROLE_SUPER_ADMIN)
+
+    def test_duplicate_claim_is_blocked_and_superadmin_approval_assigns_role(self):
+        first = SchoolClaimRequest.objects.create(
+            school=self.school,
+            applicant=self.applicant,
+            applicant_full_name="Test Applicant",
+            designation="Principal",
+            official_email="principal@example.com",
+            mobile_number="+919999999999",
+            school_name=self.school.school_name,
+            relationship="Principal",
+            reason="Authorized representative",
+        )
+        from django.db import IntegrityError, transaction
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                SchoolClaimRequest.objects.create(
+                    school=self.school,
+                    applicant=self.applicant,
+                    applicant_full_name="Duplicate Applicant",
+                    designation="Principal",
+                    official_email="principal@example.com",
+                    mobile_number="+919999999999",
+                    school_name=self.school.school_name,
+                    relationship="Principal",
+                    reason="Duplicate",
+                )
+
+        client = APIClient()
+        client.force_authenticate(self.superadmin)
+        response = client.post(reverse("schools:school-claim-approve", kwargs={"pk": first.pk}))
+        self.assertEqual(response.status_code, 200)
+        self.applicant.refresh_from_db()
+        self.assertEqual(self.applicant.role, User.ROLE_SCHOOL_ADMIN)
+        self.assertTrue(SchoolOwnership.objects.filter(school=self.school, owner=self.applicant, is_active=True).exists())
 
 
 class PublicSchoolUrlTests(SimpleTestCase):

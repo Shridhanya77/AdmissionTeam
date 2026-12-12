@@ -11,6 +11,8 @@ from .views import (
     SchoolFAQViewSet,
 )
 from .engagement_views import SchoolEngagementView
+from rest_framework.routers import DefaultRouter
+from .claim_api import SchoolClaimViewSet, ClaimDocumentDownloadView
 
 app_name = 'schools'
 
@@ -23,8 +25,10 @@ router.register(r'schools',          SchoolViewSet,        basename='school')
 router.register(r'school-facilities', SchoolFacilityViewSet, basename='schoolfacility')
 router.register(r'school-grades',   SchoolGradeViewSet,   basename='schoolgrade')
 router.register(r'faqs', SchoolFAQViewSet, basename='schoolfaq')
+router.register(r'claims', SchoolClaimViewSet, basename='school-claim')
 
 urlpatterns = [
     path('engagement/', SchoolEngagementView.as_view(), name='school-engagement'),
+    path('claims/documents/<uuid:document_id>/', ClaimDocumentDownloadView.as_view(), name='school-claim-document'),
     path('', include(router.urls)),
 ]

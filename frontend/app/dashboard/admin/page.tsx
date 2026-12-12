@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BadgeCheck, Loader2, ShieldX } from "lucide-react";
-import { dashboards, reviews as reviewApi, setSchoolVerification, type ReviewListItem } from "@/lib/api";
+import { dashboards, reviews as reviewApi, schoolClaims, setSchoolVerification, type ReviewListItem, type SchoolClaimRecord } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
   DashboardPanel,
@@ -22,6 +22,33 @@ export default function AdminDashboardPage() {
   const [pendingReviews, setPendingReviews] = useState<ReviewListItem[]>([]);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [busyReview, setBusyReview] = useState<string | null>(null);
+  const [claims, setClaims] = useState<SchoolClaimRecord[]>([]);
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const [busyClaim, setBusyClaim] = useState<string | null>(null);
+
+  async function loadClaims() {
+    setClaimError(null);
+    try {
+      const result = await schoolClaims.list();
+      setClaims(Array.isArray(result) ? result : result.results);
+    } catch (reason) {
+      setClaimError(reason instanceof Error ? reason.message : "Claim requests could not be loaded.");
+    }
+  }
+
+  async function decideClaim(claimId: string, decision: "approve" | "reject") {
+    setBusyClaim(claimId);
+    setClaimError(null);
+    try {
+      if (decision === "approve") await schoolClaims.approve(claimId);
+      else await schoolClaims.reject(claimId, "Rejected after manual review.");
+      await loadClaims();
+    } catch (reason) {
+      setClaimError(reason instanceof Error ? reason.message : "Claim decision failed.");
+    } finally {
+      setBusyClaim(null);
+    }
+  }
 
   async function loadPendingReviews() {
     setReviewError(null);
@@ -34,7 +61,10 @@ export default function AdminDashboardPage() {
   }
 
   useEffect(() => {
-    if (user?.role === "SUPER_ADMIN") void loadPendingReviews();
+    if (user?.role === "SUPER_ADMIN" || user?.role === "STAFF_ADMIN") {
+      void loadPendingReviews();
+      void loadClaims();
+    }
   }, [user?.role]);
 
   async function decideReview(reviewId: string, decision: "approve" | "reject") {
@@ -129,6 +159,37 @@ export default function AdminDashboardPage() {
           <StatCard label="Missing boards" value={data.data_quality.missing_board} hint="No education board" />
           <StatCard label="Unpublished fees" value={data.data_quality.missing_published_fees} hint="No published fee structure" />
         </div>
+
+        <DashboardPanel title="Institution Management → School Claim Requests" subtitle={`${claims.length} total requests`}>
+          {claimError && <div className="form-error" role="alert">{claimError}</div>}
+          {claims.length === 0 ? (
+            <p className="dashboard-empty">No school claim requests.</p>
+          ) : (
+            <div className="dash-table-wrap">
+              <table className="dash-table">
+                <thead><tr><th>School</th><th>Applicant</th><th>Status</th><th>Submitted</th><th>Actions</th></tr></thead>
+                <tbody>
+                  {claims.map((claim) => (
+                    <tr key={claim.claim_id}>
+                      <td>{claim.school_name_detail || claim.school_name}</td>
+                      <td>{claim.applicant_full_name}<br /><small>{claim.official_email}</small></td>
+                      <td>{claim.status.replaceAll("_", " ")}</td>
+                      <td>{new Date(claim.submitted_at).toLocaleDateString("en-IN")}</td>
+                      <td>
+                        {user?.role === "SUPER_ADMIN" && !["APPROVED", "REJECTED"].includes(claim.status) && (
+                          <>
+                            <button className="detail-button" type="button" disabled={busyClaim === claim.claim_id} onClick={() => decideClaim(claim.claim_id, "approve")}>Approve</button>
+                            <button className="detail-button danger" type="button" disabled={busyClaim === claim.claim_id} onClick={() => decideClaim(claim.claim_id, "reject")}>Reject</button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </DashboardPanel>
 
         <DashboardPanel title="Schools by type" subtitle="Each school can belong to more than one type.">
           <div className="sa-bars">

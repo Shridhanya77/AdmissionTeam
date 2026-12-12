@@ -1011,6 +1011,69 @@ export const schools = {
     }),
 };
 
+export type SchoolClaimStatus =
+  | "UNCLAIMED"
+  | "PENDING"
+  | "UNDER_REVIEW"
+  | "APPROVED"
+  | "REJECTED"
+  | "INFO_REQUESTED"
+  | "VERIFIED"
+  | "NOT_ELIGIBLE";
+
+export type SchoolClaimRecord = {
+  claim_id: string;
+  school: string;
+  school_name_detail: string;
+  status: SchoolClaimStatus;
+  applicant_full_name: string;
+  designation: string;
+  official_email: string;
+  mobile_number: string;
+  school_name: string;
+  relationship: string;
+  reason: string;
+  submitted_at: string;
+};
+
+export const schoolClaims = {
+  status: (schoolId: string) =>
+    request<{ eligible: boolean; claimed: boolean; status: SchoolClaimStatus; claim_id?: string }>(
+      `/schools/claims/status/?school=${encodeURIComponent(schoolId)}`,
+    ),
+  mine: () => authRequest<SchoolClaimRecord[]>("/schools/claims/mine/"),
+  list: () => authRequest<{ count: number; results: SchoolClaimRecord[] } | SchoolClaimRecord[]>(
+    "/schools/claims/",
+  ),
+  create: (payload: FormData) =>
+    authRequest<SchoolClaimRecord>("/schools/claims/", { method: "POST", body: payload }),
+  markUnderReview: (claimId: string, note = "") =>
+    authRequest<SchoolClaimRecord>(`/schools/claims/${claimId}/mark_under_review/`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    }),
+  requestInformation: (claimId: string, note: string) =>
+    authRequest<SchoolClaimRecord>(`/schools/claims/${claimId}/request-information/`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    }),
+  approve: (claimId: string, note = "") =>
+    authRequest<SchoolClaimRecord>(`/schools/claims/${claimId}/approve/`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    }),
+  reject: (claimId: string, note: string) =>
+    authRequest<SchoolClaimRecord>(`/schools/claims/${claimId}/reject/`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    }),
+  revoke: (claimId: string, note = "") =>
+    authRequest<SchoolClaimRecord>(`/schools/claims/${claimId}/revoke/`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    }),
+};
+
 export const colleges = {
   trackEngagement: (
     collegeId: string,

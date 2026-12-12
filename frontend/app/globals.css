@@ -14110,6 +14110,38 @@ select:focus-visible {
 
 }
 
+.school-detail__claim-banner {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid #c9d6c9;
+  border-radius: 14px;
+  background: #f6faf6;
+  color: #173f35;
+}
+.school-detail__claim-banner > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+.school-detail__claim-banner span { color: #607466; font-size: 0.88rem; }
+.claim-school-card { width: min(980px, 100%); }
+.claim-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.field-help { margin: -8px 0 4px; color: #607466; font-size: 0.82rem; }
+@media (max-width: 700px) {
+  .school-detail__claim-banner { align-items:flex-start; flex-wrap:wrap; }
+  .school-detail__claim-banner .detail-button { width:100%; justify-content:center; }
+  .claim-form-grid { grid-template-columns:1fr; }
+}
+
 /* ===================== SCHOOL SIGNUP ===================== */
 .account-card__intro {
   margin: 12px 0 0;

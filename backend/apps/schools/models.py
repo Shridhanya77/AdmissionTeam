@@ -10,6 +10,7 @@ from rest_framework.exceptions import ValidationError as RestValidationError
 from apps.geography.models import Country, State, City, Location
 from apps.contact_validation import normalize_phone_number
 from apps.provenance import SourceEvidence
+from apps.admissions.storage import private_application_storage
 
 
 def normalized_institution_name(value):
@@ -1335,6 +1336,145 @@ class BoardingSchoolProfile(SourceEvidence):
 
     def __str__(self):
         return f"Boarding profile for {self.school.school_name}"
+
+class SchoolClaimRequest(models.Model):
+    STATUS_PENDING = "PENDING"
+    STATUS_UNDER_REVIEW = "UNDER_REVIEW"
+    STATUS_APPROVED = "APPROVED"
+    STATUS_REJECTED = "REJECTED"
+    STATUS_INFO_REQUESTED = "INFO_REQUESTED"
+    STATUS_WITHDRAWN = "WITHDRAWN"
+    STATUS_CHOICES = [
+        (STATUS_PENDING, "Pending"),
+        (STATUS_UNDER_REVIEW, "Under review"),
+        (STATUS_APPROVED, "Approved"),
+        (STATUS_REJECTED, "Rejected"),
+        (STATUS_INFO_REQUESTED, "Additional information requested"),
+        (STATUS_WITHDRAWN, "Withdrawn"),
+    ]
+
+    claim_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey(School, on_delete=models.PROTECT, related_name="claim_requests")
+    applicant = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="school_claim_requests")
+    applicant_full_name = models.CharField(max_length=150)
+    designation = models.CharField(max_length=150)
+    official_email = models.EmailField()
+    mobile_number = models.CharField(max_length=17)
+    school_name = models.CharField(max_length=255)
+    relationship = models.CharField(max_length=100)
+    reason = models.TextField(max_length=4000)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING, db_index=True)
+    email_verified = models.BooleanField(default=False)
+    mobile_verified = models.BooleanField(default=False)
+    domain_verified = models.BooleanField(default=False)
+    admin_notes = models.TextField(blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reviewed_school_claim_requests",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "school_claim_requests"
+        ordering = ["-submitted_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "applicant"],
+                condition=models.Q(status__in=["PENDING", "UNDER_REVIEW", "INFO_REQUESTED"]),
+                name="uq_active_school_claim_per_applicant",
+            ),
+        ]
+
+
+class SchoolClaimDocument(models.Model):
+    TYPE_AUTHORIZATION = "AUTHORIZATION"
+    TYPE_SUPPORTING = "SUPPORTING"
+    TYPE_CHOICES = [
+        (TYPE_AUTHORIZATION, "Authorization letter"),
+        (TYPE_SUPPORTING, "Supporting document"),
+    ]
+
+    document_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    claim = models.ForeignKey(SchoolClaimRequest, on_delete=models.CASCADE, related_name="documents")
+    document_type = models.CharField(max_length=20, choices=TYPE_CHOICES)
+    file = models.FileField(upload_to="school-claims/", storage=private_application_storage)
+    original_name = models.CharField(max_length=255)
+    mime_type = models.CharField(max_length=100, blank=True)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "school_claim_documents"
+        ordering = ["-uploaded_at"]
+
+
+class SchoolClaimVerification(models.Model):
+    METHOD_EMAIL_OTP = "EMAIL_OTP"
+    METHOD_MOBILE_OTP = "MOBILE_OTP"
+    METHOD_DOMAIN = "OFFICIAL_DOMAIN"
+    METHOD_MANUAL = "MANUAL"
+    METHOD_CHOICES = [
+        (METHOD_EMAIL_OTP, "Email OTP"),
+        (METHOD_MOBILE_OTP, "Mobile OTP"),
+        (METHOD_DOMAIN, "Official school domain"),
+        (METHOD_MANUAL, "Manual administrator review"),
+    ]
+
+    verification_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    claim = models.ForeignKey(SchoolClaimRequest, on_delete=models.CASCADE, related_name="verifications")
+    method = models.CharField(max_length=20, choices=METHOD_CHOICES)
+    verified = models.BooleanField(default=False)
+    reference = models.CharField(max_length=255, blank=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "school_claim_verifications"
+        ordering = ["-created_at"]
+
+
+class SchoolOwnership(models.Model):
+    ownership_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.OneToOneField(School, on_delete=models.PROTECT, related_name="ownership")
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="school_ownerships")
+    claim = models.ForeignKey(SchoolClaimRequest, on_delete=models.PROTECT, related_name="ownership_assignments")
+    is_active = models.BooleanField(default=True)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="approved_school_ownerships",
+    )
+    approved_at = models.DateTimeField(auto_now_add=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="revoked_school_ownerships",
+    )
+
+    class Meta:
+        db_table = "school_ownerships"
+
+
+class SchoolClaimAuditLog(models.Model):
+    audit_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    claim = models.ForeignKey(SchoolClaimRequest, on_delete=models.PROTECT, related_name="audit_logs")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="school_claim_audit_actions")
+    action = models.CharField(max_length=50)
+    from_status = models.CharField(max_length=20, blank=True)
+    to_status = models.CharField(max_length=20, blank=True)
+    note = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "school_claim_audit_logs"
+        ordering = ["-created_at"]
 
 # ----------------------------------------------------------------------
 # Gallery image model – stores each image belonging to a School (used by import script)
