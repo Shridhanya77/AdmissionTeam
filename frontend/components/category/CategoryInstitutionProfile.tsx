@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { Fragment } from "react";
 import { CalendarDays, MapPin } from "lucide-react";
 import ProfileCardActions from "@/components/category/ProfileCardActions";
 import { SchoolEnquiryButton } from "@/components/SchoolProfileActions";
@@ -16,6 +17,7 @@ import InstitutionProfileFAQs from "@/components/category/InstitutionProfileFAQs
 import ProfileSectionSidebar from "@/components/category/ProfileSectionSidebar";
 import DirectoryMapPreview from "@/components/category/DirectoryMapPreview";
 import ManagedCmsText from "@/components/contact/ManagedCmsText";
+import SchoolClaimAction from "@/components/SchoolClaimAction";
 
 type Fact = { label: string; value: string };
 type Block =
@@ -390,59 +392,82 @@ export default async function CategoryInstitutionProfile({
               }
 
               return (
-                <section key={item.id} id={item.id} className="at-dossier__section">
-                  <h2>{item.id === "gallery" ? `Gallery of ${school.school_name}` : `${item.title} at ${school.school_name}`}</h2>
-                  {item.blocks.length === 0 && <p className="at-dossier__missing">{NOT_AVAILABLE}</p>}
-                  {item.blocks.map((block, index) => {
-                    if (block.kind === "text") return <p key={index}>{block.text}</p>;
-                    if (block.kind === "list") {
-                      return <ul key={index}>{block.items.map((entry) => <li key={entry}>{entry}</li>)}</ul>;
-                    }
-                    if (block.kind === "photos") {
-                      return (
-                        <div className="at-dossier__gallery" key={index}>
-                          {block.items.map((photo) => (
-                            <figure key={photo.src}>
-                              <div className="at-dossier__gallery-image">
-                                <Image
-                                  src={photo.src}
-                                  alt={photo.alt}
-                                  width={800}
-                                  height={500}
-                                  unoptimized
-                                />
-                                {category === "BOARDING_SCHOOL" && !isLogoSchoolMedia(`${photo.src} ${photo.caption}`) && (
+                <Fragment key={item.id}>
+                  <section id={item.id} className="at-dossier__section">
+                    <h2>{item.id === "gallery" ? `Gallery of ${school.school_name}` : `${item.title} at ${school.school_name}`}</h2>
+                    {item.blocks.length === 0 && <p className="at-dossier__missing">{NOT_AVAILABLE}</p>}
+                    {item.blocks.map((block, index) => {
+                      if (block.kind === "text") return <p key={index}>{block.text}</p>;
+                      if (block.kind === "list") {
+                        return <ul key={index}>{block.items.map((entry) => <li key={entry}>{entry}</li>)}</ul>;
+                      }
+                      if (block.kind === "photos") {
+                        return (
+                          <div className="at-dossier__gallery" key={index}>
+                            {block.items.map((photo) => (
+                              <figure key={photo.src}>
+                                <div className="at-dossier__gallery-image">
                                   <Image
-                                    className="at-dossier__watermark at-dossier__watermark--gallery"
-                                    src="/branding/admissionteam-logo.png"
-                                    alt=""
-                                    width={2000}
-                                    height={683}
-                                    aria-hidden="true"
+                                    src={photo.src}
+                                    alt={photo.alt}
+                                    width={800}
+                                    height={500}
                                     unoptimized
                                   />
-                                )}
-                              </div>
-                              {photo.caption && <figcaption>{photo.caption}</figcaption>}
-                            </figure>
-                          ))}
-                        </div>
-                      );
-                    }
-                    return (
-                      <dl className="at-dossier__metrics" key={index}>
-                        {block.rows.map((row) => (
-                          <div key={`${row.label}-${row.value}`}>
-                            <dt>{row.label}</dt>
-                            <dd>{row.value}</dd>
+                                  {category === "BOARDING_SCHOOL" && !isLogoSchoolMedia(`${photo.src} ${photo.caption}`) && (
+                                    <Image
+                                      className="at-dossier__watermark at-dossier__watermark--gallery"
+                                      src="/branding/admissionteam-logo.png"
+                                      alt=""
+                                      width={2000}
+                                      height={683}
+                                      aria-hidden="true"
+                                      unoptimized
+                                    />
+                                  )}
+                                </div>
+                                {photo.caption && <figcaption>{photo.caption}</figcaption>}
+                              </figure>
+                            ))}
                           </div>
-                        ))}
-                      </dl>
-                    );
-                  })}
-                </section>
+                        );
+                      }
+                      return (
+                        <dl className="at-dossier__metrics" key={index}>
+                          {block.rows.map((row) => (
+                            <div key={`${row.label}-${row.value}`}>
+                              <dt>{row.label}</dt>
+                              <dd>{row.value}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      );
+                    })}
+                  </section>
+                  {item.id === "reviews" && !college && (
+                    <SchoolClaimAction
+                      institutionId={school.school_id}
+                      institutionName={school.school_name}
+                      institutionType="SCHOOL"
+                    />
+                  )}
+                </Fragment>
               );
             })}
+            {!college && (
+              <>
+                <section className="at-dossier__section" id="location">
+                  <h2>Location &amp; address</h2>
+                  <p>{school.address || NOT_AVAILABLE}</p>
+                  <p>{place || NOT_AVAILABLE}</p>
+                  <DirectoryMapPreview
+                    variant="profile"
+                    institutionName={school.school_name}
+                    query={mapQuery}
+                  />
+                </section>
+              </>
+            )}
             <InstitutionProfileFAQs
               institutionName={school.school_name}
               city={place || "India"}

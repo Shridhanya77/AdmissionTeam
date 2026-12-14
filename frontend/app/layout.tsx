@@ -181,8 +181,8 @@ export default function RootLayout({
               <JsonLd data={websiteJsonLd()} />
               <DashboardSiteChrome>
                 <NavBar />
-                <ContactStrip />
               </DashboardSiteChrome>
+              <ContactStrip dashboardOnly />
               <CompareBar />
               <GlobalSearchPalette />
               <Suspense fallback={null}>

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { schoolSectionPath } from "@/lib/school-sections";
 
 export type ProfileSectionLink = {
   id: string;
@@ -13,17 +12,22 @@ export default function ProfileSectionSidebar({
   items,
   institutionName,
   logoUrl,
-  basePath,
 }: {
   items: readonly ProfileSectionLink[];
   institutionName?: string;
   logoUrl?: string;
-  basePath?: string;
 }) {
   const [activeSection, setActiveSection] = useState(items[0]?.id ?? "");
   const [isCompact, setIsCompact] = useState(false);
 
   useEffect(() => {
+    if (window.location.hash) {
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${window.location.pathname}${window.location.search}`,
+      );
+    }
     const updateScrollState = () => setIsCompact(window.scrollY > 180);
     const updateActiveSection = () => {
       const lastSection = items[items.length - 1];
@@ -39,18 +43,6 @@ export default function ProfileSectionSidebar({
             }) ?? items[0];
       if (current) {
         setActiveSection(current.id);
-        const nextHash = `#${current.id}`;
-        const nextUrl = basePath
-          ? `${schoolSectionPath(basePath, current.id)}${window.location.search}`
-          : `${window.location.pathname}${window.location.search}${nextHash}`;
-        const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-        if (currentUrl !== nextUrl) {
-          window.history.replaceState(
-            null,
-            "",
-            nextUrl,
-          );
-        }
       }
     };
     const update = () => {
@@ -65,7 +57,17 @@ export default function ProfileSectionSidebar({
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
     };
-  }, [basePath, items]);
+  }, [items]);
+
+  function scrollToSection(id: string) {
+    const target = document.getElementById(id);
+    if (!target) return;
+    setActiveSection(id);
+    target.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "start",
+    });
+  }
 
   return (
     <nav
@@ -84,13 +86,14 @@ export default function ProfileSectionSidebar({
       <ul>
         {items.map((item) => (
           <li key={item.id}>
-            <a
-              href={`#${item.id}`}
+            <button
+              type="button"
               className={activeSection === item.id ? "is-active" : ""}
               aria-current={activeSection === item.id ? "location" : undefined}
+              onClick={() => scrollToSection(item.id)}
             >
               {item.label}
-            </a>
+            </button>
           </li>
         ))}
       </ul>

@@ -13948,6 +13948,52 @@ select:focus-visible {
   background: #eae9ff;
 }
 
+.at-directory-load-more {
+  min-height: 76px;
+  padding: 18px 12px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.at-directory-load-more > p {
+  margin: 0;
+  color: #9a3024;
+  font-size: 13px;
+}
+
+.at-directory-load-more > button {
+  min-height: 44px;
+  padding: 10px 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #173f35;
+  background: #f7f4ec;
+  border: 1px solid rgb(198 161 91 / 65%);
+  border-radius: 999px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.at-directory-load-more > button:hover:not(:disabled) {
+  background: #efe7d5;
+}
+
+.at-directory-load-more > button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.at-directory-load-more__sentinel {
+  width: 100%;
+  height: 1px;
+}
+
 .reviews-category-ratings {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -14110,25 +14156,53 @@ select:focus-visible {
 
 }
 
-.school-detail__claim-banner {
+.school-claim-section {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 14px;
-  padding: 14px 16px;
-  border: 1px solid #c9d6c9;
+  margin: 18px 0;
+  padding: 22px 24px;
+  border: 1px solid #d5c28c;
+  border-left: 4px solid #a67c26;
   border-radius: 14px;
-  background: #f6faf6;
+  background: linear-gradient(110deg, #f8faf5, #fffdf7);
   color: #173f35;
+  box-shadow: 0 8px 26px rgb(23 63 53 / 6%);
 }
-.school-detail__claim-banner > div {
+.school-claim-section > div {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 3px;
 }
-.school-detail__claim-banner span { color: #607466; font-size: 0.88rem; }
+.school-claim-section h2 { margin: 0; font-size: 1.05rem; }
+.school-claim-section p { margin: 2px 0 0; color: #607466; font-size: 0.91rem; }
+.school-claim-section a { flex: 0 0 auto; }
+.school-claim-section.is-pending { border-left-color: #b28a37; }
+.claim-school-summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding: 16px;
+  border: 1px solid #d9e3da;
+  border-radius: 14px;
+  background: #f7faf6;
+}
+.claim-school-summary img { width: 72px; height: 72px; object-fit: contain; border-radius: 12px; background: white; }
+.claim-school-summary h2 { margin: 0 0 4px; color: #173f35; }
+.claim-school-summary p { margin: 0 0 6px; color: #607466; }
+.claim-school-summary small { display: block; color: #68796e; overflow-wrap: anywhere; }
+.school-claim-status {
+  padding: 18px;
+  border: 1px solid #d5c28c;
+  border-radius: 12px;
+  background: #fffdf7;
+  color: #173f35;
+}
+.school-claim-status p { margin: 8px 0 0; }
+.school-claim-status a { color: #8d6a1e; font-weight: 700; text-decoration: underline; }
 .claim-school-card { width: min(980px, 100%); }
 .claim-form-grid {
   display: grid;
@@ -14137,9 +14211,10 @@ select:focus-visible {
 }
 .field-help { margin: -8px 0 4px; color: #607466; font-size: 0.82rem; }
 @media (max-width: 700px) {
-  .school-detail__claim-banner { align-items:flex-start; flex-wrap:wrap; }
-  .school-detail__claim-banner .detail-button { width:100%; justify-content:center; }
+  .school-claim-section { align-items:flex-start; flex-wrap:wrap; padding: 18px; }
+  .school-claim-section .detail-button { width:100%; justify-content:center; }
   .claim-form-grid { grid-template-columns:1fr; }
+  .claim-school-summary { align-items:flex-start; }
 }
 
 /* ===================== SCHOOL SIGNUP ===================== */
@@ -32662,6 +32737,52 @@ select:focus-visible {
   gap: 10px;
 }
 
+.site-header--admission .site-header__contact {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 11px;
+  color: #173f35;
+  background: #f7f4ec;
+  border: 1px solid rgb(198 161 91 / 55%);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.site-header--admission .site-header__contact:hover {
+  color: #173f35;
+  background: #efe7d5;
+}
+
+.dashboard-contact-strip {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 6px max(20px, calc((100% - 1200px) / 2));
+  background: #fff;
+  border-bottom: 1px solid #e7ebf1;
+}
+
+.dashboard-contact-strip .site-header__contact {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
+  color: #173f35;
+  background: #f7f4ec;
+  border: 1px solid rgb(198 161 91 / 55%);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .site-header--admission .site-header__search {
   min-height: 36px;
   padding-inline: 10px;
@@ -32693,6 +32814,21 @@ select:focus-visible {
   .site-header--admission .site-header__nav,
   .site-header--admission .site-header__actions {
     display: none;
+  }
+
+  .site-header--admission .site-header__actions {
+    display: flex;
+    margin-left: auto;
+  }
+
+  .site-header--admission .site-header__actions > :not(.site-header__contact) {
+    display: none;
+  }
+
+  .site-header--admission .site-header__contact {
+    min-height: 36px;
+    padding: 0 9px;
+    font-size: 11px;
   }
 
   .site-header--admission .mobile-menu-toggle {

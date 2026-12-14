@@ -17,7 +17,9 @@ from django.utils.html import format_html, format_html_join
 from django.utils import timezone
 from unfold.admin import ModelAdmin, TabularInline
 
-from apps.users.models import User
+from apps.users.models import SchoolAdminProfile, User
+from apps.notifications.services import send_email_now
+from apps.colleges.models import College
 from apps.users.school_admin_scope import (
     AssignedSchoolAdminMixin,
     CatalogVisibleToSchoolAdminMixin,
@@ -51,12 +53,32 @@ from .models import (
     InstitutionFactSource,
     BoardingSchoolProfile,
     InstitutionDisplayCountAudit,
+    SchoolClaimRequest,
+    SchoolClaimDocument,
+    SchoolClaimVerification,
+    SchoolOwnership,
+    SchoolClaimAuditLog,
 )
 
 from .utils import next_school_code
 
 
 BOARDINGEDU_SOURCE_NAME = "BoardingEdu"
+
+
+def _notify_school_claim_applicant(claim, subject, notification_type, heading, body):
+    try:
+        send_email_now(
+            recipient=claim.official_email,
+            subject=subject,
+            notification_type=notification_type,
+            heading=heading,
+            body=body,
+            action_label="View claim status",
+            action_url="/dashboard/parent/",
+        )
+    except Exception as exc:
+        logger.warning("School claim email failed: %s", exc)
 
 
 class InstitutionCategoryFilter(admin.SimpleListFilter):
@@ -234,6 +256,17 @@ def is_verification_admin(user):
     return getattr(user, "role", None) in (
         User.ROLE_STAFF_ADMIN,
         User.ROLE_SUPER_ADMIN,
+    )
+
+
+def is_claim_reviewer(user):
+    if not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superuser", False) or getattr(user, "role", None) == User.ROLE_SUPER_ADMIN:
+        return True
+    return bool(
+        getattr(user, "role", None) == User.ROLE_STAFF_ADMIN
+        and user.has_perm("schools.view_schoolclaimrequest")
     )
 
 
@@ -1327,6 +1360,438 @@ class SchoolAdmin(AssignedSchoolAdminMixin, ModelAdmin):
                 )
             return
         super().save_formset(request, form, formset, change)
+
+
+class SchoolClaimDocumentInline(TabularInline):
+    model = SchoolClaimDocument
+    extra = 0
+    can_delete = False
+    fields = ("document_type", "original_name", "mime_type", "uploaded_at")
+    readonly_fields = fields
+
+
+class SchoolClaimAuditLogInline(TabularInline):
+    model = SchoolClaimAuditLog
+    extra = 0
+    can_delete = False
+    fields = ("actor", "action", "from_status", "to_status", "note", "created_at")
+    readonly_fields = fields
+
+
+@admin.register(SchoolClaimRequest)
+class SchoolClaimRequestAdmin(ModelAdmin):
+    list_display = (
+        "institution_name",
+        "applicant_full_name",
+        "designation",
+        "official_email",
+        "mobile_number",
+        "status",
+        "submitted_at",
+        "reviewed_by",
+    )
+    list_filter = ("status", "submitted_at", "reviewed_at")
+    search_fields = (
+        "school__school_name",
+        "school__school_code",
+        "college__college_name",
+        "college__college_code",
+        "applicant_full_name",
+        "official_email",
+        "mobile_number",
+        "designation",
+    )
+    readonly_fields = (
+        "claim_id",
+        "school",
+        "college",
+        "applicant",
+        "applicant_full_name",
+        "designation",
+        "official_email",
+        "mobile_number",
+        "school_name",
+        "relationship",
+        "reason",
+        "status",
+        "email_verified",
+        "mobile_verified",
+        "domain_verified",
+        "admin_notes",
+        "reviewed_by",
+        "reviewed_at",
+        "submitted_at",
+        "updated_at",
+    )
+    inlines = (SchoolClaimDocumentInline, SchoolClaimAuditLogInline)
+    actions = ("approve_claims", "reject_claims", "request_claim_information", "revoke_claim_ownership")
+
+    def has_module_permission(self, request):
+        return is_claim_reviewer(request.user)
+
+    @admin.display(description="Institution")
+    def institution_name(self, obj):
+        return obj.institution_name
+
+    def has_view_permission(self, request, obj=None):
+        return is_claim_reviewer(request.user)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return is_claim_reviewer(request.user) and (
+            getattr(request.user, "is_superuser", False)
+            or getattr(request.user, "role", None) == User.ROLE_SUPER_ADMIN
+        )
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def get_actions(self, request):
+        actions = super().get_actions(request)
+        is_super_admin = (
+            getattr(request.user, "is_superuser", False)
+            or getattr(request.user, "role", None) == User.ROLE_SUPER_ADMIN
+        )
+        if not is_super_admin:
+            for action_name in (
+                "approve_claims",
+                "reject_claims",
+                "request_claim_information",
+                "revoke_claim_ownership",
+            ):
+                actions.pop(action_name, None)
+        return actions
+
+    @admin.action(description="Approve selected claim requests")
+    def approve_claims(self, request, queryset):
+        approved = 0
+        skipped = 0
+        for claim in queryset.select_related("school", "college", "applicant"):
+            with transaction.atomic():
+                institution_type = claim.institution_type
+                institution = (
+                    School.objects.select_for_update().get(pk=claim.school_id)
+                    if claim.school_id
+                    else College.objects.select_for_update().get(pk=claim.college_id)
+                )
+                claim = SchoolClaimRequest.objects.select_for_update().get(pk=claim.pk)
+                if claim.status not in {
+                    SchoolClaimRequest.STATUS_PENDING,
+                    SchoolClaimRequest.STATUS_UNDER_REVIEW,
+                    SchoolClaimRequest.STATUS_INFO_REQUESTED,
+                }:
+                    skipped += 1
+                    continue
+                if SchoolClaimRequest.objects.filter(
+                    **({"school": institution} if claim.school_id else {"college": institution}),
+                    status__in=[
+                        SchoolClaimRequest.STATUS_PENDING,
+                        SchoolClaimRequest.STATUS_UNDER_REVIEW,
+                        SchoolClaimRequest.STATUS_INFO_REQUESTED,
+                    ],
+                ).exclude(pk=claim.pk).exists():
+                    skipped += 1
+                    continue
+                ownership, _ = SchoolOwnership.objects.select_for_update().get_or_create(
+                    **({"school": institution} if claim.school_id else {"college": institution}),
+                    defaults={
+                        "owner": claim.applicant,
+                        "claim": claim,
+                        "approved_by": request.user,
+                    },
+                )
+                if ownership.is_active:
+                    skipped += 1
+                    continue
+                if not ownership.is_active:
+                    ownership.owner = claim.applicant
+                    ownership.claim = claim
+                    ownership.approved_by = request.user
+                    ownership.approved_at = timezone.now()
+                    ownership.revoked_at = None
+                    ownership.revoked_by = None
+                    ownership.is_active = True
+                    ownership.save()
+
+                profile, _ = SchoolAdminProfile.objects.get_or_create(
+                    user=claim.applicant,
+                    defaults={
+                        "school": claim.school,
+                        "college": claim.college,
+                        "designation": claim.designation,
+                    },
+                )
+                profile.school = claim.school
+                profile.college = claim.college
+                profile.designation = claim.designation
+                profile.save(update_fields=["school", "college", "designation"])
+
+                claim.applicant.role = User.ROLE_SCHOOL_ADMIN
+                claim.applicant.save(update_fields=["role"])
+                from_status = claim.status
+                claim.status = SchoolClaimRequest.STATUS_APPROVED
+                claim.reviewed_by = request.user
+                claim.reviewed_at = timezone.now()
+                claim.save(update_fields=["status", "reviewed_by", "reviewed_at", "updated_at"])
+                institution.verification_status = "VERIFIED"
+                institution.save(update_fields=["verification_status"])
+                SchoolClaimAuditLog.objects.create(
+                    claim=claim,
+                    actor=request.user,
+                    action="APPROVED",
+                    from_status=from_status,
+                    to_status=claim.status,
+                    note="Approved from Django Admin.",
+                )
+                approved += 1
+            _notify_school_claim_applicant(
+                claim,
+                f"Your claim for {claim.institution_name} was approved",
+                "school_claim_approved",
+                "Institution claim approved",
+                f"You now have School Admin access for {claim.institution_name}.",
+            )
+        self.message_user(request, f"{approved} claim request(s) approved; {skipped} skipped.")
+
+    @admin.action(description="Reject selected claim requests")
+    def reject_claims(self, request, queryset):
+        rejected = 0
+        for claim in queryset.select_related("school", "college", "applicant"):
+            with transaction.atomic():
+                institution = (
+                    School.objects.select_for_update().get(pk=claim.school_id)
+                    if claim.school_id
+                    else College.objects.select_for_update().get(pk=claim.college_id)
+                )
+                claim = SchoolClaimRequest.objects.select_for_update().get(pk=claim.pk)
+                if claim.status not in {
+                    SchoolClaimRequest.STATUS_PENDING,
+                    SchoolClaimRequest.STATUS_UNDER_REVIEW,
+                    SchoolClaimRequest.STATUS_INFO_REQUESTED,
+                }:
+                    continue
+                from_status = claim.status
+                claim.status = SchoolClaimRequest.STATUS_REJECTED
+                claim.admin_notes = "Rejected from Django Admin."
+                claim.applicant_message = "The claim was not approved after manual review."
+                claim.reviewed_by = request.user
+                claim.reviewed_at = timezone.now()
+                claim.save(update_fields=["status", "admin_notes", "applicant_message", "reviewed_by", "reviewed_at", "updated_at"])
+                SchoolClaimAuditLog.objects.create(
+                    claim=claim,
+                    actor=request.user,
+                    action="REJECTED",
+                    from_status=from_status,
+                    to_status=claim.status,
+                    note="Rejected from Django Admin.",
+                )
+            rejected += 1
+            _notify_school_claim_applicant(
+                claim,
+                f"Your claim for {claim.institution_name} was rejected",
+                "school_claim_rejected",
+                "School claim rejected",
+                claim.applicant_message,
+            )
+        self.message_user(request, f"{rejected} claim request(s) rejected.")
+
+    @admin.action(description="Request additional information")
+    def request_claim_information(self, request, queryset):
+        updated = 0
+        for claim in queryset.select_related("school", "college", "applicant"):
+            with transaction.atomic():
+                institution = (
+                    School.objects.select_for_update().get(pk=claim.school_id)
+                    if claim.school_id
+                    else College.objects.select_for_update().get(pk=claim.college_id)
+                )
+                claim = SchoolClaimRequest.objects.select_for_update().get(pk=claim.pk)
+                if claim.status not in {
+                    SchoolClaimRequest.STATUS_PENDING,
+                    SchoolClaimRequest.STATUS_UNDER_REVIEW,
+                    SchoolClaimRequest.STATUS_INFO_REQUESTED,
+                }:
+                    continue
+                from_status = claim.status
+                claim.status = SchoolClaimRequest.STATUS_INFO_REQUESTED
+                claim.requested_information = "Please provide additional information from Django Admin."
+                claim.applicant_message = claim.requested_information
+                claim.reviewed_by = request.user
+                claim.reviewed_at = timezone.now()
+                claim.save(update_fields=["status", "requested_information", "applicant_message", "reviewed_by", "reviewed_at", "updated_at"])
+                SchoolClaimAuditLog.objects.create(
+                    claim=claim,
+                    actor=request.user,
+                    action="INFO_REQUESTED",
+                    from_status=from_status,
+                    to_status=claim.status,
+                    note=claim.requested_information,
+                )
+            updated += 1
+            _notify_school_claim_applicant(
+                claim,
+                f"Additional information requested for {claim.institution_name}",
+                "school_claim_info_requested",
+                "Additional information requested",
+                claim.requested_information,
+            )
+        self.message_user(request, f"Additional information requested for {updated} claim request(s).")
+
+    @admin.action(description="Revoke ownership for selected claims")
+    def revoke_claim_ownership(self, request, queryset):
+        revoked = 0
+        for claim in queryset.select_related("school", "college", "applicant"):
+            with transaction.atomic():
+                institution = (
+                    School.objects.select_for_update().get(pk=claim.school_id)
+                    if claim.school_id
+                    else College.objects.select_for_update().get(pk=claim.college_id)
+                )
+                claim = SchoolClaimRequest.objects.select_for_update().get(pk=claim.pk)
+                if claim.status != SchoolClaimRequest.STATUS_APPROVED:
+                    continue
+                ownership = SchoolOwnership.objects.select_for_update().filter(
+                    **({"school": institution} if claim.school_id else {"college": institution}),
+                    is_active=True,
+                ).first()
+                if not ownership or ownership.owner_id != claim.applicant_id or ownership.claim_id != claim.pk:
+                    continue
+                ownership.is_active = False
+                ownership.revoked_at = timezone.now()
+                ownership.revoked_by = request.user
+                ownership.save(update_fields=["is_active", "revoked_at", "revoked_by"])
+                if claim.applicant.role == User.ROLE_SCHOOL_ADMIN:
+                    claim.applicant.role = User.ROLE_PARENT
+                    claim.applicant.save(update_fields=["role"])
+                profile = SchoolAdminProfile.objects.filter(
+                    user=claim.applicant,
+                    school=claim.school,
+                    college=claim.college,
+                ).first()
+                if profile:
+                    profile.delete()
+                institution.verification_status = "UNVERIFIED"
+                institution.save(update_fields=["verification_status"])
+                from_status = claim.status
+                claim.status = SchoolClaimRequest.STATUS_REVOKED
+                claim.applicant_message = "Ownership and School Admin access were revoked."
+                claim.save(update_fields=["status", "applicant_message", "updated_at"])
+                SchoolClaimAuditLog.objects.create(
+                    claim=claim,
+                    actor=request.user,
+                    action="OWNERSHIP_REVOKED",
+                    from_status=from_status,
+                    to_status=claim.status,
+                    note="Ownership revoked from Django Admin.",
+                )
+                revoked += 1
+            _notify_school_claim_applicant(
+                claim,
+                f"Ownership revoked for {claim.institution_name}",
+                "school_ownership_revoked",
+                "School ownership revoked",
+                claim.applicant_message,
+            )
+        self.message_user(request, f"Ownership revoked for {revoked} claim request(s).")
+
+
+@admin.register(SchoolClaimDocument)
+class SchoolClaimDocumentAdmin(ModelAdmin):
+    list_display = ("claim", "document_type", "original_name", "mime_type", "uploaded_at")
+    list_filter = ("document_type", "uploaded_at")
+    search_fields = ("claim__school__school_name", "original_name")
+    readonly_fields = ("document_id", "claim", "document_type", "file", "original_name", "mime_type", "uploaded_at")
+
+    def has_module_permission(self, request):
+        return is_claim_reviewer(request.user)
+
+    def has_view_permission(self, request, obj=None):
+        return is_claim_reviewer(request.user)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SchoolClaimVerification)
+class SchoolClaimVerificationAdmin(ModelAdmin):
+    list_display = ("claim", "method", "verified", "reference", "verified_at", "created_at")
+    list_filter = ("method", "verified", "created_at")
+    readonly_fields = ("verification_id", "claim", "method", "verified", "reference", "verified_at", "created_at")
+
+    def has_module_permission(self, request):
+        return is_claim_reviewer(request.user)
+
+    def has_view_permission(self, request, obj=None):
+        return is_claim_reviewer(request.user)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SchoolOwnership)
+class SchoolOwnershipAdmin(ModelAdmin):
+    list_display = ("school", "owner", "is_active", "approved_by", "approved_at", "revoked_at")
+    list_filter = ("is_active", "approved_at", "revoked_at")
+    search_fields = ("school__school_name", "owner__username", "owner__email")
+    readonly_fields = (
+        "ownership_id", "school", "owner", "claim", "is_active",
+        "approved_by", "approved_at", "revoked_at", "revoked_by",
+    )
+
+    def has_module_permission(self, request):
+        return is_claim_reviewer(request.user)
+
+    def has_view_permission(self, request, obj=None):
+        return is_claim_reviewer(request.user)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SchoolClaimAuditLog)
+class SchoolClaimAuditLogAdmin(ModelAdmin):
+    list_display = ("claim", "actor", "action", "from_status", "to_status", "created_at")
+    list_filter = ("action", "created_at")
+    search_fields = ("claim__school__school_name", "actor__username", "note")
+    readonly_fields = (
+        "audit_id", "claim", "actor", "action", "from_status",
+        "to_status", "note", "created_at",
+    )
+
+    def has_module_permission(self, request):
+        return is_claim_reviewer(request.user)
+
+    def has_view_permission(self, request, obj=None):
+        return is_claim_reviewer(request.user)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(SchoolVerificationEvent)

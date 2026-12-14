@@ -213,12 +213,38 @@ export function configureAuthTokens(provider: TokensProvider | null) {
   tokensProvider = provider;
 }
 
+export async function authBlob(path: string): Promise<Blob> {
+  const provider = tokensProvider;
+  if (!provider) {
+    throw new ApiError(500, "Auth tokens provider not configured.");
+  }
+  const url = apiRequestUrl(path);
+  let tokens = provider.get();
+  if (!tokens) throw new ApiError(401, "You must be logged in to view this document.");
+  const requestBlob = (access: string) =>
+    fetch(url, { headers: { Authorization: `Bearer ${access}` }, cache: "no-store" });
+  let response = await requestBlob(tokens.access);
+  if (response.status === 401 && tokens.refresh) {
+    const refreshed = await request<{ access: string; refresh?: string }>("/auth/jwt/token/refresh/", {
+      method: "POST",
+      body: JSON.stringify({ refresh: tokens.refresh }),
+    });
+    tokens = { access: refreshed.access, refresh: refreshed.refresh ?? tokens.refresh };
+    provider.set(tokens);
+    response = await requestBlob(tokens.access);
+  }
+  if (!response.ok) {
+    const parsed = await parseBody(response);
+    throw new ApiError(response.status, `API ${response.status} on ${path}`, parsed);
+  }
+  return response.blob();
+}
+
 export async function authRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const provider = tokensProvider;
   if (!provider) {
     throw new ApiError(500, "Auth tokens provider not configured — call configureAuthTokens() once at app boot.");
   }
-
   const url = apiRequestUrl(path);
 
   const buildInit = (access: string): RequestInit => {
@@ -308,6 +334,7 @@ export type UserDetail = {
   role: UserRole;
   role_display: string;
   phone: string;
+  is_email_verified: boolean;
   is_active: boolean;
   is_staff: boolean;
   date_joined: string;
@@ -1015,16 +1042,20 @@ export type SchoolClaimStatus =
   | "UNCLAIMED"
   | "PENDING"
   | "UNDER_REVIEW"
+  | "ADDITIONAL_INFORMATION_REQUIRED"
   | "APPROVED"
   | "REJECTED"
-  | "INFO_REQUESTED"
+  | "REVOKED"
   | "VERIFIED"
   | "NOT_ELIGIBLE";
 
 export type SchoolClaimRecord = {
   claim_id: string;
-  school: string;
+  school: string | null;
+  college: string | null;
   school_name_detail: string;
+  institution_type: "SCHOOL" | "COLLEGE";
+  institution_category: string | null;
   status: SchoolClaimStatus;
   applicant_full_name: string;
   designation: string;
@@ -1034,19 +1065,65 @@ export type SchoolClaimRecord = {
   relationship: string;
   reason: string;
   submitted_at: string;
+  admin_notes?: string;
+  applicant_message?: string;
+  audit_history: Array<{
+    action: string;
+    from_status: string;
+    to_status: string;
+    actor: string;
+    created_at: string;
+    note?: string;
+  }>;
+  email_verified: boolean;
+  mobile_verified: boolean;
+  domain_verified: boolean;
+  documents: Array<{
+    document_id: string;
+    document_type: "AUTHORIZATION" | "SUPPORTING";
+    original_name: string;
+    mime_type: string;
+    uploaded_at: string;
+  }>;
 };
 
 export const schoolClaims = {
-  status: (schoolId: string) =>
-    request<{ eligible: boolean; claimed: boolean; status: SchoolClaimStatus; claim_id?: string }>(
-      `/schools/claims/status/?school=${encodeURIComponent(schoolId)}`,
+  register: (payload: {
+    school_id?: string;
+    college_id?: string;
+    full_name: string;
+    designation: string;
+    email: string;
+    username: string;
+    phone: string;
+    password: string;
+    password_confirm: string;
+    cf_turnstile_token?: string;
+  }) =>
+    request<{ detail: string; otp_required: true; purpose: "register"; email: string; debug_code?: string }>(
+      "/schools/claims/register/",
+      { method: "POST", body: JSON.stringify(payload) },
     ),
-  mine: () => authRequest<SchoolClaimRecord[]>("/schools/claims/mine/"),
+  status: (institutionId: string, institutionType: "SCHOOL" | "COLLEGE" = "SCHOOL") =>
+    request<{ eligible: boolean; claimed: boolean; status: SchoolClaimStatus; claim_id?: string }>(
+      `/schools/claims/status/?${institutionType === "COLLEGE" ? "college" : "school"}=${encodeURIComponent(institutionId)}`,
+    ),
+  mine: async () => {
+    const result = await authRequest<PaginatedResponse<SchoolClaimRecord> | SchoolClaimRecord[]>(
+      "/schools/claims/mine/",
+    );
+    return Array.isArray(result) ? result : result.results;
+  },
   list: () => authRequest<{ count: number; results: SchoolClaimRecord[] } | SchoolClaimRecord[]>(
     "/schools/claims/",
   ),
   create: (payload: FormData) =>
     authRequest<SchoolClaimRecord>("/schools/claims/", { method: "POST", body: payload }),
+  additionalDocuments: (claimId: string, payload: FormData) =>
+    authRequest<SchoolClaimRecord>(`/schools/claims/${claimId}/additional-documents/`, {
+      method: "POST",
+      body: payload,
+    }),
   markUnderReview: (claimId: string, note = "") =>
     authRequest<SchoolClaimRecord>(`/schools/claims/${claimId}/mark_under_review/`, {
       method: "POST",
@@ -1069,6 +1146,16 @@ export const schoolClaims = {
     }),
   revoke: (claimId: string, note = "") =>
     authRequest<SchoolClaimRecord>(`/schools/claims/${claimId}/revoke/`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    }),
+  verifyContact: (claimId: string, contact: "email" | "mobile", note: string) =>
+    authRequest<SchoolClaimRecord>(`/schools/claims/${claimId}/verify-contact/`, {
+      method: "POST",
+      body: JSON.stringify({ contact, note }),
+    }),
+  addInternalNote: (claimId: string, note: string) =>
+    authRequest<SchoolClaimRecord>(`/schools/claims/${claimId}/internal-note/`, {
       method: "POST",
       body: JSON.stringify({ note }),
     }),
@@ -1133,6 +1220,8 @@ export const colleges = {
     ),
   bySlug: (slug: string) =>
     request<CollegeDetail>(`/colleges/institutions/by-slug/${encodeURIComponent(slug)}/`),
+  retrieve: (id: string) =>
+    request<CollegeDetail>(`/colleges/institutions/${encodeURIComponent(id)}/`),
   programs: (filters: {
     institution?: string;
     category?: "ENGINEERING" | "MANAGEMENT";

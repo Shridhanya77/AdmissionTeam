@@ -1342,19 +1342,34 @@ class SchoolClaimRequest(models.Model):
     STATUS_UNDER_REVIEW = "UNDER_REVIEW"
     STATUS_APPROVED = "APPROVED"
     STATUS_REJECTED = "REJECTED"
-    STATUS_INFO_REQUESTED = "INFO_REQUESTED"
+    STATUS_INFO_REQUESTED = "ADDITIONAL_INFORMATION_REQUIRED"
     STATUS_WITHDRAWN = "WITHDRAWN"
+    STATUS_REVOKED = "REVOKED"
     STATUS_CHOICES = [
         (STATUS_PENDING, "Pending"),
         (STATUS_UNDER_REVIEW, "Under review"),
         (STATUS_APPROVED, "Approved"),
         (STATUS_REJECTED, "Rejected"),
-        (STATUS_INFO_REQUESTED, "Additional information requested"),
+        (STATUS_INFO_REQUESTED, "Additional information required"),
         (STATUS_WITHDRAWN, "Withdrawn"),
+        (STATUS_REVOKED, "Revoked"),
     ]
 
     claim_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    school = models.ForeignKey(School, on_delete=models.PROTECT, related_name="claim_requests")
+    school = models.ForeignKey(
+        School,
+        on_delete=models.PROTECT,
+        related_name="claim_requests",
+        null=True,
+        blank=True,
+    )
+    college = models.ForeignKey(
+        "colleges.College",
+        on_delete=models.PROTECT,
+        related_name="claim_requests",
+        null=True,
+        blank=True,
+    )
     applicant = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="school_claim_requests")
     applicant_full_name = models.CharField(max_length=150)
     designation = models.CharField(max_length=150)
@@ -1363,11 +1378,13 @@ class SchoolClaimRequest(models.Model):
     school_name = models.CharField(max_length=255)
     relationship = models.CharField(max_length=100)
     reason = models.TextField(max_length=4000)
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING, db_index=True)
+    status = models.CharField(max_length=32, choices=STATUS_CHOICES, default=STATUS_PENDING, db_index=True)
     email_verified = models.BooleanField(default=False)
     mobile_verified = models.BooleanField(default=False)
     domain_verified = models.BooleanField(default=False)
     admin_notes = models.TextField(blank=True)
+    requested_information = models.TextField(blank=True)
+    applicant_message = models.TextField(blank=True)
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -1383,12 +1400,62 @@ class SchoolClaimRequest(models.Model):
         db_table = "school_claim_requests"
         ordering = ["-submitted_at"]
         constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(school__isnull=False, college__isnull=True)
+                    | models.Q(school__isnull=True, college__isnull=False)
+                ),
+                name="ck_school_claim_one_institution",
+            ),
+            models.UniqueConstraint(
+                fields=["school"],
+                condition=models.Q(
+                    status__in=[
+                        "PENDING",
+                        "UNDER_REVIEW",
+                        "ADDITIONAL_INFORMATION_REQUIRED",
+                    ]
+                ),
+                name="uq_active_school_claim_per_school",
+            ),
             models.UniqueConstraint(
                 fields=["school", "applicant"],
-                condition=models.Q(status__in=["PENDING", "UNDER_REVIEW", "INFO_REQUESTED"]),
+                condition=models.Q(status__in=["PENDING", "UNDER_REVIEW", "ADDITIONAL_INFORMATION_REQUIRED"]),
                 name="uq_active_school_claim_per_applicant",
             ),
+            models.UniqueConstraint(
+                fields=["college"],
+                condition=models.Q(
+                    college__isnull=False,
+                    status__in=[
+                        "PENDING",
+                        "UNDER_REVIEW",
+                        "ADDITIONAL_INFORMATION_REQUIRED",
+                    ],
+                ),
+                name="uq_active_college_claim_per_college",
+            ),
+            models.UniqueConstraint(
+                fields=["college", "applicant"],
+                condition=models.Q(
+                    college__isnull=False,
+                    status__in=["PENDING", "UNDER_REVIEW", "ADDITIONAL_INFORMATION_REQUIRED"],
+                ),
+                name="uq_active_college_claim_per_applicant",
+            ),
         ]
+
+    @property
+    def institution(self):
+        return self.school or self.college
+
+    @property
+    def institution_name(self):
+        return self.school.school_name if self.school_id else self.college.college_name
+
+    @property
+    def institution_type(self):
+        return "SCHOOL" if self.school_id else "COLLEGE"
 
 
 class SchoolClaimDocument(models.Model):
@@ -1439,7 +1506,20 @@ class SchoolClaimVerification(models.Model):
 
 class SchoolOwnership(models.Model):
     ownership_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    school = models.OneToOneField(School, on_delete=models.PROTECT, related_name="ownership")
+    school = models.OneToOneField(
+        School,
+        on_delete=models.PROTECT,
+        related_name="ownership",
+        null=True,
+        blank=True,
+    )
+    college = models.OneToOneField(
+        "colleges.College",
+        on_delete=models.PROTECT,
+        related_name="claim_ownership",
+        null=True,
+        blank=True,
+    )
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="school_ownerships")
     claim = models.ForeignKey(SchoolClaimRequest, on_delete=models.PROTECT, related_name="ownership_assignments")
     is_active = models.BooleanField(default=True)
@@ -1460,6 +1540,15 @@ class SchoolOwnership(models.Model):
 
     class Meta:
         db_table = "school_ownerships"
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(school__isnull=False, college__isnull=True)
+                    | models.Q(school__isnull=True, college__isnull=False)
+                ),
+                name="ck_school_ownership_one_institution",
+            ),
+        ]
 
 
 class SchoolClaimAuditLog(models.Model):
@@ -1467,8 +1556,8 @@ class SchoolClaimAuditLog(models.Model):
     claim = models.ForeignKey(SchoolClaimRequest, on_delete=models.PROTECT, related_name="audit_logs")
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="school_claim_audit_actions")
     action = models.CharField(max_length=50)
-    from_status = models.CharField(max_length=20, blank=True)
-    to_status = models.CharField(max_length=20, blank=True)
+    from_status = models.CharField(max_length=32, blank=True)
+    to_status = models.CharField(max_length=32, blank=True)
     note = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

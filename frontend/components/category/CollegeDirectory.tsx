@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { LayoutGrid, List } from "lucide-react";
 import {
   colleges,
@@ -21,7 +21,7 @@ import {
   entranceExamsForCategory,
   OWNERSHIP_TYPES,
 } from "@/lib/college-constants";
-import DirectoryPagination from "@/components/category/DirectoryPagination";
+import DirectoryLoadMore from "@/components/category/DirectoryLoadMore";
 import DirectoryMapPreview from "@/components/category/DirectoryMapPreview";
 import CollegeShortlistButton from "@/components/CollegeShortlistButton";
 import { useSearchExperience, MAX_COMPARED_INSTITUTIONS } from "@/lib/search-experience";
@@ -101,9 +101,8 @@ function filtersFrom(
   if (ordering && ["college_name", "-college_name", "established_year", "-established_year", "-created_at"].includes(ordering)) {
     filters.ordering = ordering as DirectoryFilters["ordering"];
   }
-  const page = Number(params?.get("page") || "");
   const pageSize = Number(params?.get("page_size") || "");
-  if (Number.isInteger(page) && page > 0) filters.page = page;
+  filters.page = 1;
   if ([12, 24, 48].includes(pageSize)) filters.page_size = pageSize;
   return filters;
 }
@@ -147,6 +146,11 @@ export default function CollegeDirectory({
   const [directoryFaqs, setDirectoryFaqs] = useState<SchoolFAQListItem[]>([]);
   const [directoryFaqError, setDirectoryFaqError] = useState("");
   const [rows, setRows] = useState<CollegeListItem[]>([]);
+  const [nextPage, setNextPage] = useState(2);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState("");
+  const [loadedListKey, setLoadedListKey] = useState("");
   const [filters, setFilters] = useState<DirectoryFilters>(initial);
   const [draft, setDraft] = useState<DirectoryFilters>(initial);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -156,6 +160,9 @@ export default function CollegeDirectory({
   const [error, setError] = useState("");
   const [view, setView] = useState<"grid" | "list">("list");
   const firstUrlSync = useRef(true);
+  const listQueryKey = JSON.stringify({ category, filters });
+  const listQueryKeyRef = useRef(listQueryKey);
+  listQueryKeyRef.current = listQueryKey;
   const { comparedSchools, comparedColleges, toggleCollege } = useSearchExperience();
   const { toast } = useToast();
   const collegeCategory = category === "ENGINEERING" ? "ENGINEERING_COLLEGE" : "MANAGEMENT_COLLEGE";
@@ -281,6 +288,12 @@ export default function CollegeDirectory({
   useEffect(() => {
     if (firstUrlSync.current) {
       firstUrlSync.current = false;
+      if (searchParams.has("page")) {
+        const params = new URLSearchParams(searchParams.toString());
+        params.delete("page");
+        const query = params.toString();
+        router.replace(`${window.location.pathname}${query ? `?${query}` : ""}`, { scroll: false });
+      }
       return;
     }
     const pathFilters: Record<string, string> = {};
@@ -296,11 +309,16 @@ export default function CollegeDirectory({
       }
     });
     router.replace(collegeDirectoryPath(category, pathFilters), { scroll: false });
-  }, [filters, router, category, states, cities]);
+  }, [filters, router, category, states, cities, searchParams]);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setRows([]);
+    setHasMore(false);
+    setNextPage(2);
+    setLoadingMore(false);
+    setLoadMoreError("");
     setError("");
     colleges.list({
       category,
@@ -315,13 +333,15 @@ export default function CollegeDirectory({
       min_fee: filters.min_fee || undefined,
       max_fee: filters.max_fee || undefined,
       ordering: filters.ordering,
-      page: filters.page,
+      page: 1,
       page_size: filters.page_size,
     })
       .then((response) => {
         if (!active) return;
         setRows(response.results);
         setTotal(response.count ?? response.results.length);
+        setHasMore(Boolean(response.next));
+        setLoadedListKey(listQueryKey);
       })
       .catch((reason: unknown) => {
         if (!active) return;
@@ -335,7 +355,7 @@ export default function CollegeDirectory({
     return () => {
       active = false;
     };
-  }, [category, filters]);
+  }, [category, filters, listQueryKey]);
 
   function applyFilters(event: FormEvent) {
     event.preventDefault();
@@ -356,7 +376,44 @@ export default function CollegeDirectory({
     setDraft(next);
   }
 
-  const pageCount = Math.max(1, Math.ceil(total / filters.page_size));
+  const loadMore = useCallback(async () => {
+    if (loading || loadingMore || !hasMore || loadedListKey !== listQueryKey) return;
+    const requestKey = listQueryKey;
+    setLoadingMore(true);
+    setLoadMoreError("");
+    try {
+      const response = await colleges.list({
+        category,
+        state: filters.state || undefined,
+        city: filters.city || undefined,
+        search: filters.search || undefined,
+        course: filters.course || undefined,
+        ownership: filters.ownership || undefined,
+        affiliation: filters.affiliation || undefined,
+        accreditation: filters.accreditation || undefined,
+        entrance_exam: filters.entrance_exam || undefined,
+        min_fee: filters.min_fee || undefined,
+        max_fee: filters.max_fee || undefined,
+        ordering: filters.ordering,
+        page: nextPage,
+        page_size: filters.page_size,
+      });
+      if (listQueryKeyRef.current !== requestKey) return;
+      setRows((current) => {
+        const existingIds = new Set(current.map((row) => row.college_id));
+        return [...current, ...response.results.filter((row) => !existingIds.has(row.college_id))];
+      });
+      setTotal(response.count ?? total);
+      setHasMore(Boolean(response.next));
+      setNextPage((current) => current + 1);
+    } catch (reason: unknown) {
+      if (listQueryKeyRef.current === requestKey) {
+        setLoadMoreError(reason instanceof Error ? reason.message : "Could not load more colleges.");
+      }
+    } finally {
+      if (listQueryKeyRef.current === requestKey) setLoadingMore(false);
+    }
+  }, [category, filters, hasMore, listQueryKey, loadedListKey, loading, loadingMore, nextPage, total]);
   const hasActiveFilters = Object.entries(filters).some(
     ([key, value]) => key !== "page" && value !== DEFAULT_FILTERS[key as keyof DirectoryFilters],
   );
@@ -592,7 +649,7 @@ export default function CollegeDirectory({
               </select>
             </label>
             <label>
-              Results per page
+              Listings per load
               <select
                 value={filters.page_size}
                 onChange={(event) => setFilters({ ...filters, page_size: Number(event.target.value), page: 1 })}
@@ -668,7 +725,7 @@ export default function CollegeDirectory({
                       >
                         {comparedColleges.some((item) => item.college_id === college.college_id) ? "Added to compare" : "Compare"}
                       </button>
-                      <Link href={`${href}#contact`} onClick={() => recordDirectoryClick(college)}>Enquire now</Link>
+                      <Link href={`${href}?enquiry=1`} onClick={() => recordDirectoryClick(college)}>Enquire now</Link>
                       <Link href={href} onClick={() => recordDirectoryClick(college)}>View details</Link>
                     </div>
                   </div>
@@ -682,11 +739,13 @@ export default function CollegeDirectory({
               );
             })}
           </div>
-          {total > filters.page_size && (
-            <DirectoryPagination
-              currentPage={filters.page}
-              pageCount={pageCount}
-              onPageChange={(page) => setFilters({ ...filters, page })}
+          {!loading && !error && (
+            <DirectoryLoadMore
+              hasMore={hasMore && loadedListKey === listQueryKey}
+              loading={loading}
+              loadingMore={loadingMore}
+              error={loadMoreError}
+              onLoadMore={loadMore}
             />
           )}
         </section>

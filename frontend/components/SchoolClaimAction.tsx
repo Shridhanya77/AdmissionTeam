@@ -4,59 +4,126 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BadgeCheck, ShieldCheck } from "lucide-react";
 import { schoolClaims, type SchoolClaimStatus } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import ManagedCmsText from "@/components/contact/ManagedCmsText";
+import { SITE_EMAIL } from "@/lib/site";
 
-export default function SchoolClaimAction({ schoolId, schoolName }: { schoolId: string; schoolName: string }) {
-  const { status: authStatus } = useAuth();
-  const [status, setStatus] = useState<SchoolClaimStatus | "LOADING">("LOADING");
-  const [eligible, setEligible] = useState(false);
+export default function SchoolClaimAction({
+  institutionId,
+  institutionName,
+  institutionType,
+}: {
+  institutionId: string;
+  institutionName: string;
+  institutionType: "SCHOOL" | "COLLEGE";
+}) {
+  const contentPrefix = institutionType === "COLLEGE" ? "college" : "school";
+  const [status, setStatus] = useState<SchoolClaimStatus | "LOADING" | "ERROR">("LOADING");
+  const [claimed, setClaimed] = useState(false);
 
   useEffect(() => {
-    void schoolClaims.status(schoolId).then((result) => {
-      setEligible(result.eligible);
+    let active = true;
+    void schoolClaims.status(institutionId, institutionType).then((result) => {
+      if (!active) return;
+      setClaimed(result.claimed);
       setStatus(result.status);
-    }).catch(() => setStatus("NOT_ELIGIBLE"));
-  }, [schoolId, authStatus]);
+    }).catch((error: unknown) => {
+      console.error("Could not load school claim status.", error);
+      if (active) setStatus("ERROR");
+    });
+    return () => { active = false; };
+  }, [institutionId, institutionType]);
 
-  if (status === "LOADING") return null;
-  if (status === "VERIFIED") {
+  if (status === "NOT_ELIGIBLE") return null;
+
+  if (status === "LOADING" || status === "ERROR") {
     return (
-      <div className="school-detail__claim-banner">
-        <BadgeCheck size={18} />
-        <div><strong>Verified School</strong><span>Institution details are verified by AdmissionTeam.</span></div>
-      </div>
+      <section className="school-claim-section is-pending" aria-live="polite">
+        <ShieldCheck size={22} aria-hidden="true" />
+        <div>
+          <h2>{status === "LOADING" ? "Checking claim availability" : "Claim status is temporarily unavailable"}</h2>
+          <p>
+            {status === "LOADING"
+              ? `Checking whether this ${institutionType === "COLLEGE" ? "college" : "school"} can be claimed.`
+              : "Please contact AdmissionTeam for help confirming this institution's claim status."}
+          </p>
+        </div>
+        {status === "ERROR" && (
+          <a className="detail-button" href={`mailto:${SITE_EMAIL}?subject=${encodeURIComponent(`Claim assistance: ${institutionName}`)}`}>
+            Contact AdmissionTeam
+          </a>
+        )}
+      </section>
     );
   }
-  if (!eligible) return null;
 
-  if (["PENDING", "UNDER_REVIEW", "INFO_REQUESTED", "APPROVED", "REJECTED"].includes(status)) {
-    const labels: Record<string, string> = {
-      PENDING: "Pending review",
-      UNDER_REVIEW: "Under review",
-      INFO_REQUESTED: "Additional information requested",
-      APPROVED: "Approved",
-      REJECTED: "Rejected",
-    };
+  if (claimed || status === "VERIFIED" || status === "APPROVED") {
     return (
-      <Link className="detail-button" href={`/claim/${schoolId}/`}>
-        <ShieldCheck size={16} /> Claim status: {labels[status]}
-      </Link>
+      <section className="school-claim-section" aria-labelledby="school-claim-heading">
+        <BadgeCheck size={22} aria-hidden="true" />
+        <div>
+          <h2 id="school-claim-heading">
+            <ManagedCmsText
+              fieldKey={`${contentPrefix}-claim-claimed`}
+              fallback={`This ${institutionType === "COLLEGE" ? "college" : "school"} has already been claimed by an authorized representative.`}
+              as="span"
+            />
+          </h2>
+          <p>{institutionName} has an approved ownership record.</p>
+        </div>
+        <a className="detail-button" href={`mailto:${SITE_EMAIL}?subject=${encodeURIComponent(`${institutionType === "COLLEGE" ? "College" : "School"} ownership concern: ${institutionName}`)}`}>
+          Contact AdmissionTeam
+        </a>
+      </section>
+    );
+  }
+
+  if (
+    status === "PENDING" ||
+    status === "UNDER_REVIEW" ||
+    status === "ADDITIONAL_INFORMATION_REQUIRED"
+  ) {
+    return (
+      <section className="school-claim-section is-pending" aria-live="polite">
+        <ShieldCheck size={22} aria-hidden="true" />
+        <div>
+          <h2>{institutionType === "COLLEGE" ? "College" : "School"} claim under review</h2>
+          <p>
+            <ManagedCmsText
+              fieldKey={`${contentPrefix}-claim-pending`}
+              fallback="Your school's claim application is currently under review. Please contact AdmissionTeam for assistance."
+              as="span"
+            />
+          </p>
+        </div>
+        <a className="detail-button" href={`mailto:${SITE_EMAIL}?subject=${encodeURIComponent(`Claim assistance: ${institutionName}`)}`}>
+          Contact AdmissionTeam
+        </a>
+      </section>
     );
   }
 
   return (
-    <div className="school-detail__claim-banner">
-      <ShieldCheck size={18} />
+    <section className="school-claim-section" aria-labelledby="school-claim-heading">
+      <ShieldCheck size={22} aria-hidden="true" />
       <div>
-        <strong>Are you the owner or authorized representative of this school?</strong>
-        <span>{schoolName} is not yet verified.</span>
+        <h2 id="school-claim-heading">
+          <ManagedCmsText
+            fieldKey={`${contentPrefix}-claim-heading`}
+            fallback={`Are you the owner or an authorized representative of this ${institutionType === "COLLEGE" ? "college" : "school"}?`}
+            as="span"
+          />
+        </h2>
+        <p>
+          <ManagedCmsText
+            fieldKey={`${contentPrefix}-claim-description`}
+            fallback={`Claim your ${institutionType === "COLLEGE" ? "college" : "school"}'s profile on AdmissionTeam to manage your institution's information, photographs, admission details and parent enquiries.`}
+            as="span"
+          />
+        </p>
       </div>
-      <Link
-        className="detail-button"
-        href={authStatus === "authenticated" ? `/claim/${schoolId}/` : `/login/?next=${encodeURIComponent(`/claim/${schoolId}/`)}`}
-      >
-        Claim This School
+      <Link className="detail-button detail-button--primary" href={institutionType === "COLLEGE" ? `/claim/college/${institutionId}/` : `/claim/${institutionId}/`}>
+        <ManagedCmsText fieldKey={`${contentPrefix}-claim-button`} fallback={`Claim Your ${institutionType === "COLLEGE" ? "College" : "School"}`} as="span" />
       </Link>
-    </div>
+    </section>
   );
 }

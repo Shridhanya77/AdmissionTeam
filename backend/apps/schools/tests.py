@@ -95,8 +95,228 @@ class SchoolClaimWorkflowTests(TestCase):
             address="Test address",
             institution_category=School.CATEGORY_BOARDING_SCHOOL,
         )
+        self.college = College.objects.create(
+            college_code="CLAIM-COLLEGE-TEST",
+            college_name="Claim Test College",
+            slug="claim-test-college",
+            country=self.country,
+            state=self.state,
+            city=self.city,
+        )
         self.applicant = User.objects.create_user(username="claim-parent", password="Test@12345", role=User.ROLE_PARENT)
         self.superadmin = User.objects.create_superuser(username="claim-super", password="Test@12345", role=User.ROLE_SUPER_ADMIN)
+
+    def test_existing_school_registration_uses_parent_account_and_does_not_duplicate_school(self):
+        client = APIClient()
+        school_count = School.objects.count()
+        with patch("apps.schools.claim_api.verify_turnstile"), patch(
+            "apps.notifications.otp.issue_otp", return_value="123456"
+        ):
+            response = client.post(
+                reverse("schools:school-claim-register"),
+                {
+                    "school_id": str(self.school.pk),
+                    "full_name": "Claim Applicant",
+                    "designation": "Principal",
+                    "email": "claim-applicant@example.test",
+                    "username": "claim-applicant",
+                    "phone": "+919876543210",
+                    "password": "Strong-Password-983!",
+                    "password_confirm": "Strong-Password-983!",
+                },
+                format="json",
+            )
+        self.assertEqual(response.status_code, 201, response.data)
+        applicant = User.objects.get(username="claim-applicant")
+        self.assertEqual(applicant.role, User.ROLE_PARENT)
+        self.assertFalse(applicant.is_email_verified)
+        self.assertFalse(SchoolAdminProfile.objects.filter(user=applicant).exists())
+        self.assertEqual(School.objects.count(), school_count)
+        self.assertFalse(SchoolClaimRequest.objects.filter(applicant=applicant).exists())
+
+    def test_existing_college_registration_uses_parent_account_and_does_not_duplicate_college(self):
+        client = APIClient()
+        college_count = College.objects.count()
+        with patch("apps.schools.claim_api.verify_turnstile"), patch(
+            "apps.notifications.otp.issue_otp", return_value="123456"
+        ):
+            response = client.post(
+                reverse("schools:school-claim-register"),
+                {
+                    "college_id": str(self.college.pk),
+                    "full_name": "College Claim Applicant",
+                    "designation": "Principal",
+                    "email": "college-claim-applicant@example.test",
+                    "username": "college-claim-applicant",
+                    "phone": "+919876543211",
+                    "password": "Strong-Password-983!",
+                    "password_confirm": "Strong-Password-983!",
+                },
+                format="json",
+            )
+        self.assertEqual(response.status_code, 201, response.data)
+        applicant = User.objects.get(username="college-claim-applicant")
+        self.assertEqual(applicant.role, User.ROLE_PARENT)
+        self.assertFalse(SchoolAdminProfile.objects.filter(user=applicant).exists())
+        self.assertEqual(College.objects.count(), college_count)
+
+    def test_college_claim_approval_grants_access_to_only_selected_college(self):
+        claim = SchoolClaimRequest.objects.create(
+            college=self.college,
+            applicant=self.applicant,
+            applicant_full_name="College Applicant",
+            designation="Principal",
+            official_email="college-principal@example.com",
+            mobile_number="+919999999998",
+            school_name=self.college.college_name,
+            relationship="Principal",
+            reason="Authorized college representative",
+        )
+        client = APIClient()
+        client.force_authenticate(self.superadmin)
+        pending_status = client.get(
+            reverse("schools:school-claim-status"),
+            {"college": str(self.college.pk)},
+        )
+        self.assertEqual(pending_status.data["status"], "PENDING")
+        another_applicant = User.objects.create_user(
+            username="claim-college-other",
+            password="Test@12345",
+            role=User.ROLE_PARENT,
+        )
+        from django.db import IntegrityError, transaction
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                SchoolClaimRequest.objects.create(
+                    college=self.college,
+                    applicant=another_applicant,
+                    applicant_full_name="Another College Applicant",
+                    designation="Director",
+                    official_email="college-director@example.com",
+                    mobile_number="+919999999997",
+                    school_name=self.college.college_name,
+                    relationship="Director",
+                    reason="Competing college claim",
+                )
+        response = client.post(reverse("schools:school-claim-approve", kwargs={"pk": claim.pk}))
+        self.assertEqual(response.status_code, 200, response.data)
+
+        self.applicant.refresh_from_db()
+        profile = SchoolAdminProfile.objects.get(user=self.applicant)
+        ownership = SchoolOwnership.objects.get(college=self.college, is_active=True)
+        status_response = client.get(
+            reverse("schools:school-claim-status"),
+            {"college": str(self.college.pk)},
+        )
+        self.assertEqual(self.applicant.role, User.ROLE_SCHOOL_ADMIN)
+        self.assertIsNone(profile.school)
+        self.assertEqual(profile.college, self.college)
+        self.assertEqual(ownership.owner, self.applicant)
+        self.assertEqual(status_response.status_code, 200)
+        self.assertEqual(status_response.data["status"], "VERIFIED")
+        self.assertTrue(status_response.data["claimed"])
+
+    def test_claim_admin_actions_are_superadmin_only(self):
+        model_admin = admin.site._registry[SchoolClaimRequest]
+        super_request = RequestFactory().get("/admin/")
+        super_request.user = self.superadmin
+        super_actions = model_admin.get_actions(super_request)
+        self.assertIn("approve_claims", super_actions)
+
+        staff = User.objects.create_user(username="claim-staff", password="Test@12345", role=User.ROLE_STAFF_ADMIN)
+        staff_request = RequestFactory().get("/admin/")
+        staff_request.user = staff
+        staff_actions = model_admin.get_actions(staff_request)
+        self.assertNotIn("approve_claims", staff_actions)
+        self.assertNotIn("reject_claims", staff_actions)
+
+    def test_admin_bulk_approval_does_not_replace_an_existing_school_owner(self):
+        existing_claim = SchoolClaimRequest.objects.create(
+            school=self.school,
+            applicant=self.applicant,
+            applicant_full_name="Test Applicant",
+            designation="Principal",
+            official_email="principal@example.com",
+            mobile_number="+919999999999",
+            school_name=self.school.school_name,
+            relationship="Principal",
+            reason="Authorized representative",
+        )
+        client = APIClient()
+        client.force_authenticate(self.superadmin)
+        approval = client.post(
+            reverse("schools:school-claim-approve", kwargs={"pk": existing_claim.pk})
+        )
+        self.assertEqual(approval.status_code, 200, approval.data)
+
+        other_applicant = User.objects.create_user(
+            username="claim-other-owner",
+            password="Test@12345",
+            role=User.ROLE_PARENT,
+        )
+        competing_claim = SchoolClaimRequest.objects.create(
+            school=self.school,
+            applicant=other_applicant,
+            applicant_full_name="Another Applicant",
+            designation="Director",
+            official_email="director@example.com",
+            mobile_number="+918888888888",
+            school_name=self.school.school_name,
+            relationship="Director",
+            reason="Competing claim",
+        )
+        model_admin = admin.site._registry[SchoolClaimRequest]
+        request = RequestFactory().post("/admin/")
+        request.user = self.superadmin
+        with patch.object(model_admin, "message_user"):
+            model_admin.approve_claims(
+                request,
+                SchoolClaimRequest.objects.filter(pk=competing_claim.pk),
+            )
+        competing_claim.refresh_from_db()
+        other_applicant.refresh_from_db()
+        self.assertEqual(competing_claim.status, SchoolClaimRequest.STATUS_PENDING)
+        self.assertEqual(other_applicant.role, User.ROLE_PARENT)
+        self.assertTrue(
+            SchoolOwnership.objects.filter(
+                school=self.school,
+                owner=self.applicant,
+                claim=existing_claim,
+                is_active=True,
+            ).exists()
+        )
+
+    def test_active_claim_constraint_blocks_a_second_applicant_for_same_school(self):
+        SchoolClaimRequest.objects.create(
+            school=self.school,
+            applicant=self.applicant,
+            applicant_full_name="Test Applicant",
+            designation="Principal",
+            official_email="principal@example.com",
+            mobile_number="+919999999999",
+            school_name=self.school.school_name,
+            relationship="Principal",
+            reason="Authorized representative",
+        )
+        another_applicant = User.objects.create_user(
+            username="claim-parent-two",
+            password="Test@12345",
+            role=User.ROLE_PARENT,
+        )
+        from django.db import IntegrityError, transaction
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                SchoolClaimRequest.objects.create(
+                    school=self.school,
+                    applicant=another_applicant,
+                    applicant_full_name="Another Applicant",
+                    designation="Director",
+                    official_email="director@example.com",
+                    mobile_number="+918888888888",
+                    school_name=self.school.school_name,
+                    relationship="Director",
+                    reason="Another claim",
+                )
 
     def test_duplicate_claim_is_blocked_and_superadmin_approval_assigns_role(self):
         first = SchoolClaimRequest.objects.create(
@@ -132,6 +352,87 @@ class SchoolClaimWorkflowTests(TestCase):
         self.applicant.refresh_from_db()
         self.assertEqual(self.applicant.role, User.ROLE_SCHOOL_ADMIN)
         self.assertTrue(SchoolOwnership.objects.filter(school=self.school, owner=self.applicant, is_active=True).exists())
+
+    def test_additional_information_status_and_audit_support_full_status_value(self):
+        claim = SchoolClaimRequest.objects.create(
+            school=self.school,
+            applicant=self.applicant,
+            applicant_full_name="Test Applicant",
+            designation="Principal",
+            official_email="principal@example.com",
+            mobile_number="+919999999999",
+            school_name=self.school.school_name,
+            relationship="Principal",
+            reason="Authorized representative",
+        )
+        client = APIClient()
+        client.force_authenticate(self.superadmin)
+        response = client.post(
+            reverse("schools:school-claim-request-information", kwargs={"pk": claim.pk}),
+            {"note": "Please provide a current authorization letter from the school."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        claim.refresh_from_db()
+        self.assertEqual(claim.status, SchoolClaimRequest.STATUS_INFO_REQUESTED)
+        audit = claim.audit_logs.get(action="INFO_REQUESTED")
+        self.assertEqual(audit.to_status, SchoolClaimRequest.STATUS_INFO_REQUESTED)
+
+    def test_rejected_claim_cannot_be_approved_or_revoke_another_ownership(self):
+        rejected_applicant = User.objects.create_user(
+            username="claim-rejected-parent",
+            password="Test@12345",
+            role=User.ROLE_PARENT,
+        )
+        rejected_claim = SchoolClaimRequest.objects.create(
+            school=self.school,
+            applicant=rejected_applicant,
+            applicant_full_name="Rejected Applicant",
+            designation="Director",
+            official_email="rejected@example.com",
+            mobile_number="+918888888888",
+            school_name=self.school.school_name,
+            relationship="Director",
+            reason="Rejected application",
+            status=SchoolClaimRequest.STATUS_REJECTED,
+        )
+        client = APIClient()
+        client.force_authenticate(self.superadmin)
+        approve_response = client.post(
+            reverse("schools:school-claim-approve", kwargs={"pk": rejected_claim.pk})
+        )
+        self.assertEqual(approve_response.status_code, 409)
+        self.assertFalse(SchoolOwnership.objects.filter(school=self.school, is_active=True).exists())
+
+        valid_claim = SchoolClaimRequest.objects.create(
+            school=self.school,
+            applicant=self.applicant,
+            applicant_full_name="Test Applicant",
+            designation="Principal",
+            official_email="principal@example.com",
+            mobile_number="+919999999999",
+            school_name=self.school.school_name,
+            relationship="Principal",
+            reason="Authorized representative",
+        )
+        self.assertEqual(
+            client.post(reverse("schools:school-claim-approve", kwargs={"pk": valid_claim.pk})).status_code,
+            200,
+        )
+        stale_revoke_response = client.post(
+            reverse("schools:school-claim-revoke", kwargs={"pk": rejected_claim.pk}),
+            {"note": "Attempt to revoke stale claim"},
+            format="json",
+        )
+        self.assertEqual(stale_revoke_response.status_code, 409)
+        self.assertTrue(
+            SchoolOwnership.objects.filter(
+                school=self.school,
+                owner=self.applicant,
+                claim=valid_claim,
+                is_active=True,
+            ).exists()
+        )
 
 
 class PublicSchoolUrlTests(SimpleTestCase):

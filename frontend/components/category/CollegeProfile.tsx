@@ -51,6 +51,7 @@ import {
   dedupeCollegePrograms,
   normalizeEntranceExams,
 } from "@/lib/college-profile-data";
+import SchoolClaimAction from "@/components/SchoolClaimAction";
 
 type DetailTable = {
   title: string;
@@ -1193,6 +1194,11 @@ export default function CollegeProfile({
                 initialSummary={null}
               />
             </section>
+            <SchoolClaimAction
+              institutionId={college.college_id}
+              institutionName={college.college_name}
+              institutionType="COLLEGE"
+            />
             {college.verification_status !== "VERIFIED" && (
               <p className="at-college__verification-note">College profile pending verification.</p>
             )}

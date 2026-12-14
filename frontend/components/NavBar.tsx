@@ -34,6 +34,7 @@ import { schoolDirectoryPath, schoolStateDirectoryPath } from "@/lib/school-urls
 import { collegeDirectoryPath } from "@/lib/college-urls";
 import { toSeoSlug } from "@/lib/seo-slugs";
 import { useCmsConfig } from "@/components/CmsConfigProvider";
+import { ContactStrip } from "@/components/contact/CategoryContact";
 
 type MenuKey = "explore" | "institutions" | "counselling";
 
@@ -505,6 +506,7 @@ export default function NavBar(): JSX.Element {
             </Link>}
           </>
         )}
+        <ContactStrip />
       </div>
 
       <button

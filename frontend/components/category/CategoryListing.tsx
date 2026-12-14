@@ -3,13 +3,13 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LayoutGrid, List, MapPin } from "lucide-react";
 import DirectoryMapPreview from "@/components/category/DirectoryMapPreview";
 import SchoolShortlistButton from "@/components/SchoolShortlistButton";
 import ReadMore from "@/components/ReadMore";
 import { useToast } from "@/components/ui/Toast";
-import DirectoryPagination from "@/components/category/DirectoryPagination";
+import DirectoryLoadMore from "@/components/category/DirectoryLoadMore";
 import {
   apiErrorMessage,
   fetchAllPages,
@@ -97,7 +97,6 @@ const ACCREDITATION = [
 function readApplied(params: { get(name: string): string | null }): AppliedFilters {
   const gender = params.get("gender");
   const ordering = params.get("sort");
-  const page = Number(params.get("page") || "1");
   return {
     stateId: params.get("state") || "",
     cityId: params.get("city") || "",
@@ -115,7 +114,7 @@ function readApplied(params: { get(name: string): string | null }): AppliedFilte
     ordering: ordering === "-school_name" || ordering === "annual_fee" || ordering === "-annual_fee" || ordering === "average_rating" || ordering === "-average_rating" || ordering === "established_year" || ordering === "-established_year" || ordering === "-created_at"
       ? ordering
       : "school_name",
-    page: Number.isFinite(page) && page > 0 ? page : 1,
+    page: 1,
   };
 }
 
@@ -190,12 +189,20 @@ export default function CategoryListing({
   const [grades, setGrades] = useState<GradeListItem[]>([]);
   const [schoolTypes, setSchoolTypes] = useState<SchoolTypeListItem[]>([]);
   const [rows, setRows] = useState<SchoolListItem[]>([]);
+  const [nextPage, setNextPage] = useState(2);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState("");
   const [directoryFaqs, setDirectoryFaqs] = useState<SchoolFAQListItem[]>([]);
   const [directoryFaqError, setDirectoryFaqError] = useState("");
   const [total, setTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const wroteUrl = useRef(false);
+  const [loadedListKey, setLoadedListKey] = useState("");
+  const listQueryKey = JSON.stringify({ category, applied });
+  const listQueryKeyRef = useRef(listQueryKey);
+  listQueryKeyRef.current = listQueryKey;
 
   useEffect(() => {
     setApplied(initial);
@@ -216,6 +223,12 @@ export default function CategoryListing({
   useEffect(() => {
     if (!wroteUrl.current) {
       wroteUrl.current = true;
+      if (searchParams.has("page")) {
+        const params = new URLSearchParams(searchParams.toString());
+        params.delete("page");
+        const query = params.toString();
+        router.replace(`${pathname}${query ? `?${query}` : ""}`, { scroll: false });
+      }
       return;
     }
     if (lockPlace) {
@@ -232,7 +245,6 @@ export default function CategoryListing({
       if (applied.maxFee) params.set("max_fee", applied.maxFee);
       if (applied.query) params.set("q", applied.query);
       if (applied.ordering !== "school_name") params.set("sort", applied.ordering);
-      if (applied.page > 1) params.set("page", String(applied.page));
       const query = params.toString();
       if (query !== searchParams.toString()) {
         router.replace(`${pathname}${query ? `?${query}` : ""}`, { scroll: false });
@@ -276,7 +288,6 @@ export default function CategoryListing({
     if (applied.maxFee) pathFilters.max_fee = applied.maxFee;
     if (applied.query) pathFilters.q = applied.query;
     if (applied.ordering !== "school_name") pathFilters.sort = applied.ordering;
-    if (applied.page > 1) pathFilters.page = String(applied.page);
     router.replace(schoolDirectoryFilteredPath(pathFilters), { scroll: false });
   }, [applied, router, pathname, searchParams, lockPlace, states, cities, boards, grades, schoolTypes]);
 
@@ -355,6 +366,11 @@ export default function CategoryListing({
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setRows([]);
+    setHasMore(false);
+    setNextPage(2);
+    setLoadingMore(false);
+    setLoadMoreError("");
     setError(null);
     const min = Number(applied.minFee);
     const max = Number(applied.maxFee);
@@ -375,13 +391,15 @@ export default function CategoryListing({
       max_fee: Number.isFinite(max) && applied.maxFee ? max : undefined,
       search: applied.query || undefined,
       ordering: applied.ordering,
-      page: applied.page,
+      page: 1,
       page_size: 12,
     })
       .then((page) => {
         if (cancelled) return;
         setRows(page.results);
         setTotal(typeof page.count === "number" ? page.count : page.results.length);
+        setHasMore(Boolean(page.next));
+        setLoadedListKey(listQueryKey);
       })
       .catch((reason: unknown) => {
         if (!cancelled) {
@@ -396,7 +414,7 @@ export default function CategoryListing({
     return () => {
       cancelled = true;
     };
-  }, [applied, category]);
+  }, [applied, category, listQueryKey]);
 
   useEffect(() => {
     let active = true;
@@ -472,7 +490,48 @@ export default function CategoryListing({
 
   const boardingTypes = schoolTypes.filter((item) => /board/i.test(`${item.type_name} ${item.type_code}`));
   const facilityOptions = boardingTypes.length > 0 ? boardingTypes : schoolTypes;
-  const pageCount = total === null ? 1 : Math.max(1, Math.ceil(total / 12));
+  const loadMore = useCallback(async () => {
+    if (loading || loadingMore || !hasMore || loadedListKey !== listQueryKey) return;
+    const requestKey = listQueryKey;
+    setLoadingMore(true);
+    setLoadMoreError("");
+    const min = Number(applied.minFee);
+    const max = Number(applied.maxFee);
+    try {
+      const page = await schools.list({
+        institution_category: category,
+        status: true,
+        state: applied.stateId || undefined,
+        city: applied.cityId || undefined,
+        gender: applied.gender || undefined,
+        board: applied.boardId || undefined,
+        grade: applied.gradeId || undefined,
+        school_type: applied.schoolTypeId || undefined,
+        degree_type: applied.degreeType || undefined,
+        specialization: applied.specialization || undefined,
+        entrance_exam: applied.entranceExam || undefined,
+        accreditation_body: applied.accreditation || undefined,
+        min_fee: Number.isFinite(min) && applied.minFee ? min : undefined,
+        max_fee: Number.isFinite(max) && applied.maxFee ? max : undefined,
+        search: applied.query || undefined,
+        ordering: applied.ordering,
+        page: nextPage,
+        page_size: 12,
+      });
+      if (listQueryKeyRef.current !== requestKey) return;
+      setRows((current) => {
+        const existingIds = new Set(current.map((row) => row.school_id));
+        return [...current, ...page.results.filter((row) => !existingIds.has(row.school_id))];
+      });
+      setTotal(typeof page.count === "number" ? page.count : total);
+      setHasMore(Boolean(page.next));
+      setNextPage((current) => current + 1);
+    } catch (reason: unknown) {
+      if (listQueryKeyRef.current === requestKey) setLoadMoreError(apiErrorMessage(reason));
+    } finally {
+      if (listQueryKeyRef.current === requestKey) setLoadingMore(false);
+    }
+  }, [applied, category, hasMore, listQueryKey, loadedListKey, loading, loadingMore, nextPage, total]);
   const stateName = states.find((state) => state.state_id === applied.stateId)?.state_name;
   const cityName = cities.find((city) => city.city_id === applied.cityId)?.city_name;
   const boardName = boards.find((board) => board.board_id === applied.boardId)?.board_name;
@@ -792,11 +851,13 @@ export default function CategoryListing({
               />
             ))}
           </div>
-          {!loading && !error && total !== null && total > 12 && (
-            <DirectoryPagination
-              currentPage={applied.page}
-              pageCount={pageCount}
-              onPageChange={(page) => change({ page })}
+          {!loading && !error && (
+            <DirectoryLoadMore
+              hasMore={hasMore && loadedListKey === listQueryKey}
+              loading={loading}
+              loadingMore={loadingMore}
+              error={loadMoreError}
+              onLoadMore={loadMore}
             />
           )}
         </section>

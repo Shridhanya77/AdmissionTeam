@@ -484,7 +484,6 @@ export default async function SchoolProfile({
               </SchoolEnquiryButton>
               <SchoolProfileActions school={school} />
             </div>
-            <SchoolClaimAction schoolId={school.school_id} schoolName={school.school_name} />
           </div>
         </section>
 
@@ -673,6 +672,11 @@ export default async function SchoolProfile({
                 initialSummary={reviewData.summary}
               />
             </article>
+            <SchoolClaimAction
+              institutionId={school.school_id}
+              institutionName={school.school_name}
+              institutionType="SCHOOL"
+            />
 
             {/* ===== SECTION 5: LOCATION / ADDRESS ===== */}
             <article className="detail-panel" id="location">
@@ -744,7 +748,6 @@ export default async function SchoolProfile({
                 items={schoolSections}
                 institutionName={school.school_name}
                 logoUrl={publicSchoolImageUrl(school.school_logo_url) || undefined}
-                basePath={schoolProfilePath(school)}
               />
               {schoolTagline && <p className="school-detail__tagline">{schoolTagline}</p>}
               <dl className="school-quick-stats school-quick-stats--side">
@@ -819,6 +822,13 @@ export default async function SchoolProfile({
             <p className="school-detail__disclaimer">AdmissionTeam shares directory information for discovery. Please verify fees, admission requirements, and facilities with the school.</p>
           </aside>
         </div>
+
+        {managedFaqError && (
+          <p className="school-faq-error" role="status">
+            Staff-managed FAQs could not be loaded: {managedFaqError}
+          </p>
+        )}
+        <SchoolFaqList schoolName={school.school_name} city={cityName} items={profileFaqs} />
 
         {nearbySchools && (
           <>
@@ -905,12 +915,6 @@ export default async function SchoolProfile({
             </div>
           </nav>
         )}
-        {managedFaqError && (
-          <p className="school-faq-error" role="status">
-            Staff-managed FAQs could not be loaded: {managedFaqError}
-          </p>
-        )}
-        <SchoolFaqList schoolName={school.school_name} city={cityName} items={profileFaqs} />
       </div>
 
       <div className="school-sticky-cta" role="group" aria-label="School contact actions">

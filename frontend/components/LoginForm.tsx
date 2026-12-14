@@ -53,7 +53,10 @@ export default function LoginForm() {
         if (me.debug_code && typeof window !== "undefined") {
           window.sessionStorage.setItem("admissionteam.debug_otp", me.debug_code);
         }
-        router.push(`/verify-otp/?purpose=${me.purpose}&email=${encodeURIComponent(email)}`);
+        const nextParam = redirectTo
+          ? `&next=${encodeURIComponent(redirectTo)}`
+          : "";
+        router.push(`/verify-otp/?purpose=${me.purpose}&email=${encodeURIComponent(email)}${nextParam}`);
         return;
       }
       const roleMatches = accountType === "parent"

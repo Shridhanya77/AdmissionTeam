@@ -46,6 +46,66 @@ BRAND_IMAGES = (
 )
 
 CONTENT_REGISTRY = {
+    "school-claim-heading": {
+        "label": "School claim section heading",
+        "group": "details",
+        "default": "Are you the owner or an authorized representative of this school?",
+        "max_chars": 120,
+    },
+    "school-claim-description": {
+        "label": "School claim section description",
+        "group": "details",
+        "default": "Claim your school's profile on AdmissionTeam to manage your institution's information, photographs, admission details and parent enquiries.",
+        "max_chars": 220,
+    },
+    "school-claim-button": {
+        "label": "School claim button text",
+        "group": "details",
+        "default": "Claim Your School",
+        "max_chars": 40,
+    },
+    "school-claim-pending": {
+        "label": "School claim pending message",
+        "group": "details",
+        "default": "Your school's claim application is currently under review. Please contact AdmissionTeam for assistance.",
+        "max_chars": 160,
+    },
+    "school-claim-claimed": {
+        "label": "School already claimed message",
+        "group": "details",
+        "default": "This school has already been claimed by an authorized representative.",
+        "max_chars": 120,
+    },
+    "college-claim-heading": {
+        "label": "College claim section heading",
+        "group": "details",
+        "default": "Are you the owner or an authorized representative of this college?",
+        "max_chars": 120,
+    },
+    "college-claim-description": {
+        "label": "College claim section description",
+        "group": "details",
+        "default": "Claim your college's profile on AdmissionTeam to manage your institution's information, photographs, admission details and student enquiries.",
+        "max_chars": 220,
+    },
+    "college-claim-button": {
+        "label": "College claim button text",
+        "group": "details",
+        "default": "Claim Your College",
+        "max_chars": 40,
+    },
+    "college-claim-pending": {
+        "label": "College claim pending message",
+        "group": "details",
+        "default": "Your college's claim application is currently under review. Please contact AdmissionTeam for assistance.",
+        "max_chars": 160,
+    },
+    "college-claim-claimed": {
+        "label": "College already claimed message",
+        "group": "details",
+        "default": "This college has already been claimed by an authorized representative.",
+        "max_chars": 120,
+    },
     "homepage-hero-eyebrow": {
         "label": "Homepage hero eyebrow",
         "group": "homepage",

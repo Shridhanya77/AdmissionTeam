@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BadgeCheck, Loader2, ShieldX } from "lucide-react";
-import { dashboards, reviews as reviewApi, schoolClaims, setSchoolVerification, type ReviewListItem, type SchoolClaimRecord } from "@/lib/api";
+import { authBlob, dashboards, reviews as reviewApi, schoolClaims, setSchoolVerification, type ReviewListItem, type SchoolClaimRecord } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
   DashboardPanel,
@@ -41,12 +41,93 @@ export default function AdminDashboardPage() {
     setClaimError(null);
     try {
       if (decision === "approve") await schoolClaims.approve(claimId);
-      else await schoolClaims.reject(claimId, "Rejected after manual review.");
+      else {
+        const reason = window.prompt("Enter the mandatory reason for rejecting this claim:")?.trim();
+        if (!reason) return;
+        await schoolClaims.reject(claimId, reason);
+      }
       await loadClaims();
     } catch (reason) {
       setClaimError(reason instanceof Error ? reason.message : "Claim decision failed.");
     } finally {
       setBusyClaim(null);
+    }
+  }
+
+  async function reviewClaim(claimId: string, action: "review" | "information") {
+    const note = action === "information"
+      ? window.prompt("What additional documents or information are required?")?.trim()
+      : "";
+    if (action === "information" && !note) return;
+    setBusyClaim(claimId);
+    setClaimError(null);
+    try {
+      if (action === "review") await schoolClaims.markUnderReview(claimId);
+      else await schoolClaims.requestInformation(claimId, note || "");
+      await loadClaims();
+    } catch (reason) {
+      setClaimError(reason instanceof Error ? reason.message : "Claim status update failed.");
+    } finally {
+      setBusyClaim(null);
+    }
+  }
+
+  async function revokeClaim(claimId: string) {
+    const reason = window.prompt("Enter the reason for revoking ownership:")?.trim();
+    if (!reason) return;
+    setBusyClaim(claimId);
+    setClaimError(null);
+    try {
+      await schoolClaims.revoke(claimId, reason);
+      await loadClaims();
+    } catch (reason) {
+      setClaimError(reason instanceof Error ? reason.message : "Ownership revocation failed.");
+    } finally {
+      setBusyClaim(null);
+    }
+  }
+
+  async function verifyClaimContact(claimId: string, contact: "email" | "mobile") {
+    const note = window.prompt(`Record how the applicant's ${contact} was verified:`)?.trim();
+    if (!note) return;
+    setBusyClaim(claimId);
+    setClaimError(null);
+    try {
+      await schoolClaims.verifyContact(claimId, contact, note);
+      await loadClaims();
+    } catch (reason) {
+      setClaimError(reason instanceof Error ? reason.message : "Contact verification failed.");
+    } finally {
+      setBusyClaim(null);
+    }
+  }
+
+  async function addClaimInternalNote(claimId: string) {
+    const note = window.prompt("Add an internal review note:")?.trim();
+    if (!note) return;
+    setBusyClaim(claimId);
+    setClaimError(null);
+    try {
+      await schoolClaims.addInternalNote(claimId, note);
+      await loadClaims();
+    } catch (reason) {
+      setClaimError(reason instanceof Error ? reason.message : "Internal note could not be saved.");
+    } finally {
+      setBusyClaim(null);
+    }
+  }
+
+  async function downloadClaimDocument(documentId: string, filename: string) {
+    try {
+      const file = await authBlob(`/schools/claims/documents/${documentId}/`);
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    } catch (reason) {
+      setClaimError(reason instanceof Error ? reason.message : "Document could not be opened.");
     }
   }
 
@@ -160,28 +241,70 @@ export default function AdminDashboardPage() {
           <StatCard label="Unpublished fees" value={data.data_quality.missing_published_fees} hint="No published fee structure" />
         </div>
 
-        <DashboardPanel title="Institution Management → School Claim Requests" subtitle={`${claims.length} total requests`}>
+        <DashboardPanel title="Institution Management → School and College Claims" subtitle={`${claims.length} total requests`}>
           {claimError && <div className="form-error" role="alert">{claimError}</div>}
           {claims.length === 0 ? (
-            <p className="dashboard-empty">No school claim requests.</p>
+            <p className="dashboard-empty">No institution claim requests.</p>
           ) : (
             <div className="dash-table-wrap">
               <table className="dash-table">
-                <thead><tr><th>School</th><th>Applicant</th><th>Status</th><th>Submitted</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Institution</th><th>Applicant and contacts</th><th>Verification</th><th>Documents</th><th>Status</th><th>Submitted</th><th>Actions</th></tr></thead>
                 <tbody>
                   {claims.map((claim) => (
                     <tr key={claim.claim_id}>
-                      <td>{claim.school_name_detail || claim.school_name}</td>
-                      <td>{claim.applicant_full_name}<br /><small>{claim.official_email}</small></td>
+                      <td>
+                        <strong>{claim.school_name_detail || claim.school_name}</strong><br />
+                        <small>{claim.institution_type === "COLLEGE" ? "College" : "School"}</small><br />
+                        <small>{claim.institution_category?.replaceAll("_", " ")}</small><br />
+                        {claim.school && <Link href={`/dashboard/admin/schools/${claim.school}/`}>Review school profile</Link>}
+                      </td>
+                      <td>{claim.applicant_full_name} · {claim.designation}<br /><small>{claim.official_email} · {claim.mobile_number}</small></td>
+                      <td>
+                        Email {claim.email_verified ? "verified" : "not verified"}<br />
+                        Phone {claim.mobile_verified ? "verified" : "not verified"}
+                        {user?.role === "SUPER_ADMIN" && <>
+                          {!claim.email_verified && <button className="detail-button" type="button" disabled={busyClaim === claim.claim_id} onClick={() => verifyClaimContact(claim.claim_id, "email")}>Verify email</button>}
+                          {!claim.mobile_verified && <button className="detail-button" type="button" disabled={busyClaim === claim.claim_id} onClick={() => verifyClaimContact(claim.claim_id, "mobile")}>Verify phone</button>}
+                        </>}
+                      </td>
+                      <td>
+                        {claim.documents.map((document) => (
+                          <button
+                            key={document.document_id}
+                            className="detail-button"
+                            type="button"
+                            onClick={() => void downloadClaimDocument(document.document_id, document.original_name)}
+                          >
+                            {document.document_type === "AUTHORIZATION" ? "Authorization" : "Supporting"}: {document.original_name}
+                          </button>
+                        ))}
+                      </td>
                       <td>{claim.status.replaceAll("_", " ")}</td>
                       <td>{new Date(claim.submitted_at).toLocaleDateString("en-IN")}</td>
                       <td>
-                        {user?.role === "SUPER_ADMIN" && !["APPROVED", "REJECTED"].includes(claim.status) && (
-                          <>
-                            <button className="detail-button" type="button" disabled={busyClaim === claim.claim_id} onClick={() => decideClaim(claim.claim_id, "approve")}>Approve</button>
-                            <button className="detail-button danger" type="button" disabled={busyClaim === claim.claim_id} onClick={() => decideClaim(claim.claim_id, "reject")}>Reject</button>
-                          </>
+                        {claim.audit_history.length > 0 && (
+                          <details>
+                            <summary>History ({claim.audit_history.length})</summary>
+                            {claim.audit_history.map((event, index) => (
+                              <p key={`${event.action}-${event.created_at}-${index}`}>
+                                <strong>{event.action.replaceAll("_", " ")}</strong> · {event.actor} · {new Date(event.created_at).toLocaleString("en-IN")}
+                                {event.note && <><br />{event.note}</>}
+                              </p>
+                            ))}
+                          </details>
                         )}
+                        {user?.role === "SUPER_ADMIN" && (
+                          <button className="detail-button" type="button" disabled={busyClaim === claim.claim_id} onClick={() => addClaimInternalNote(claim.claim_id)}>Add internal note</button>
+                        )}
+                        {user?.role === "SUPER_ADMIN" && claim.status === "APPROVED" && (
+                          <button className="detail-button danger" type="button" disabled={busyClaim === claim.claim_id} onClick={() => revokeClaim(claim.claim_id)}>Revoke ownership</button>
+                        )}
+                        {user?.role === "SUPER_ADMIN" && !["APPROVED", "REJECTED", "REVOKED"].includes(claim.status) && <>
+                          <button className="detail-button" type="button" disabled={busyClaim === claim.claim_id} onClick={() => reviewClaim(claim.claim_id, "review")}>Mark under review</button>
+                          <button className="detail-button" type="button" disabled={busyClaim === claim.claim_id} onClick={() => reviewClaim(claim.claim_id, "information")}>Request information</button>
+                          <button className="detail-button" type="button" disabled={busyClaim === claim.claim_id} onClick={() => decideClaim(claim.claim_id, "approve")}>Approve</button>
+                          <button className="detail-button danger" type="button" disabled={busyClaim === claim.claim_id} onClick={() => decideClaim(claim.claim_id, "reject")}>Reject</button>
+                        </>}
                       </td>
                     </tr>
                   ))}

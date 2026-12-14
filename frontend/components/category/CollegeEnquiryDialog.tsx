@@ -41,6 +41,14 @@ export default function CollegeEnquiryProvider({
   const open = useCallback(() => setIsOpen(true), []);
   const value = useMemo(() => open, [open]);
 
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("enquiry") !== "1") return;
+    setIsOpen(true);
+    url.searchParams.delete("enquiry");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}`);
+  }, []);
+
   return (
     <CollegeEnquiryContext.Provider value={value}>
       {children}

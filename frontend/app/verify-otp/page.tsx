@@ -11,6 +11,10 @@ function OtpVerification() {
   const router = useRouter();
   const { reloadMe } = useAuth();
   const purpose = params.get("purpose") === "register" ? "register" : "login";
+  const requestedNext = params.get("next") || "";
+  const nextPath = requestedNext.startsWith("/") && !requestedNext.startsWith("//")
+    ? requestedNext
+    : "";
   const [email, setEmail] = useState(params.get("email") || "");
   const [otp, setOtp] = useState("");
   const [devCode, setDevCode] = useState("");
@@ -52,7 +56,7 @@ function OtpVerification() {
       }
       persistAuthTokens({ access: result.access, refresh: result.refresh });
       const me = await reloadMe();
-      router.push(dashboardPathForRole(me?.role));
+      router.push(nextPath || dashboardPathForRole(me?.role));
     } catch (reason) {
       setMessage(apiErrorMessage(reason));
     } finally {
