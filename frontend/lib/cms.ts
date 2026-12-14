@@ -146,6 +146,11 @@ export function getCmsField(
 }
 
 export type CmsSeoSettings = {
+  listing_type?: "" | "BOARDING_SCHOOL" | "ENGINEERING_COLLEGE" | "MANAGEMENT_COLLEGE";
+  board?: string | null;
+  gender?: "" | "COED" | "BOYS" | "GIRLS";
+  affiliation?: string;
+  academic_year_code?: string | null;
   title?: string;
   description?: string;
   keywords?: string[];

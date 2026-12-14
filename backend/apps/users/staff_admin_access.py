@@ -18,6 +18,7 @@ STAFF_ADMIN_MODEL_PERMISSIONS = {
         "facility": ("view", "add", "change"),
         "schoolfaq": ("view", "add", "change"),
         "school": ("view", "change"),
+        "schoolclaimrequest": ("view",),
         "schoolfacility": ("view", "add", "change"),
         "schoolgrade": ("view", "add", "change"),
         "schoolphoto": ("view", "add", "change"),

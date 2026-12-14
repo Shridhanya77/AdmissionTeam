@@ -37,10 +37,11 @@ class AdminDashboardTrendTests(SimpleTestCase):
 class AdminDashboardTemplateTests(SimpleTestCase):
     def test_admin_home_has_school_analytics_and_no_lead_desks(self):
         source = get_template("admin/index.html").template.source
+        analytics = get_template("admin/includes/analytics.html").template.source
 
-        self.assertIn('class="be-enquiry-chart"', source)
-        self.assertIn('class="be-segmented-chart"', source)
-        self.assertIn('class="be-role-chart"', source)
+        self.assertIn('class="be-enquiry-chart"', analytics)
+        self.assertIn('class="be-segmented-chart"', analytics)
+        self.assertIn('class="be-role-chart"', analytics)
         self.assertNotIn("Counselling lead desk", source)
         self.assertNotIn("Admission enquiry desk", source)
         self.assertIn("s.pending_schools", source)
@@ -48,6 +49,8 @@ class AdminDashboardTemplateTests(SimpleTestCase):
         self.assertIn("s.featured_schools", source)
         self.assertIn("s.popular_schools", source)
         self.assertIn("s.section_users", source)
+        self.assertIn("s.college_total", source)
+        self.assertIn("s.pending_reviews", source)
 
 
 class SchoolAllRecordsTemplateTests(SimpleTestCase):
@@ -68,6 +71,118 @@ class UnfoldAdminConfigurationTests(SimpleTestCase):
         self.assertEqual(unfold["SITE_TITLE"], "AdmissionTeam Administration")
         self.assertIn("admissionteam-unfold.css", unfold["STYLES"][0])
         self.assertIn("SIDEBAR", unfold)
+
+    def test_sidebar_restores_all_sections_and_keeps_directory_dropdowns(self):
+        from django.conf import settings
+
+        self.assertTrue(settings.UNFOLD["SIDEBAR"]["show_all_applications"])
+        navigation = settings.UNFOLD["SIDEBAR"]["navigation"]
+        groups = {group.get("title"): group for group in navigation}
+        expected_groups = {
+            "DASHBOARD",
+            "INSTITUTION MANAGEMENT",
+            "VERIFICATION",
+            "MODERATION",
+            "USER MANAGEMENT",
+            "CONTENT",
+            "WEBSITE CONTROL CENTER",
+            "BILLING",
+            "SYSTEM",
+        }
+        self.assertTrue(expected_groups.issubset(groups))
+        for title in expected_groups:
+            with self.subTest(section=title):
+                self.assertTrue(groups[title]["collapsible"])
+
+        dashboard = groups["DASHBOARD"]["items"]
+        self.assertEqual([item["title"] for item in dashboard], ["Overview", "Analytics"])
+        institution_management = groups["INSTITUTION MANAGEMENT"]["items"]
+        self.assertEqual(
+            [item["title"] for item in institution_management],
+            ["All Institutions", "Schools", "Colleges", "College Programs"],
+        )
+        schools = institution_management[1]["items"]
+        colleges = institution_management[2]["items"]
+        self.assertEqual(
+            [item["title"] for item in schools],
+            [
+                "All schools",
+                "Approved schools",
+                "Pending schools",
+                "Featured schools",
+                "Claimed schools",
+            ],
+        )
+        self.assertEqual(
+            [item["title"] for item in colleges],
+            [
+                "All colleges",
+                "Approved colleges",
+                "Pending colleges",
+                "Featured colleges",
+                "Claimed colleges",
+            ],
+        )
+        self.assertEqual(
+            schools[-1]["link"],
+            "/admin/schools/school/?ownership__is_active__exact=1",
+        )
+        self.assertEqual(
+            colleges[-1]["link"],
+            "/admin/colleges/college/?claim_ownership__is_active__exact=1",
+        )
+        self.assertIn(
+            "Subscription plans",
+            [item["title"] for item in groups["BILLING"]["items"]],
+        )
+        self.assertIn(
+            "Users",
+            [item["title"] for item in groups["USER MANAGEMENT"]["items"]],
+        )
+        self.assertIn(
+            "Blog posts",
+            [item["title"] for item in groups["CONTENT"]["items"]],
+        )
+        self.assertIn(
+            "Platform Settings",
+            [item["title"] for item in groups["WEBSITE CONTROL CENTER"]["items"]],
+        )
+        moderation = groups["MODERATION"]["items"]
+        self.assertEqual(
+            [item["title"] for item in moderation],
+            ["Reviews", "Claims"],
+        )
+
+    def test_url_template_admin_rejects_patterns_not_served_by_the_site(self):
+        from apps.cms.admin import UrlTemplateAdminForm
+
+        form = UrlTemplateAdminForm(
+            data={
+                "key": "school_detail",
+                "label": "School profiles",
+                "pattern": "/schools/{state}/{city}/{slug}/",
+                "trailing_slash": "on",
+                "is_active": "on",
+                "notes": "",
+            }
+        )
+
+        with patch("apps.cms.models.UrlTemplate.validate_unique"):
+            self.assertFalse(form.is_valid())
+        self.assertIn("pattern", form.errors)
+
+    def test_claimed_institution_filters_resolve_to_ownership_records(self):
+        from apps.colleges.models import College
+        from apps.schools.models import School
+
+        self.assertIn(
+            "school_ownerships",
+            str(School.objects.filter(ownership__is_active__exact=1).query),
+        )
+        self.assertIn(
+            "school_ownerships",
+            str(College.objects.filter(claim_ownership__is_active__exact=1).query),
+        )
 
     def test_sidebar_link_colors_are_readable_in_unfold(self):
         css_path = finders.find("admin/css/admissionteam-unfold.css")
@@ -140,6 +255,8 @@ class PhaseThreeInstitutionAdminTests(TestCase):
         model_admin = CollegeAdmin(College, admin.site)
         self.assertIn("category_names", model_admin.list_display)
         self.assertIn("logo_preview", model_admin.list_display)
+        self.assertIn("is_featured", model_admin.list_display)
+        self.assertIn("is_featured", model_admin.list_filter)
         self.assertIn("detail__university_affiliation", model_admin.search_fields)
         self.assertIn("categories", model_admin.list_filter)
         self.assertEqual(len(model_admin.inlines), 1)

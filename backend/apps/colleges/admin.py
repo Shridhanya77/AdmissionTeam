@@ -120,12 +120,14 @@ class CollegeAdmin(ModelAdmin):
         "state",
         "city",
         "verification_status",
+        "is_featured",
         "created_at",
         "updated_at",
         "status",
     )
     list_filter = (
         "verification_status",
+        "is_featured",
         "categories",
         "status",
         "state",
@@ -187,6 +189,7 @@ class CollegeAdmin(ModelAdmin):
                 "fields": (
                     "status",
                     "verification_status",
+                    "is_featured",
                 )
             },
         ),

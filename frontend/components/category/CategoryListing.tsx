@@ -13,10 +13,12 @@ import DirectoryLoadMore from "@/components/category/DirectoryLoadMore";
 import {
   apiErrorMessage,
   fetchAllPages,
+  fees as feeApi,
   geography,
   schools,
 } from "@/lib/api";
 import type {
+  AcademicYearListItem,
   BoardListItem,
   CityListItem,
   GradeListItem,
@@ -64,6 +66,7 @@ export type CategoryListingProps = {
   presetQuery?: string;
   presetFilters?: Partial<AppliedFilters>;
   lockPlace?: boolean;
+  preservePath?: boolean;
   contactCategory?: "BOARDING_SCHOOL" | "DAY_SCHOOL" | "ENGINEERING_COLLEGE" | "MANAGEMENT_COLLEGE";
 };
 
@@ -80,6 +83,7 @@ type AppliedFilters = {
   accreditation: string;
   minFee: string;
   maxFee: string;
+  academicYearCode: string;
   query: string;
   ordering: "school_name" | "-school_name" | "annual_fee" | "-annual_fee" | "average_rating" | "-average_rating" | "established_year" | "-established_year" | "-created_at";
   page: number;
@@ -110,6 +114,7 @@ function readApplied(params: { get(name: string): string | null }): AppliedFilte
     accreditation: params.get("accreditation") || "",
     minFee: params.get("min_fee") || "",
     maxFee: params.get("max_fee") || "",
+    academicYearCode: params.get("academic_year") || "",
     query: (params.get("q") || "").trim(),
     ordering: ordering === "-school_name" || ordering === "annual_fee" || ordering === "-annual_fee" || ordering === "average_rating" || ordering === "-average_rating" || ordering === "established_year" || ordering === "-established_year" || ordering === "-created_at"
       ? ordering
@@ -156,6 +161,7 @@ export default function CategoryListing({
   presetQuery = "",
   presetFilters,
   lockPlace = false,
+  preservePath = false,
   contactCategory,
 }: CategoryListingProps) {
   usePageCategory(contactCategory ?? category);
@@ -165,7 +171,32 @@ export default function CategoryListing({
   const searchParams = useSearchParams();
   const initial = useMemo(() => {
     const applied = readApplied(searchParams);
-    Object.assign(applied, presetFilters);
+    if (preservePath) {
+      const queryFilters = readApplied(searchParams);
+      Object.assign(applied, presetFilters);
+      const filterKeys: Array<[string, keyof AppliedFilters]> = [
+        ["state", "stateId"],
+        ["city", "cityId"],
+        ["gender", "gender"],
+        ["board", "boardId"],
+        ["grade", "gradeId"],
+        ["boarding", "schoolTypeId"],
+        ["degree", "degreeType"],
+        ["specialization", "specialization"],
+        ["exam", "entranceExam"],
+        ["accreditation", "accreditation"],
+        ["min_fee", "minFee"],
+        ["max_fee", "maxFee"],
+        ["academic_year", "academicYearCode"],
+        ["q", "query"],
+        ["sort", "ordering"],
+      ];
+      filterKeys.forEach(([param, key]) => {
+        if (searchParams.has(param)) Object.assign(applied, { [key]: queryFilters[key] });
+      });
+    } else {
+      Object.assign(applied, presetFilters);
+    }
     if (presetStateId && !applied.stateId) applied.stateId = presetStateId;
     if (presetCityId && !applied.cityId) applied.cityId = presetCityId;
     if (presetBoardId && !applied.boardId) applied.boardId = presetBoardId;
@@ -173,7 +204,7 @@ export default function CategoryListing({
     if (presetSchoolTypeId && !applied.schoolTypeId) applied.schoolTypeId = presetSchoolTypeId;
     if (presetQuery && !applied.query) applied.query = presetQuery;
     return applied;
-  }, [searchParams, presetStateId, presetCityId, presetBoardId, presetGradeId, presetSchoolTypeId, presetQuery, presetFilters]);
+  }, [searchParams, presetStateId, presetCityId, presetBoardId, presetGradeId, presetSchoolTypeId, presetQuery, presetFilters, preservePath]);
   const [applied, setApplied] = useState(initial);
   const [query, setQuery] = useState(initial.query);
   const [specialization, setSpecialization] = useState(initial.specialization);
@@ -188,6 +219,7 @@ export default function CategoryListing({
   const [boards, setBoards] = useState<BoardListItem[]>([]);
   const [grades, setGrades] = useState<GradeListItem[]>([]);
   const [schoolTypes, setSchoolTypes] = useState<SchoolTypeListItem[]>([]);
+  const [academicYears, setAcademicYears] = useState<AcademicYearListItem[]>([]);
   const [rows, setRows] = useState<SchoolListItem[]>([]);
   const [nextPage, setNextPage] = useState(2);
   const [hasMore, setHasMore] = useState(false);
@@ -231,8 +263,10 @@ export default function CategoryListing({
       }
       return;
     }
-    if (lockPlace) {
+    if (lockPlace || preservePath) {
       const params = new URLSearchParams();
+      if (preservePath && applied.stateId) params.set("state", applied.stateId);
+      if (preservePath && applied.cityId) params.set("city", applied.cityId);
       if (applied.gender) params.set("gender", applied.gender);
       if (applied.boardId) params.set("board", applied.boardId);
       if (applied.gradeId) params.set("grade", applied.gradeId);
@@ -243,8 +277,31 @@ export default function CategoryListing({
       if (applied.accreditation) params.set("accreditation", applied.accreditation);
       if (applied.minFee) params.set("min_fee", applied.minFee);
       if (applied.maxFee) params.set("max_fee", applied.maxFee);
+      if (applied.academicYearCode) params.set("academic_year", applied.academicYearCode);
       if (applied.query) params.set("q", applied.query);
       if (applied.ordering !== "school_name") params.set("sort", applied.ordering);
+      if (preservePath && presetFilters) {
+        const presetQueryKeys: Array<[keyof AppliedFilters, string]> = [
+          ["stateId", "state"],
+          ["cityId", "city"],
+          ["gender", "gender"],
+          ["boardId", "board"],
+          ["gradeId", "grade"],
+          ["schoolTypeId", "boarding"],
+          ["degreeType", "degree"],
+          ["specialization", "specialization"],
+          ["entranceExam", "exam"],
+          ["accreditation", "accreditation"],
+          ["minFee", "min_fee"],
+          ["maxFee", "max_fee"],
+          ["academicYearCode", "academic_year"],
+          ["query", "q"],
+          ["ordering", "sort"],
+        ];
+        presetQueryKeys.forEach(([key, param]) => {
+          if (key in presetFilters && !applied[key]) params.set(param, "");
+        });
+      }
       const query = params.toString();
       if (query !== searchParams.toString()) {
         router.replace(`${pathname}${query ? `?${query}` : ""}`, { scroll: false });
@@ -286,10 +343,30 @@ export default function CategoryListing({
     if (applied.accreditation) pathFilters.accreditation = applied.accreditation;
     if (applied.minFee) pathFilters.min_fee = applied.minFee;
     if (applied.maxFee) pathFilters.max_fee = applied.maxFee;
+    if (applied.academicYearCode) pathFilters.academic_year = applied.academicYearCode;
     if (applied.query) pathFilters.q = applied.query;
     if (applied.ordering !== "school_name") pathFilters.sort = applied.ordering;
     router.replace(schoolDirectoryFilteredPath(pathFilters), { scroll: false });
-  }, [applied, router, pathname, searchParams, lockPlace, states, cities, boards, grades, schoolTypes]);
+  }, [applied, router, pathname, searchParams, lockPlace, preservePath, presetFilters, states, cities, boards, grades, schoolTypes]);
+
+  useEffect(() => {
+    let active = true;
+    if (!filters.fees) return;
+    feeApi.academicYears()
+      .then((page) => fetchAllPages(page, 100))
+      .then((items) => {
+        if (active) setAcademicYears(items.filter((year) => year.status));
+      })
+      .catch((reason: unknown) => {
+        if (active) {
+          setAcademicYears([]);
+          setError(apiErrorMessage(reason));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [filters.fees]);
 
   useEffect(() => {
     let cancelled = false;
@@ -389,6 +466,7 @@ export default function CategoryListing({
       accreditation_body: applied.accreditation || undefined,
       min_fee: Number.isFinite(min) && applied.minFee ? min : undefined,
       max_fee: Number.isFinite(max) && applied.maxFee ? max : undefined,
+      academic_year: applied.academicYearCode || undefined,
       search: applied.query || undefined,
       ordering: applied.ordering,
       page: 1,
@@ -482,6 +560,7 @@ export default function CategoryListing({
       accreditation: "",
       minFee: "",
       maxFee: "",
+      academicYearCode: "",
       query: "",
       ordering: "school_name",
       page: 1,
@@ -513,6 +592,7 @@ export default function CategoryListing({
         accreditation_body: applied.accreditation || undefined,
         min_fee: Number.isFinite(min) && applied.minFee ? min : undefined,
         max_fee: Number.isFinite(max) && applied.maxFee ? max : undefined,
+        academic_year: applied.academicYearCode || undefined,
         search: applied.query || undefined,
         ordering: applied.ordering,
         page: nextPage,
@@ -755,25 +835,40 @@ export default function CategoryListing({
             </label>
           )}
           {filters.fees && (
-            <fieldset>
-              <legend>Annual fee</legend>
-              <div className="at-listing__fees">
-                <input
-                  value={minFee}
-                  onChange={(event) => setMinFee(event.target.value.replace(/[^\d]/g, ""))}
-                  inputMode="numeric"
-                  placeholder="Minimum"
-                  aria-label="Minimum annual fee"
-                />
-                <input
-                  value={maxFee}
-                  onChange={(event) => setMaxFee(event.target.value.replace(/[^\d]/g, ""))}
-                  inputMode="numeric"
-                  placeholder="Maximum"
-                  aria-label="Maximum annual fee"
-                />
-              </div>
-            </fieldset>
+            <>
+              <label>
+                Academic year
+                <select
+                  value={applied.academicYearCode}
+                  onChange={(event) => change({ academicYearCode: event.target.value })}
+                  disabled={academicYears.length === 0}
+                >
+                  <option value="">{academicYears.length ? "Any academic year" : "No active academic years"}</option>
+                  {academicYears.map((year) => (
+                    <option key={year.id} value={year.code}>{year.name || year.code}</option>
+                  ))}
+                </select>
+              </label>
+              <fieldset>
+                <legend>Annual fee</legend>
+                <div className="at-listing__fees">
+                  <input
+                    value={minFee}
+                    onChange={(event) => setMinFee(event.target.value.replace(/[^\d]/g, ""))}
+                    inputMode="numeric"
+                    placeholder="Minimum"
+                    aria-label="Minimum annual fee"
+                  />
+                  <input
+                    value={maxFee}
+                    onChange={(event) => setMaxFee(event.target.value.replace(/[^\d]/g, ""))}
+                    inputMode="numeric"
+                    placeholder="Maximum"
+                    aria-label="Maximum annual fee"
+                  />
+                </div>
+              </fieldset>
+            </>
           )}
           <label>
             Name
@@ -831,6 +926,7 @@ export default function CategoryListing({
             states={states}
             cities={cities}
             boards={boards}
+            academicYears={academicYears}
             onClear={clearFilters}
             onRemove={(partial) => {
               if ("query" in partial) setQuery(partial.query ?? "");
@@ -932,6 +1028,7 @@ function ActiveFilters({
   states,
   cities,
   boards,
+  academicYears,
   onClear,
   onRemove,
 }: {
@@ -939,6 +1036,7 @@ function ActiveFilters({
   states: StateListItem[];
   cities: CityListItem[];
   boards: BoardListItem[];
+  academicYears: AcademicYearListItem[];
   onClear: () => void;
   onRemove: (partial: Partial<AppliedFilters>) => void;
 }) {
@@ -946,10 +1044,12 @@ function ActiveFilters({
   const stateName = states.find((state) => state.state_id === applied.stateId)?.state_name;
   const cityName = cities.find((city) => city.city_id === applied.cityId)?.city_name;
   const boardName = boards.find((board) => board.board_id === applied.boardId)?.board_name;
+  const academicYearName = academicYears.find((year) => year.code === applied.academicYearCode)?.code;
   if (stateName) chips.push({ key: "state", label: stateName, clear: { stateId: "", cityId: "" } });
   if (cityName) chips.push({ key: "city", label: cityName, clear: { cityId: "" } });
   if (applied.gender) chips.push({ key: "gender", label: applied.gender, clear: { gender: "" } });
   if (boardName) chips.push({ key: "board", label: boardName, clear: { boardId: "" } });
+  if (academicYearName) chips.push({ key: "academic-year", label: academicYearName, clear: { academicYearCode: "" } });
   if (applied.degreeType) chips.push({ key: "degree", label: applied.degreeType, clear: { degreeType: "" } });
   if (applied.specialization) chips.push({ key: "specialization", label: applied.specialization, clear: { specialization: "" } });
   if (applied.accreditation) chips.push({ key: "accreditation", label: applied.accreditation, clear: { accreditation: "" } });

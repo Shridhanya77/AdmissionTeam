@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib import admin
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import models
 from unfold.admin import ModelAdmin
 
@@ -180,7 +181,59 @@ class WebsitePageAdmin(SuperAdminOnlyAdmin):
 
 @admin.register(SEOSettings)
 class SEOSettingsAdmin(SuperAdminOnlyAdmin):
-    list_display = ("key", "title", "robots", "sitemap_include")
+    list_display = ("key", "listing_type", "title", "robots", "sitemap_include")
+    list_filter = ("listing_type", "robots", "sitemap_include")
+    search_fields = ("key", "title", "description")
+    fieldsets = (
+        ("Page", {"fields": ("key", "page")}),
+        (
+            "Directory listing filters",
+            {
+                "fields": (
+                    "listing_type",
+                    "board",
+                    "gender",
+                    "affiliation",
+                    "academic_year",
+                ),
+                "description": (
+                    "Use a listing type to make this URL a filtered school or college "
+                    "directory page. The selected filters control the actual results."
+                ),
+            },
+        ),
+        (
+            "Search metadata",
+            {
+                "fields": (
+                    "title",
+                    "description",
+                    "keywords",
+                    "canonical_url",
+                    "robots",
+                    "sitemap_include",
+                )
+            },
+        ),
+        (
+            "Social sharing",
+            {"fields": ("og_title", "og_description", "og_image", "twitter_card")},
+        ),
+        ("Structured data", {"fields": ("structured_data",)}),
+    )
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == "key" and field:
+            field.label = "Public page path"
+            field.help_text = (
+                "Enter the URL path, beginning with /. Metadata is matched to this path. "
+                "A custom path becomes a live directory route when a listing type is "
+                "selected below. Existing filtered routes include "
+                "/schools/filter/gender/boys/board/cbse/ or "
+                "/colleges/engineering/filter/affiliation/example-university/."
+            )
+        return field
 
 
 @admin.register(MediaAsset)
@@ -308,6 +361,41 @@ class CategoryConfigurationAdmin(SuperAdminOnlyAdmin):
     list_display = ("display_name", "category", "contact_number", "is_active", "display_order")
     list_filter = ("is_active",)
     search_fields = ("display_name", "heading", "contact_number")
+    fieldsets = (
+        (
+            "Category",
+            {"fields": ("category", "display_name", "is_active", "display_order")},
+        ),
+        (
+            "Page content",
+            {
+                "fields": (
+                    "title",
+                    "description",
+                    "heading",
+                    "subtitle",
+                    "banner",
+                    "logo",
+                )
+            },
+        ),
+        (
+            "Search metadata",
+            {"fields": ("seo_title", "meta_description", "canonical_url")},
+        ),
+        (
+            "Contact and actions",
+            {
+                "fields": (
+                    "contact_number",
+                    "whatsapp_number",
+                    "enquiry_email",
+                    "cta_text",
+                    "cta_url",
+                )
+            },
+        ),
+    )
 
 
 @admin.register(SocialLink)
@@ -316,10 +404,39 @@ class SocialLinkAdmin(SuperAdminOnlyAdmin):
     list_filter = ("is_active",)
 
 
+class UrlTemplateAdminForm(forms.ModelForm):
+    class Meta:
+        model = UrlTemplate
+        fields = "__all__"
+
+    def clean_pattern(self):
+        from .routing import validate_template
+
+        try:
+            return validate_template(
+                self.cleaned_data.get("key", ""),
+                self.cleaned_data.get("pattern", ""),
+            )
+        except DjangoValidationError as error:
+            raise forms.ValidationError(error.messages) from error
+
+
 @admin.register(UrlTemplate)
 class UrlTemplateAdmin(SuperAdminOnlyAdmin):
+    form = UrlTemplateAdminForm
     list_display = ("label", "key", "pattern", "is_active")
+    list_filter = ("is_active",)
     search_fields = ("label", "key", "pattern")
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == "pattern" and field:
+            field.help_text = (
+                "Choose a pattern already supported by the website. This changes "
+                "the URL pattern rule, not the frontend's available listing filters. "
+                "Use Page SEO & metadata to set titles and descriptions for a specific path."
+            )
+        return field
 
 
 @admin.register(UrlRedirect)

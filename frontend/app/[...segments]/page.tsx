@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
-import { ApiError, colleges, fetchAllPages, geography, schools } from "@/lib/api";
-import type { BoardListItem, CityListItem, CountryListItem, LocationListItem, SchoolDetail, SchoolTypeListItem, StateListItem } from "@/lib/api";
+import { ApiError, colleges, fees, fetchAllPages, geography, schools } from "@/lib/api";
+import type { AcademicYearListItem, BoardListItem, CityListItem, CountryListItem, LocationListItem, SchoolDetail, SchoolTypeListItem, StateListItem } from "@/lib/api";
 import {
   homeSchoolCategoryFromValue,
   homeSchoolTypeIds,
@@ -29,7 +29,7 @@ import JsonLd from "@/components/JsonLd";
 import { indiaRegionBySlug } from "@/lib/india-regions";
 import { publicSchoolImageUrl } from "@/lib/school-media";
 import { entranceExamsForCategory, OWNERSHIP_TYPES } from "@/lib/college-constants";
-import { cmsMetadata, getPublicRedirect } from "@/lib/cms";
+import { cmsMetadata, getPublicCmsSeo, getPublicRedirect } from "@/lib/cms";
 import { PageCategory } from "@/components/contact/CategoryContact";
 import { contactCategoryForSchool } from "@/lib/contact-category";
 import {
@@ -870,6 +870,48 @@ export default async function LocationRoute({ params, searchParams }: Props) {
   if (redirectTarget && redirectTarget !== requestedPath && redirectTarget !== `${requestedPath}/`) {
     redirect(redirectTarget);
   }
+  const seoLanding = await getPublicCmsSeo(requestedPath);
+  if (seoLanding?.listing_type === "BOARDING_SCHOOL") {
+    const title = seoLanding.title || "Boarding schools in India";
+    return (
+      <Suspense fallback={<main className="at-listing"><p className="at-note">Loading published schools…</p></main>}>
+        <CategoryListing
+          category="BOARDING_SCHOOL"
+          title={title}
+          intro={seoLanding.description || `Explore ${title.toLowerCase()} and compare verified school profiles.`}
+          emptyLabel={`No schools match ${title.toLowerCase()}.`}
+          image="/branding/category-boarding.jpg"
+          filters={{ gender: true, board: true, classes: true, boarding: true, fees: true }}
+          presetFilters={{
+            boardId: seoLanding.board || "",
+            gender: seoLanding.gender || "",
+            academicYearCode: seoLanding.academic_year_code || "",
+          }}
+          preservePath
+        />
+      </Suspense>
+    );
+  }
+  if (
+    seoLanding?.listing_type === "ENGINEERING_COLLEGE"
+    || seoLanding?.listing_type === "MANAGEMENT_COLLEGE"
+  ) {
+    const category = seoLanding.listing_type === "ENGINEERING_COLLEGE"
+      ? "ENGINEERING"
+      : "MANAGEMENT";
+    const title = seoLanding.title || `${category === "ENGINEERING" ? "Engineering" : "Management"} colleges in India`;
+    return (
+      <CollegeDirectory
+        category={category}
+        title={title}
+        intro={seoLanding.description || `Explore ${title.toLowerCase()} and compare verified college profiles.`}
+        emptyLabel={`No colleges match ${title.toLowerCase()}.`}
+        image={category === "ENGINEERING" ? "/branding/category-engineering.jpg" : "/branding/category-management.jpg"}
+        initialFilters={{ affiliation: seoLanding.affiliation || "" }}
+        preservePath
+      />
+    );
+  }
   const enquiryRoute = segments[segments.length - 1]?.toLowerCase() === "enquiry";
   if (segments[segments.length - 1]?.toLowerCase() === "sitemap.xml") {
     redirect("/sitemap.xml");
@@ -1099,7 +1141,7 @@ export default async function LocationRoute({ params, searchParams }: Props) {
       "state", "state_slug", "city", "city_slug", "board", "board_slug", "grade",
       "grade_slug", "school_type", "school_type_slug", "gender", "degree",
       "specialization", "exam", "accreditation", "min_fee", "max_fee", "q",
-      "sort", "page",
+      "academic_year", "sort", "page",
     ]);
     if (
       (segments.length - 2) % 2 !== 0
@@ -1150,6 +1192,12 @@ export default async function LocationRoute({ params, searchParams }: Props) {
       item.status && (item.school_type_id === schoolTypeValue || toSeoSlug(item.slug || item.type_name) === schoolTypeValue),
     );
     if ((boardValue && !board) || (gradeValue && !grade) || (schoolTypeValue && !schoolType)) notFound();
+    const academicYearCode = filterValues.academic_year || "";
+    let academicYearRows: AcademicYearListItem[] = [];
+    if (academicYearCode) {
+      academicYearRows = await fetchAllPages(await fees.academicYears(), 100);
+      if (!academicYearRows.some((year) => year.status && year.code === academicYearCode)) notFound();
+    }
     const sortValue = filterValues.sort ?? "";
     const ordering = sortValue.startsWith("descending-")
       ? `-${sortValue.slice("descending-".length).replace(/-/g, "_")}`
@@ -1187,6 +1235,7 @@ export default async function LocationRoute({ params, searchParams }: Props) {
             accreditation: readable("accreditation").toUpperCase(),
             minFee: filterValues.min_fee ?? "",
             maxFee: filterValues.max_fee ?? "",
+            academicYearCode,
             query: readable("q"),
             ordering: matchedSort ?? "school_name",
             page,

@@ -64,38 +64,32 @@
 </section>
 {% else %}
 <section class="be-home-stats">
-  <a href="{% url 'admin:schools_school_changelist' %}"><span>Total institutions</span><strong>{{ s.total_institutions }}</strong></a>
-  <a href="{% url 'admin:schools_school_changelist' %}"><span>Boarding schools</span><strong>{{ s.school_total }}</strong></a>
-  <a href="{% url 'admin:colleges_college_changelist' %}"><span>Management colleges</span><strong>{{ s.management_colleges }}</strong></a>
-  <a href="{% url 'admin:colleges_college_changelist' %}"><span>Engineering colleges</span><strong>{{ s.engineering_colleges }}</strong></a>
-  <a href="{% url 'admin:index' %}?section=analytics"><span>Unclassified institutions</span><strong>{{ s.institution_counts.unclassified }}</strong></a>
-  <a href="{% url 'admin:index' %}?section=analytics"><span>Multi-category institutions</span><strong>{{ s.institution_counts.multi_category }}</strong></a>
-  <a href="{% url 'admin:index' %}?section=analytics"><span>Cross-model duplicate IDs</span><strong>{{ s.institution_counts.cross_model_duplicates }}</strong></a>
-  <a href="{% url 'admin:colleges_collegeprogram_changelist' %}"><span>Academic programs</span><strong>{{ s.academic_programs }}</strong></a>
-  <a href="{% url 'admin:colleges_collegesourcerecord_changelist' %}"><span>Imported source records</span><strong>{{ s.imported_records }}</strong></a>
-  <a href="{% url 'admin:schools_school_changelist' %}"><span>Schools</span><strong>{{ s.school_total }}</strong></a>
-  <a href="{% url 'admin:schools_school_changelist' %}?verification_status__exact=VERIFIED"><span>Approved</span><strong>{{ s.verification.verified }}</strong></a>
-  <a href="{% url 'admin:index' %}?section=pending"><span>Schools awaiting verification</span><strong>{{ s.verification.awaiting }}</strong></a>
+  <a href="{% url 'admin:schools_school_changelist' %}"><span>All schools</span><strong>{{ s.school_total }}</strong></a>
+  <a href="{% url 'admin:schools_school_changelist' %}?verification_status__exact=VERIFIED"><span>Approved schools</span><strong>{{ s.school_approved_total }}</strong></a>
+  <a href="{% url 'admin:schools_school_changelist' %}?verification_status__exact=PENDING"><span>Pending schools</span><strong>{{ s.school_pending_total }}</strong></a>
   <a href="{% url 'admin:schools_school_changelist' %}?is_featured__exact=1"><span>Featured schools</span><strong>{{ s.featured_schools }}</strong></a>
-  <a href="{% url 'admin:index' %}?section=popularity"><span>Popularity rankings</span><strong>{{ s.popularity_rows }}</strong></a>
-  <a href="{% url 'admin:index' %}?section=reviews"><span>Reviews</span><strong>{{ s.total_reviews }}</strong></a>
-  <a href="{% url 'admin:admissions_admissionenquiry_changelist' %}"><span>Admission leads</span><strong>{{ s.enquiry_new }}</strong></a>
-  <a href="{% url 'admin:admissions_counsellingrequest_changelist' %}"><span>Counselling requests</span><strong>{{ s.new_counselling }}</strong></a>
+  <a href="{% url 'admin:schools_school_changelist' %}?ownership__is_active__exact=1"><span>Claimed schools</span><strong>{{ s.school_claimed_total }}</strong></a>
+  <a href="{% url 'admin:colleges_college_changelist' %}"><span>All colleges</span><strong>{{ s.college_total }}</strong></a>
+  <a href="{% url 'admin:colleges_college_changelist' %}?verification_status__exact=VERIFIED"><span>Approved colleges</span><strong>{{ s.college_approved_total }}</strong></a>
+  <a href="{% url 'admin:colleges_college_changelist' %}?verification_status__exact=PENDING"><span>Pending colleges</span><strong>{{ s.college_pending_total }}</strong></a>
+  <a href="{% url 'admin:colleges_college_changelist' %}?is_featured__exact=1"><span>Featured colleges</span><strong>{{ s.featured_colleges }}</strong></a>
+  <a href="{% url 'admin:colleges_college_changelist' %}?claim_ownership__is_active__exact=1"><span>Claimed colleges</span><strong>{{ s.college_claimed_total }}</strong></a>
+  <a href="{% url 'admin:reviews_review_changelist' %}?status__exact=PENDING"><span>Pending reviews</span><strong>{{ s.pending_reviews }}</strong></a>
 </section>
 
-{% if s.verification.awaiting %}
+{% if s.school_pending_total or s.college_pending_total %}
 <section class="be-directory" role="status">
   <header>
-    <h2>Schools need a verification decision</h2>
-    <a href="{% url 'admin:index' %}?section=pending">Review schools</a>
-    <a href="{% url 'admin:schools_school_verification_queue' %}">Open verification queue</a>
+    <h2>Institutions need a verification decision</h2>
+    <a href="{% url 'admin:schools_school_changelist' %}?verification_status__exact=PENDING">Review schools ({{ s.school_pending_total }})</a>
+    <a href="{% url 'admin:colleges_college_changelist' %}?verification_status__exact=PENDING">Review colleges ({{ s.college_pending_total }})</a>
   </header>
-  <p>{{ s.verification.awaiting }} school record{{ s.verification.awaiting|pluralize }} {{ s.verification.awaiting|yesno:"is,are" }} waiting for review.</p>
+  <p>Pending school and college records are ready for review.</p>
 </section>
 {% endif %}
 
 <section class="be-directory" aria-label="Recent institution additions">
-  <header><h2>Recent institution additions</h2><a href="{% url 'admin:colleges_college_changelist' %}">Open colleges</a></header>
+  <header><h2>Recent institution additions</h2><a href="{% url 'admin:schools_school_changelist' %}">Open schools</a><a href="{% url 'admin:colleges_college_changelist' %}">Open colleges</a></header>
   <div class="be-home-table-wrap">
     <table class="be-home-table"><thead><tr><th>Institution</th><th>Category</th><th>Location</th><th>Status</th></tr></thead><tbody>
       {% for school in s.recent_schools %}
@@ -104,17 +98,6 @@
       {% for college in s.recent_colleges %}
       <tr><td><strong>{{ college.college_name }}</strong></td><td>College</td><td>{{ college.city.city_name|default:"—" }}, {{ college.state.state_name|default:"—" }}</td><td>{{ college.get_verification_status_display }}</td></tr>
       {% empty %}{% if not s.recent_schools %}<tr><td colspan="4">No recent institutions found.</td></tr>{% endif %}{% endfor %}
-    </tbody></table>
-  </div>
-</section>
-
-<section class="be-directory" aria-label="Recent administrative activity">
-  <header><h2>Recent administrative activity</h2><a href="/admin/admin/logentry/">Open activity log</a></header>
-  <div class="be-home-table-wrap">
-    <table class="be-home-table"><thead><tr><th>Administrator</th><th>Action</th><th>Object</th><th>Time</th></tr></thead><tbody>
-      {% for event in s.recent_admin_activity %}
-      <tr><td>{{ event.user.get_full_name|default:event.user.username }}</td><td>{{ event.get_action_flag_display }}</td><td>{{ event.object_repr|truncatechars:70 }}</td><td>{{ event.action_time }}</td></tr>
-      {% empty %}<tr><td colspan="4">No administrative activity recorded.</td></tr>{% endfor %}
     </tbody></table>
   </div>
 </section>

@@ -284,6 +284,12 @@ class PageSection(models.Model):
 
 
 class SEOSettings(models.Model):
+    LISTING_TYPE_CHOICES = [
+        ("", "Content page"),
+        ("BOARDING_SCHOOL", "Boarding schools"),
+        ("ENGINEERING_COLLEGE", "Engineering colleges"),
+        ("MANAGEMENT_COLLEGE", "Management colleges"),
+    ]
     page = models.OneToOneField(
         WebsitePage,
         on_delete=models.CASCADE,
@@ -292,6 +298,32 @@ class SEOSettings(models.Model):
         blank=True,
     )
     key = models.CharField(max_length=240, unique=True)
+    listing_type = models.CharField(
+        max_length=32,
+        choices=LISTING_TYPE_CHOICES,
+        blank=True,
+        help_text="Select a directory type to make this URL a configurable listing page.",
+    )
+    board = models.ForeignKey(
+        "schools.Board",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="seo_settings",
+    )
+    gender = models.CharField(
+        max_length=10,
+        choices=[("", "Any"), ("COED", "Co-ed"), ("BOYS", "Boys"), ("GIRLS", "Girls")],
+        blank=True,
+    )
+    affiliation = models.CharField(max_length=180, blank=True)
+    academic_year = models.ForeignKey(
+        "fees.AcademicYear",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="seo_settings",
+    )
     title = models.CharField(max_length=240, blank=True)
     description = models.CharField(max_length=500, blank=True)
     keywords = models.JSONField(default=list, blank=True)

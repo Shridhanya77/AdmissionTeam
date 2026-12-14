@@ -115,7 +115,7 @@ def school_type_ids_for_home_category(category):
     ]
 
 
-def annual_fee_subquery():
+def annual_fee_subquery(academic_year_code=None):
     """Starting yearly tuition for a school, annotated as ``annual_fee``.
 
     Uses only published fee structures for the current academic year and
@@ -138,11 +138,16 @@ def annual_fee_subquery():
         fee_structure__school_id=OuterRef("pk"),
         fee_structure__status=True,
         fee_structure__published=True,
+        fee_structure__academic_year__status=True,
         amount__isnull=False,
-    ) & (
-        Q(fee_structure__academic_year__is_current=True)
-        | Q(fee_structure__academic_year__year_code__in=["2026-2027", "2026-27"])
     )
+    if academic_year_code:
+        published &= Q(fee_structure__academic_year__year_code=academic_year_code)
+    else:
+        published &= (
+            Q(fee_structure__academic_year__is_current=True)
+            | Q(fee_structure__academic_year__year_code__in=["2026-2027", "2026-27"])
+        )
     tuition = (
         Q(item_name__icontains="tuition")
         | Q(item_name__icontains="composite")

@@ -2413,6 +2413,73 @@ class SchoolClassificationTests(TestCase):
             {'AFFORDABLE'},
         )
 
+    def test_academic_year_filter_uses_that_years_published_fees(self):
+        selected_year = AcademicYear.objects.create(
+            year_code='2027-28',
+            year_name='Academic Year 2027-28',
+            start_date=date(2027, 4, 1),
+            end_date=date(2028, 3, 31),
+            is_current=False,
+        )
+        current_year = AcademicYear.objects.create(
+            year_code='2026-27',
+            year_name='Academic Year 2026-27',
+            start_date=date(2026, 4, 1),
+            end_date=date(2027, 3, 31),
+            is_current=True,
+        )
+        matching = self.create_school('YEAR-MATCH')
+        for year, amount in (
+            (current_year, Decimal('500000')),
+            (selected_year, Decimal('900000')),
+        ):
+            structure = FeeStructure.objects.create(
+                structure_code=f'YEAR-MATCH-{year.year_code}',
+                structure_name='Published fees',
+                school=matching,
+                academic_year=year,
+                effective_from=year.start_date,
+                status=True,
+                published=True,
+            )
+            FeeItem.objects.create(
+                fee_structure=structure,
+                item_code='TUITION',
+                item_name='Tuition',
+                amount=amount,
+            )
+
+        other = self.create_school('YEAR-OTHER')
+        other_structure = FeeStructure.objects.create(
+            structure_code='YEAR-OTHER-2026',
+            structure_name='Published fees',
+            school=other,
+            academic_year=current_year,
+            effective_from=current_year.start_date,
+            status=True,
+            published=True,
+        )
+        FeeItem.objects.create(
+            fee_structure=other_structure,
+            item_code='TUITION',
+            item_name='Tuition',
+            amount=Decimal('900000'),
+        )
+
+        result = SchoolFilter(
+            QueryDict('academic_year=2027-28&min_fee=800000&max_fee=1000000'),
+            queryset=School.objects.all(),
+        )
+        self.assertTrue(result.is_valid(), result.errors)
+        self.assertSetEqual(
+            set(result.qs.values_list('school_code', flat=True)),
+            {'YEAR-MATCH'},
+        )
+        self.assertEqual(
+            result.qs.get(school_code='YEAR-MATCH').annual_fee,
+            Decimal('900000.00'),
+        )
+
     def test_school_list_api_returns_current_published_annual_fee(self):
         current_year = AcademicYear.objects.create(
             year_code='2026-27',

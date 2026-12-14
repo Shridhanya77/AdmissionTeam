@@ -16,6 +16,7 @@ from django_filters.rest_framework import DjangoFilterBackend
 from django_filters import rest_framework as django_filters
 from apps.geography.models import City, Country, Location, State
 from apps.reviews.models import Review
+from apps.fees.models import AcademicYear
 from config.pagination import SchoolDirectoryPagination
 from apps.users.permissions import IsPlatformAdmin, IsStaffAdmin, IsVerifiedSchoolAdmin
 from .models import (
@@ -161,6 +162,7 @@ class SchoolFilter(django_filters.FilterSet):
     is_featured = django_filters.BooleanFilter(method='filter_is_featured')
     min_fee = django_filters.NumberFilter(method='filter_min_fee')
     max_fee = django_filters.NumberFilter(method='filter_max_fee')
+    academic_year = django_filters.CharFilter(method='filter_academic_year')
 
     class Meta:
         model = School
@@ -274,18 +276,29 @@ class SchoolFilter(django_filters.FilterSet):
             school_grades__is_active=True,
         ).distinct()
 
+    def filter_academic_year(self, queryset, name, value):
+        if not AcademicYear.objects.filter(year_code=value, status=True).exists():
+            return queryset.none()
+        return queryset.filter(
+            fee_structures__academic_year__year_code=value,
+            fee_structures__academic_year__status=True,
+            fee_structures__status=True,
+            fee_structures__published=True,
+        ).distinct()
+
     @staticmethod
-    def annual_fee_subquery():
+    def annual_fee_subquery(academic_year_code=None):
         """Starting yearly tuition. Delegates to the shared queryset helper so
         the directory filters and saved-search matching agree on fees."""
-        return _shared_annual_fee_subquery()
+        return _shared_annual_fee_subquery(academic_year_code)
 
     def _filter_fee(self, queryset, lookup, value):
         if value is None:
             return queryset
         if 'annual_fee' not in queryset.query.annotations:
+            academic_year_code = self.data.get('academic_year')
             queryset = queryset.annotate(
-                annual_fee=self.annual_fee_subquery(),
+                annual_fee=self.annual_fee_subquery(academic_year_code),
             )
         return queryset.filter(**{f'annual_fee__{lookup}': value})
 
@@ -474,6 +487,15 @@ class SchoolViewSet(ReadWriteModelViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset()
+        academic_year_code = getattr(
+            getattr(self, "request", None),
+            "query_params",
+            {},
+        ).get("academic_year")
+        if academic_year_code:
+            queryset = queryset.annotate(
+                annual_fee=SchoolFilter.annual_fee_subquery(academic_year_code),
+            )
         user = getattr(getattr(self, "request", None), "user", None)
         is_platform_admin = bool(
             user is not None

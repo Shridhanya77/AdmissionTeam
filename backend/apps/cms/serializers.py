@@ -175,6 +175,12 @@ class PageSectionSerializer(serializers.ModelSerializer):
 
 
 class SEOSettingsSerializer(serializers.ModelSerializer):
+    academic_year_code = serializers.CharField(
+        source="academic_year.year_code",
+        read_only=True,
+        default="",
+    )
+
     class Meta:
         model = SEOSettings
         fields = "__all__"

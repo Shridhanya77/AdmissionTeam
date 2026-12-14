@@ -889,6 +889,7 @@ class StaffAdminBackendLoginTests(TestCase):
         self.assertTrue(user.has_perm("blogs.change_blogpost"))
         self.assertTrue(_can_manage_blogs(request))
         self.assertTrue(user.has_perm("reviews.view_review"))
+        self.assertTrue(user.has_perm("schools.view_schoolclaimrequest"))
         self.assertFalse(user.has_perm("reviews.change_review"))
         self.assertFalse(user.has_perm("schools.delete_school"))
         self.assertFalse(user.has_perm("users.view_user"))
@@ -903,6 +904,7 @@ class StaffAdminBackendLoginTests(TestCase):
             "admin:admissions_counsellingrequest_changelist",
             "admin:fees_feestructure_changelist",
             "admin:reviews_review_changelist",
+            "admin:schools_schoolclaimrequest_changelist",
             "admin:guides_guidearticle_changelist",
         ):
             with self.subTest(route=route_name):

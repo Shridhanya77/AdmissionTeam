@@ -56,6 +56,7 @@ class College(models.Model):
     source_name = models.CharField(max_length=160, blank=True)
     source_url = models.URLField(max_length=500, blank=True)
     status = models.BooleanField(default=True, db_index=True)
+    is_featured = models.BooleanField(default=False, db_index=True)
     use_manual_review_count = models.BooleanField(
         default=False,
         help_text="When enabled, the public review count uses the managed value below.",

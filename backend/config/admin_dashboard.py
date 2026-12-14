@@ -342,6 +342,7 @@ def build_stats():
         SchoolPopularity,
         SchoolProfileChange,
         InstitutionFactSource,
+        SchoolOwnership,
     )
     from apps.schools.querysets import school_verification_review_queryset
     from apps.users.models import User
@@ -366,7 +367,22 @@ def build_stats():
         verified=Count("pk", filter=Q(verification_status="VERIFIED")),
         pending=Count("pk", filter=Q(verification_status="PENDING")),
         unverified=Count("pk", filter=Q(verification_status="UNVERIFIED")),
+        featured=Count("pk", filter=Q(is_featured=True)),
     )
+    directory_schools = School.objects.aggregate(
+        total=Count("pk"),
+        verified=Count("pk", filter=Q(verification_status="VERIFIED")),
+        pending=Count("pk", filter=Q(verification_status="PENDING")),
+        featured=Count("pk", filter=Q(is_featured=True)),
+    )
+    claimed_schools = SchoolOwnership.objects.filter(
+        is_active=True,
+        school__isnull=False,
+    ).count()
+    claimed_colleges = SchoolOwnership.objects.filter(
+        is_active=True,
+        college__isnull=False,
+    ).count()
     institution_category_counts = {
         "BOARDING_SCHOOLS": institution_counts["boarding_schools"],
         "MANAGEMENT_COLLEGES": institution_counts["management_colleges"],
@@ -794,11 +810,20 @@ def build_stats():
         ],
         "months": _enquiry_trend(now),
         "total_reviews": reviews["total"],
+        "pending_reviews": reviews["pending"],
         "total_counselling": counselling["total"],
         "new_counselling": counselling["new"],
         "popularity_rows": SchoolPopularity.objects.count(),
-        "featured_schools": boarding_schools.filter(is_featured=True).count(),
-        "school_total": schools["total"],
+        "featured_schools": directory_schools["featured"],
+        "school_total": directory_schools["total"],
+        "school_approved_total": directory_schools["verified"],
+        "school_pending_total": directory_schools["pending"],
+        "school_claimed_total": claimed_schools,
+        "college_total": colleges["total"],
+        "college_approved_total": colleges["verified"],
+        "college_pending_total": colleges["pending"],
+        "featured_colleges": colleges["featured"],
+        "college_claimed_total": claimed_colleges,
         "enquiry_new": enquiries["new"],
         "recent_enquiries": recent_enquiries,
         "recent_reviews": recent_reviews,

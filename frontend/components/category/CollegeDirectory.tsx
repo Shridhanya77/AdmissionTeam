@@ -58,6 +58,7 @@ type Props = {
   emptyLabel: string;
   image: string;
   initialFilters?: Partial<DirectoryFilters>;
+  preservePath?: boolean;
 };
 
 const DEFAULT_FILTERS: DirectoryFilters = {
@@ -132,6 +133,7 @@ export default function CollegeDirectory({
   emptyLabel,
   image,
   initialFilters,
+  preservePath = false,
 }: Props) {
   usePageCategory(category === "ENGINEERING" ? "ENGINEERING_COLLEGE" : "MANAGEMENT_COLLEGE");
   const cms = useCmsConfig();
@@ -296,6 +298,22 @@ export default function CollegeDirectory({
       }
       return;
     }
+    if (preservePath) {
+      const params = new URLSearchParams();
+      Object.entries(filters).forEach(([key, value]) => {
+        if (key !== "page" && key !== "page_size" && value && value !== DEFAULT_FILTERS[key as keyof DirectoryFilters]) {
+          params.set(key, String(value));
+        }
+      });
+      Object.keys(initialFilters ?? {}).forEach((key) => {
+        if (!filters[key as keyof DirectoryFilters]) params.set(key, "");
+      });
+      const query = params.toString();
+      if (query !== searchParams.toString()) {
+        router.replace(`${window.location.pathname}${query ? `?${query}` : ""}`, { scroll: false });
+      }
+      return;
+    }
     const pathFilters: Record<string, string> = {};
     const selectedState = states.find((state) => state.state_id === filters.state);
     const selectedCity = cities.find((city) => city.city_id === filters.city);
@@ -309,7 +327,7 @@ export default function CollegeDirectory({
       }
     });
     router.replace(collegeDirectoryPath(category, pathFilters), { scroll: false });
-  }, [filters, router, category, states, cities, searchParams]);
+  }, [filters, router, category, states, cities, searchParams, preservePath, initialFilters]);
 
   useEffect(() => {
     let active = true;
