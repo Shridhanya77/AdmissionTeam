@@ -3037,20 +3037,181 @@ class SchoolProfileReviewWorkflowTests(TestCase):
         reviewer_client = APIClient()
         reviewer_client.force_login(self.reviewer)
         self.assertContains(reviewer_client.get(queue_url), "Review laboratory")
-        response = reviewer_client.post(
-            queue_url,
-            {
-                "content_change_id": str(pending.pk),
-                "action": "approve",
-                "review_note": "Approved.",
-            },
-        )
+        with override_settings(
+            OTP_BACKEND="memory",
+            OTP_EXPIRY_SECONDS=300,
+            OTP_RESEND_COOLDOWN=60,
+            OTP_MAX_ATTEMPTS=5,
+        ):
+            from apps.notifications.otp import get_store
 
-        self.assertEqual(response.status_code, 302)
+            get_store().values.clear()
+            with patch("apps.notifications.otp.generate_code", return_value="123456"), patch(
+                "apps.notifications.otp._send"
+            ):
+                response = reviewer_client.post(
+                    queue_url,
+                    {
+                        "content_change_id": str(pending.pk),
+                        "action": "approve",
+                        "review_note": "Approved.",
+                    },
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertFalse(
+                    SchoolFacility.objects.filter(
+                        school=self.school, facility=facility
+                    ).exists()
+                )
+
+                sent = reviewer_client.post(
+                    queue_url,
+                    {
+                        "content_change_id": str(pending.pk),
+                        "action": "send_code",
+                    },
+                )
+                self.assertEqual(sent.status_code, 302)
+                submit_school_content_change(
+                    self.school,
+                    self.school_admin,
+                    pending.content_type,
+                    pending.change_key,
+                    {
+                        "facility_id": str(facility.pk),
+                        "available": True,
+                        "quantity_or_capacity": 2,
+                        "description": "Updated during review",
+                    },
+                    action=pending.action,
+                    target_id=facility.pk,
+                )
+                stale_code = reviewer_client.post(
+                    queue_url,
+                    {
+                        "content_change_id": str(pending.pk),
+                        "action": "verify_code",
+                        "verification_code": "123456",
+                    },
+                )
+                self.assertEqual(stale_code.status_code, 302)
+                pending.refresh_from_db()
+                self.assertIsNone(pending.verification_verified_at)
+                sent = reviewer_client.post(
+                    queue_url,
+                    {
+                        "content_change_id": str(pending.pk),
+                        "action": "send_code",
+                    },
+                )
+                self.assertEqual(sent.status_code, 302)
+                verified = reviewer_client.post(
+                    queue_url,
+                    {
+                        "content_change_id": str(pending.pk),
+                        "action": "verify_code",
+                        "verification_code": "123456",
+                    },
+                )
+                self.assertEqual(verified.status_code, 302)
+                response = reviewer_client.post(
+                    queue_url,
+                    {
+                        "content_change_id": str(pending.pk),
+                        "action": "approve",
+                        "review_note": "Approved.",
+                    },
+                )
+                self.assertEqual(response.status_code, 302)
+            get_store().values.clear()
+
         self.assertEqual(
             SchoolFacility.objects.get(school=self.school, facility=facility).description,
-            "Two laboratories",
+            "Updated during review",
         )
+
+    def test_college_profile_changes_require_email_code_before_approval(self):
+        college = College.objects.create(
+            college_code="CLG-OTP-TEST",
+            college_name="College OTP Test",
+            slug="college-otp-test",
+            country=self.school.country,
+            state=self.school.state,
+            city=self.school.city,
+            about="Current college profile",
+        )
+        college_admin = User.objects.create_user(
+            username="college-profile-admin",
+            email="college-profile-admin@example.test",
+            password="secret-pass",
+            role=User.ROLE_SCHOOL_ADMIN,
+        )
+        SchoolAdminProfile.objects.create(user=college_admin, college=college)
+        admin_client = APIClient()
+        admin_client.force_authenticate(user=college_admin)
+        submitted = admin_client.post(
+            "/api/dashboards/college/",
+            {"about": "Proposed college profile"},
+            format="json",
+        )
+        self.assertEqual(submitted.status_code, 201, submitted.data)
+        pending = college.profile_changes.get(status="PENDING")
+
+        queue_url = reverse("admin:schools_school_profile_review_queue")
+        reviewer_client = APIClient()
+        reviewer_client.force_login(self.reviewer)
+        with override_settings(
+            OTP_BACKEND="memory",
+            OTP_EXPIRY_SECONDS=300,
+            OTP_RESEND_COOLDOWN=60,
+            OTP_MAX_ATTEMPTS=5,
+        ):
+            from apps.notifications.otp import get_store
+
+            get_store().values.clear()
+            with patch("apps.notifications.otp.generate_code", return_value="654321"), patch(
+                "apps.notifications.otp._send"
+            ):
+                response = reviewer_client.post(
+                    queue_url,
+                    {
+                        "college_change_id": str(pending.pk),
+                        "action": "approve",
+                    },
+                )
+                self.assertEqual(response.status_code, 302)
+                college.refresh_from_db()
+                self.assertEqual(college.about, "Current college profile")
+
+                sent = reviewer_client.post(
+                    queue_url,
+                    {
+                        "college_change_id": str(pending.pk),
+                        "action": "send_code",
+                    },
+                )
+                self.assertEqual(sent.status_code, 302)
+                verified = reviewer_client.post(
+                    queue_url,
+                    {
+                        "college_change_id": str(pending.pk),
+                        "action": "verify_code",
+                        "verification_code": "654321",
+                    },
+                )
+                self.assertEqual(verified.status_code, 302)
+                response = reviewer_client.post(
+                    queue_url,
+                    {
+                        "college_change_id": str(pending.pk),
+                        "action": "approve",
+                    },
+                )
+                self.assertEqual(response.status_code, 302)
+            get_store().values.clear()
+
+        college.refresh_from_db()
+        self.assertEqual(college.about, "Proposed college profile")
 
     def test_django_video_inline_waits_for_super_admin_approval(self):
         video = SchoolVideo(

@@ -27,6 +27,8 @@ import {
   subscriptions,
   type CompletionSection,
   type ApplicationStatus,
+  type CollegeDashboardData,
+  type CollegeProfileChangeInput,
   type EnquiryStatus,
   type SchoolAdmissionResourceRecord,
   type SchoolDashboardData,
@@ -1825,6 +1827,79 @@ function profilePayload(data: SchoolDashboardData): SchoolPortalUpdate {
   };
 }
 
+function CollegeProfileChangeForm({
+  college,
+}: {
+  college: CollegeDashboardData["college"];
+}) {
+  const [values, setValues] = useState<
+    Omit<CollegeProfileChangeInput, "established_year"> & {
+      established_year: string;
+    }
+  >(() => ({
+    ...college,
+    established_year:
+      college.established_year == null ? "" : String(college.established_year),
+  }));
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  function update(
+    field: Exclude<keyof CollegeProfileChangeInput, "established_year">,
+    value: string,
+  ) {
+    setValues((current) => ({ ...current, [field]: value }));
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
+    setError("");
+    try {
+      const payload = {
+        ...values,
+        established_year: values.established_year.trim()
+          ? Number(values.established_year)
+          : null,
+      };
+      const result = await dashboards.updateCollegeProfile(payload);
+      setMessage(result.detail);
+    } catch (reason) {
+      const detail = apiErrorMessage(reason);
+      setError(detail);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <article className="sa-card">
+      <header>
+        <h2>Request college profile changes</h2>
+        <p>Changes stay private until a Super Admin reviews and approves them.</p>
+      </header>
+      <form className="sa-form-grid" onSubmit={submit}>
+        <label>College name<input value={values.college_name ?? ""} onChange={(event) => update("college_name", event.target.value)} required /></label>
+        <label>Phone<input value={values.phone ?? ""} onChange={(event) => update("phone", event.target.value)} /></label>
+        <label>Email<input type="email" value={values.email ?? ""} onChange={(event) => update("email", event.target.value)} /></label>
+        <label>Website<input type="url" value={values.website ?? ""} onChange={(event) => update("website", event.target.value)} /></label>
+        <label>Address<input value={values.address ?? ""} onChange={(event) => update("address", event.target.value)} /></label>
+        <label>Locality<input value={values.locality ?? ""} onChange={(event) => update("locality", event.target.value)} /></label>
+        <label>PIN code<input value={values.pincode ?? ""} onChange={(event) => update("pincode", event.target.value)} /></label>
+        <label>Established year<input type="number" min="1000" max="9999" value={values.established_year} onChange={(event) => setValues((current) => ({ ...current, established_year: event.target.value }))} /></label>
+        <label>Logo URL<input type="url" value={values.logo_url ?? ""} onChange={(event) => update("logo_url", event.target.value)} /></label>
+        <label>Cover image URL<input type="url" value={values.cover_image_url ?? ""} onChange={(event) => update("cover_image_url", event.target.value)} /></label>
+        <label className="sa-form-grid__wide">About<textarea rows={5} value={values.about ?? ""} onChange={(event) => update("about", event.target.value)} /></label>
+        {error && <p className="sa-state sa-state--error" role="alert">{error}</p>}
+        {message && <p className="sa-state" role="status">{message}</p>}
+        <button type="submit" disabled={busy}>{busy ? "Submitting…" : "Submit for approval"}</button>
+      </form>
+    </article>
+  );
+}
+
 function CollegeAdminConsole() {
   const { user, logout } = useAuth();
   const { data, loading, error, reload } = useDashboardData(dashboards.college);
@@ -1852,6 +1927,7 @@ function CollegeAdminConsole() {
           <PlanList onPurchased={() => setRefreshKey((key) => key + 1)} />
           <SubscriptionAccount key={refreshKey} mode="subscription" onUpgrade={() => window.scrollTo({ top: 0, behavior: "smooth" })} />
           <SubscriptionAccount key={`payments-${refreshKey}`} mode="payments" onUpgrade={() => window.scrollTo({ top: 0, behavior: "smooth" })} />
+          <CollegeProfileChangeForm college={data.college} />
           <article className="sa-card">
             <header><h2>Recent enquiries</h2></header>
             <div className="sa-table-wrap">

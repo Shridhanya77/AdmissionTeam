@@ -14,6 +14,7 @@ TEMPLATE_VARIABLES = {
     "login_otp": ["user_name", "user_email", "otp_code", "site_name", "expiry_minutes"],
     "forgot_password_otp": ["user_name", "user_email", "otp_code", "site_name", "expiry_minutes"],
     "email_change_verification": ["user_name", "user_email", "otp_code", "site_name", "expiry_minutes"],
+    "change_approval_verification": ["user_name", "user_email", "otp_code", "site_name", "expiry_minutes"],
     "registration_confirmation": ["user_name", "user_email", "site_name", "site_url"],
     "password_reset_confirmation": ["user_name", "site_name"],
     "enquiry_confirmation": ["user_name", "institution_name", "institution_category", "site_name", "support_email"],
@@ -27,6 +28,7 @@ OTP_TEMPLATE_KEYS = {
     "login": "login_otp",
     "password_reset": "forgot_password_otp",
     "email_change": "email_change_verification",
+    "change_approval": "change_approval_verification",
 }
 
 DEFAULT_VARIABLES = [

@@ -78,6 +78,8 @@ def submit_school_content_change(
     pending.payload = payload
     pending.submitted_by = submitted_by
     pending.submitted_at = timezone.now()
+    pending.verification_verified_by = None
+    pending.verification_verified_at = None
     pending.save(
         update_fields=[
             "content_type",
@@ -86,6 +88,8 @@ def submit_school_content_change(
             "payload",
             "submitted_by",
             "submitted_at",
+            "verification_verified_by",
+            "verification_verified_at",
         ]
     )
     return pending

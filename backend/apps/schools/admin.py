@@ -18,8 +18,17 @@ from django.utils import timezone
 from unfold.admin import ModelAdmin, TabularInline
 
 from apps.users.models import SchoolAdminProfile, User
+from apps.notifications.change_approval import (
+    request_change_approval_code,
+    verify_change_approval_code,
+)
 from apps.notifications.services import send_email_now
-from apps.colleges.models import College
+from apps.notifications.otp import OtpError
+from apps.colleges.models import College, CollegeProfileChange
+from apps.colleges.profile_changes import (
+    college_profile_change_rows,
+    review_college_profile_change,
+)
 from apps.users.school_admin_scope import (
     AssignedSchoolAdminMixin,
     CatalogVisibleToSchoolAdminMixin,
@@ -996,7 +1005,80 @@ class SchoolAdmin(AssignedSchoolAdminMixin, ModelAdmin):
             action = request.POST.get("action")
             change_id = request.POST.get("change_id")
             content_change_id = request.POST.get("content_change_id")
+            college_change_id = request.POST.get("college_change_id")
             note = request.POST.get("review_note", "").strip()
+            if action in {"send_code", "verify_code"}:
+                try:
+                    selected_change_id = forms.UUIDField().clean(
+                        college_change_id or content_change_id or change_id
+                    )
+                    if college_change_id:
+                        change = CollegeProfileChange.objects.select_related(
+                            "submitted_by"
+                        ).get(
+                            pk=selected_change_id,
+                            status=CollegeProfileChange.STATUS_PENDING,
+                        )
+                    elif content_change_id:
+                        change = SchoolContentChange.objects.select_related(
+                            "submitted_by"
+                        ).get(
+                            pk=selected_change_id,
+                            status=SchoolContentChange.STATUS_PENDING,
+                        )
+                    else:
+                        change = SchoolProfileChange.objects.select_related(
+                            "submitted_by"
+                        ).get(
+                            pk=selected_change_id,
+                            status=SchoolProfileChange.STATUS_PENDING,
+                        )
+                except ValidationError:
+                    messages.error(request, "Choose a valid pending institution change.")
+                except (
+                    CollegeProfileChange.DoesNotExist,
+                    SchoolContentChange.DoesNotExist,
+                    SchoolProfileChange.DoesNotExist,
+                ):
+                    messages.error(request, "That pending change no longer exists.")
+                else:
+                    try:
+                        if action == "send_code":
+                            recipient = request_change_approval_code(
+                                change,
+                                client_ip=request.META.get("REMOTE_ADDR", ""),
+                            )
+                            messages.success(
+                                request,
+                                f"A verification code was sent to {recipient}.",
+                            )
+                        else:
+                            verify_change_approval_code(
+                                change,
+                                request.user,
+                                request.POST.get("verification_code", ""),
+                            )
+                            messages.success(
+                                request,
+                                "The institution administrator's code was verified. You can now approve this change.",
+                            )
+                    except OtpError as error:
+                        messages.error(
+                            request,
+                            {
+                                "email_missing": "The submitting institution administrator has no email address.",
+                                "cooldown": "Wait before requesting another verification code.",
+                                "rate_limited": "Too many verification codes were requested. Try again later.",
+                                "otp_store_unavailable": "The verification service is unavailable. Try again later.",
+                                "expired": "That code has expired. Send a new code and try again.",
+                                "invalid_code": "The verification code is incorrect.",
+                                "too_many_attempts": "Too many incorrect codes were entered. Send a new code later.",
+                            }.get(error.code, "The verification code could not be processed."),
+                        )
+                    except ValueError as error:
+                        messages.error(request, str(error))
+                return redirect("admin:schools_school_profile_review_queue")
+
             if action not in {"approve", "reject"}:
                 messages.error(request, "Choose whether to approve or reject this submission.")
             elif action == "reject" and not note:
@@ -1004,13 +1086,55 @@ class SchoolAdmin(AssignedSchoolAdminMixin, ModelAdmin):
             else:
                 try:
                     selected_change_id = forms.UUIDField().clean(
-                        content_change_id or change_id
+                        college_change_id or content_change_id or change_id
                     )
                 except ValidationError:
-                    messages.error(request, "Choose a valid school submission.")
+                    messages.error(request, "Choose a valid institution submission.")
                 else:
-                    if content_change_id:
+                    if college_change_id:
                         try:
+                            change = CollegeProfileChange.objects.select_related(
+                                "college"
+                            ).get(pk=selected_change_id)
+                            if (
+                                action == "approve"
+                                and not change.verification_verified_at
+                            ):
+                                messages.error(
+                                    request,
+                                    "Send a verification code to the college administrator and verify it before approving.",
+                                )
+                                return redirect("admin:schools_school_profile_review_queue")
+                            change = review_college_profile_change(
+                                change_id=selected_change_id,
+                                reviewer=request.user,
+                                approve=action == "approve",
+                                note=note,
+                            )
+                        except CollegeProfileChange.DoesNotExist:
+                            messages.error(request, "That college profile submission no longer exists.")
+                        except ValueError as error:
+                            messages.error(request, str(error))
+                        else:
+                            messages.success(
+                                request,
+                                f"{change.college.college_name} profile submission {change.get_status_display().lower()}.",
+                            )
+                            return redirect("admin:schools_school_profile_review_queue")
+                    elif content_change_id:
+                        try:
+                            pending_change = SchoolContentChange.objects.get(
+                                pk=selected_change_id
+                            )
+                            if (
+                                action == "approve"
+                                and not pending_change.verification_verified_at
+                            ):
+                                messages.error(
+                                    request,
+                                    "Send a verification code to the school administrator and verify it before approving.",
+                                )
+                                return redirect("admin:schools_school_profile_review_queue")
                             change = review_school_content_change(
                                 change_id=selected_change_id,
                                 reviewer=request.user,
@@ -1039,6 +1163,18 @@ class SchoolAdmin(AssignedSchoolAdminMixin, ModelAdmin):
                             return redirect("admin:schools_school_profile_review_queue")
                     else:
                         try:
+                            pending_change = SchoolProfileChange.objects.get(
+                                pk=selected_change_id
+                            )
+                            if (
+                                action == "approve"
+                                and not pending_change.verification_verified_at
+                            ):
+                                messages.error(
+                                    request,
+                                    "Send a verification code to the school administrator and verify it before approving.",
+                                )
+                                return redirect("admin:schools_school_profile_review_queue")
                             change = review_school_profile_change(
                                 change_id=selected_change_id,
                                 reviewer=request.user,
@@ -1086,12 +1222,30 @@ class SchoolAdmin(AssignedSchoolAdminMixin, ModelAdmin):
             }
             for change in pending_content_changes
         ]
+        pending_college_changes = (
+            CollegeProfileChange.objects.filter(
+                status=CollegeProfileChange.STATUS_PENDING
+            )
+            .select_related("college", "submitted_by")
+            .order_by("submitted_at")
+        )
+        college_rows = [
+            {
+                "change": change,
+                "fields": college_profile_change_rows(change),
+                "college_url": reverse(
+                    "admin:colleges_college_change", args=[change.college_id]
+                ),
+            }
+            for change in pending_college_changes
+        ]
         context = {
             **self.admin_site.each_context(request),
             "opts": self.model._meta,
-            "title": "Pending school changes",
+            "title": "Pending institution changes",
             "pending_changes": rows,
             "pending_content_changes": content_rows,
+            "pending_college_changes": college_rows,
         }
         return render(
             request,

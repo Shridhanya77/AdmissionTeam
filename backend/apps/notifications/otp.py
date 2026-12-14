@@ -18,7 +18,7 @@ from apps.users.models import User
 logger = logging.getLogger(__name__)
 
 OTP_ROLES = {User.ROLE_PARENT, User.ROLE_SCHOOL_ADMIN}
-PURPOSES = {"register", "login", "password_reset", "email_change"}
+PURPOSES = {"register", "login", "password_reset", "email_change", "change_approval"}
 
 
 class OtpError(Exception):
@@ -140,20 +140,23 @@ def generate_code():
     return f"{secrets.randbelow(1_000_000):06d}"
 
 
-def _digest(user_id, purpose, code):
-    payload = f"{purpose}:{user_id}:{code}".encode()
+def _digest(user_id, purpose, code, scope=""):
+    challenge = f"{purpose}:{user_id}:{scope}:{code}" if scope else f"{purpose}:{user_id}:{code}"
+    payload = challenge.encode()
     return hmac.new(settings.SECRET_KEY.encode(), payload, hashlib.sha256).hexdigest()
 
 
-def _key(user_id, purpose):
-    return f"otp:{purpose}:{user_id}"
+def _key(user_id, purpose, scope=""):
+    suffix = f":{scope}" if scope else ""
+    return f"otp:{purpose}:{user_id}{suffix}"
 
 
-def issue_otp(user, purpose, *, recipient=None, pending_email="", client_ip=""):
+def issue_otp(user, purpose, *, recipient=None, pending_email="", client_ip="", scope=""):
     if purpose not in PURPOSES:
         raise OtpError("invalid_purpose")
     store = get_store()
-    cooldown_key = f"otp:cooldown:{purpose}:{user.pk}"
+    scope_suffix = f":{scope}" if scope else ""
+    cooldown_key = f"otp:cooldown:{purpose}:{user.pk}{scope_suffix}"
     if store.get(cooldown_key):
         raise OtpError("cooldown")
     address = recipient or user.email
@@ -168,45 +171,51 @@ def issue_otp(user, purpose, *, recipient=None, pending_email="", client_ip=""):
         raise OtpError("rate_limited")
     code = generate_code()
     record = json.dumps({
-        "digest": _digest(user.pk, purpose, code),
+        "digest": _digest(user.pk, purpose, code, scope),
         "attempts": 0,
         "pending_email": pending_email,
     })
-    store.set(_key(user.pk, purpose), record, settings.OTP_EXPIRY_SECONDS)
+    store.set(_key(user.pk, purpose, scope), record, settings.OTP_EXPIRY_SECONDS)
     store.set(cooldown_key, "1", settings.OTP_RESEND_COOLDOWN)
     try:
-        _send(address, purpose, code)
+        _send(
+            address,
+            purpose,
+            code,
+            user_name=user.get_full_name() or user.username,
+        )
     except Exception:
-        store.delete(_key(user.pk, purpose))
+        store.delete(_key(user.pk, purpose, scope))
         store.delete(cooldown_key)
         raise
     return code
 
 
-def verify_otp(user, purpose, code):
+def verify_otp(user, purpose, code, *, scope=""):
     if purpose not in PURPOSES or not code or len(str(code)) != 6:
         raise OtpError("invalid_code")
     store = get_store()
-    raw = store.get(_key(user.pk, purpose))
+    key = _key(user.pk, purpose, scope)
+    raw = store.get(key)
     if not raw:
         raise OtpError("expired")
     record = json.loads(raw)
     if record.get("attempts", 0) >= settings.OTP_MAX_ATTEMPTS:
-        store.delete(_key(user.pk, purpose))
+        store.delete(key)
         raise OtpError("too_many_attempts")
-    expected = _digest(user.pk, purpose, str(code))
+    expected = _digest(user.pk, purpose, str(code), scope)
     if not hmac.compare_digest(expected, record.get("digest", "")):
         record["attempts"] = record.get("attempts", 0) + 1
-        store.set(_key(user.pk, purpose), json.dumps(record), settings.OTP_EXPIRY_SECONDS)
+        store.set(key, json.dumps(record), settings.OTP_EXPIRY_SECONDS)
         if record["attempts"] >= settings.OTP_MAX_ATTEMPTS:
-            store.delete(_key(user.pk, purpose))
+            store.delete(key)
             raise OtpError("too_many_attempts")
         raise OtpError("invalid_code")
-    store.delete(_key(user.pk, purpose))
+    store.delete(key)
     return record
 
 
-def _send(recipient, purpose, code):
+def _send(recipient, purpose, code, *, user_name=""):
     from .email_provider import EmailDeliveryError
     from .models import EmailDelivery
 
@@ -215,6 +224,7 @@ def _send(recipient, purpose, code):
         "login": "Your AdmissionTeam sign-in code",
         "password_reset": "Your AdmissionTeam password reset code",
         "email_change": "Confirm your new AdmissionTeam email",
+        "change_approval": "Verify institution profile changes",
     }
     subject = subjects[purpose]
     minutes = max(int(getattr(settings, "OTP_EXPIRY_SECONDS", 300) // 60), 1)
@@ -236,6 +246,7 @@ def _send(recipient, purpose, code):
         ).first()
         if template is not None:
             rendered = render_email(template, {
+                "user_name": user_name,
                 "user_email": recipient,
                 "otp_code": code,
                 "expiry_minutes": minutes,

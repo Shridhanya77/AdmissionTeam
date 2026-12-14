@@ -639,6 +639,14 @@ class SchoolProfileChange(models.Model):
         blank=True,
         related_name="reviewed_school_profile_changes",
     )
+    verification_verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    verification_verified_at = models.DateTimeField(null=True, blank=True)
     reviewed_at = models.DateTimeField(null=True, blank=True)
     review_note = models.TextField(blank=True, max_length=1000)
 
@@ -729,6 +737,14 @@ class SchoolContentChange(models.Model):
         blank=True,
         related_name="reviewed_school_content_changes",
     )
+    verification_verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    verification_verified_at = models.DateTimeField(null=True, blank=True)
     reviewed_at = models.DateTimeField(null=True, blank=True)
     review_note = models.TextField(blank=True, max_length=1000)
 

@@ -4,8 +4,8 @@
 {% block content %}
 <div id="content-main">
   <div class="module">
-    <h2>{% translate "Pending school changes" %}</h2>
-    <p>{% translate "Only Super Admin approval updates public school information. The approved version stays visible while a submission is pending." %}</p>
+    <h2>{% translate "Pending institution changes" %}</h2>
+    <p>{% translate "Send a one-time email code to the submitting institution administrator and verify it before approving. The approved public profile remains live while changes are pending." %}</p>
     <h3>{% translate "Profile changes" %}</h3>
     {% for item in pending_changes %}
     <section class="be-panel">
@@ -24,16 +24,7 @@
           </tbody>
         </table>
       </div>
-      <form method="post">
-        {% csrf_token %}
-        <input type="hidden" name="change_id" value="{{ item.change.pk }}">
-        <label for="review-note-{{ item.change.pk }}">{% translate "Review note (required when rejecting)" %}</label>
-        <textarea id="review-note-{{ item.change.pk }}" name="review_note" rows="2" maxlength="1000"></textarea>
-        <div class="be-review-actions">
-          <button type="submit" name="action" value="approve" class="button default">{% translate "Approve and publish" %}</button>
-          <button type="submit" name="action" value="reject" class="button">{% translate "Reject" %}</button>
-        </div>
-      </form>
+      {% include "admin/schools/school/_change_approval_controls.html" with change=item.change change_field="change_id" institution_label="school" %}
     </section>
     {% empty %}
     <p class="be-empty">{% translate "There are no profile changes awaiting review." %}</p>
@@ -57,19 +48,34 @@
           </tbody>
         </table>
       </div>
-      <form method="post">
-        {% csrf_token %}
-        <input type="hidden" name="content_change_id" value="{{ item.change.pk }}">
-        <label for="content-review-note-{{ item.change.pk }}">{% translate "Review note (required when rejecting)" %}</label>
-        <textarea id="content-review-note-{{ item.change.pk }}" name="review_note" rows="2" maxlength="1000"></textarea>
-        <div class="be-review-actions">
-          <button type="submit" name="action" value="approve" class="button default">{% translate "Approve and publish" %}</button>
-          <button type="submit" name="action" value="reject" class="button">{% translate "Reject" %}</button>
-        </div>
-      </form>
+      {% include "admin/schools/school/_change_approval_controls.html" with change=item.change change_field="content_change_id" institution_label="school" %}
     </section>
     {% empty %}
     <p class="be-empty">{% translate "There are no facility, grade, fee, or media changes awaiting review." %}</p>
+    {% endfor %}
+
+    <h3>{% translate "College profile changes" %}</h3>
+    {% for item in pending_college_changes %}
+    <section class="be-panel">
+      <h3><a href="{{ item.college_url }}">{{ item.change.college.college_name }}</a></h3>
+      <p>
+        {% translate "Submitted by" %} {{ item.change.submitted_by.get_full_name|default:item.change.submitted_by.username }}
+        · {{ item.change.submitted_at|date:"M j, Y, H:i" }}
+      </p>
+      <div class="be-table-wrap">
+        <table class="be-table">
+          <thead><tr><th>{% translate "Field" %}</th><th>{% translate "Currently public" %}</th><th>{% translate "Proposed" %}</th></tr></thead>
+          <tbody>
+            {% for field in item.fields %}
+            <tr><th>{{ field.label }}</th><td>{{ field.current }}</td><td>{{ field.proposed }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% include "admin/schools/school/_change_approval_controls.html" with change=item.change change_field="college_change_id" institution_label="college" %}
+    </section>
+    {% empty %}
+    <p class="be-empty">{% translate "There are no college profile changes awaiting review." %}</p>
     {% endfor %}
   </div>
 </div>

@@ -210,6 +210,78 @@ class CollegeEngagement(models.Model):
         return f"{self.college.college_name} · {self.get_event_type_display()}"
 
 
+class CollegeProfileChange(models.Model):
+    STATUS_PENDING = "PENDING"
+    STATUS_APPROVED = "APPROVED"
+    STATUS_REJECTED = "REJECTED"
+    STATUS_SUPERSEDED = "SUPERSEDED"
+    STATUS_WITHDRAWN = "WITHDRAWN"
+    STATUS_CHOICES = [
+        (STATUS_PENDING, "Pending review"),
+        (STATUS_APPROVED, "Approved"),
+        (STATUS_REJECTED, "Rejected"),
+        (STATUS_SUPERSEDED, "Replaced by a newer submission"),
+        (STATUS_WITHDRAWN, "Withdrawn"),
+    ]
+
+    change_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    college = models.ForeignKey(
+        College,
+        on_delete=models.CASCADE,
+        related_name="profile_changes",
+    )
+    changes = models.JSONField()
+    status = models.CharField(
+        max_length=12,
+        choices=STATUS_CHOICES,
+        default=STATUS_PENDING,
+        db_index=True,
+    )
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="submitted_college_profile_changes",
+    )
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    verification_verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    verification_verified_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reviewed_college_profile_changes",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.TextField(blank=True, max_length=1000)
+
+    class Meta:
+        db_table = "college_profile_changes"
+        ordering = ["-submitted_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["college"],
+                condition=models.Q(status="PENDING"),
+                name="uq_college_profile_pending_change",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["status", "submitted_at"],
+                name="college_prof_status_sub_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.college.college_name}: {self.get_status_display()}"
+
+
 class CollegeCategory(models.Model):
     category = models.CharField(max_length=20, choices=College.CATEGORY_CHOICES, unique=True)
 

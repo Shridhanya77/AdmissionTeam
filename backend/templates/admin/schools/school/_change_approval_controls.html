@@ -1,0 +1,23 @@
+{% load i18n %}
+
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="{{ change_field }}" value="{{ change.pk }}">
+  {% if change.verification_verified_at %}
+  <p class="be-empty">{% translate "Administrator email verified" %} · {{ change.verification_verified_at|date:"M j, Y, H:i" }}</p>
+  {% else %}
+  <p>{% translate "Code recipient" %}: {{ change.submitted_by.email|default:"No email address on the administrator account" }}</p>
+  <div class="be-review-actions">
+    <button type="submit" name="action" value="send_code" class="button">{% translate "Send verification code" %}</button>
+    <label for="verification-code-{{ change.pk }}">{% translate "Enter the 6-digit code" %}</label>
+    <input id="verification-code-{{ change.pk }}" name="verification_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
+    <button type="submit" name="action" value="verify_code" class="button">{% translate "Verify code" %}</button>
+  </div>
+  {% endif %}
+  <label for="review-note-{{ change.pk }}">{% translate "Review note (required when rejecting)" %}</label>
+  <textarea id="review-note-{{ change.pk }}" name="review_note" rows="2" maxlength="1000"></textarea>
+  <div class="be-review-actions">
+    <button type="submit" name="action" value="approve" class="button default" {% if not change.verification_verified_at %}disabled{% endif %}>{% translate "Approve and publish" %}</button>
+    <button type="submit" name="action" value="reject" class="button">{% translate "Reject" %}</button>
+  </div>
+</form>

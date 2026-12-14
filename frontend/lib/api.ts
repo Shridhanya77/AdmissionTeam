@@ -2390,6 +2390,16 @@ export type CollegeDashboardData = {
     verification_status: VerificationStatus;
     city_name: string;
     state_name: string;
+    address: string;
+    locality: string;
+    pincode: string;
+    phone: string;
+    email: string;
+    website: string;
+    about: string;
+    established_year: number | null;
+    logo_url: string;
+    cover_image_url: string;
   };
   stats: {
     enquiries_total: number;
@@ -2400,6 +2410,20 @@ export type CollegeDashboardData = {
   };
   subscription: SubscriptionSummary;
   recent_enquiries: DashboardEnquiry[];
+};
+
+export type CollegeProfileChangeInput = {
+  college_name?: string;
+  address?: string;
+  locality?: string;
+  pincode?: string;
+  phone?: string;
+  email?: string;
+  website?: string;
+  about?: string;
+  established_year?: number | null;
+  logo_url?: string;
+  cover_image_url?: string;
 };
 
 export type StaffAdminDashboardData = {
@@ -2599,6 +2623,11 @@ export const dashboards = {
     }),
   admin: () => authRequest<AdminDashboardData>("/dashboards/admin/"),
   college: () => authRequest<CollegeDashboardData>("/dashboards/college/"),
+  updateCollegeProfile: (payload: CollegeProfileChangeInput) =>
+    authRequest<{ detail: string; change_id?: string; status?: string }>("/dashboards/college/", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   staffAdmin: () => authRequest<StaffAdminDashboardData>("/dashboards/staff-admin/"),
 };
 
