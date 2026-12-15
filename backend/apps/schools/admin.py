@@ -4,6 +4,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from rest_framework.exceptions import ValidationError as RestValidationError
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.admin.helpers import ActionForm
 from django.core.exceptions import ObjectDoesNotExist, SuspiciousFileOperation, ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
@@ -23,6 +24,7 @@ from apps.notifications.change_approval import (
     verify_change_approval_code,
 )
 from apps.notifications.email_provider import EmailDeliveryError
+from apps.notifications.models import EmailDelivery
 from .claim_notifications import send_claim_notification
 from apps.notifications.otp import OtpError
 from apps.colleges.models import College, CollegeProfileChange
@@ -78,7 +80,7 @@ BOARDINGEDU_SOURCE_NAME = "BoardingEdu"
 
 def _notify_school_claim_applicant(claim, subject, notification_type, heading, body):
     try:
-        send_claim_notification(
+        return send_claim_notification(
             claim,
             subject=subject,
             notification_type=notification_type,
@@ -87,7 +89,29 @@ def _notify_school_claim_applicant(claim, subject, notification_type, heading, b
             note=body,
         )
     except EmailDeliveryError as exc:
-        logger.warning("School claim email failed: %s", exc)
+        logger.warning("School claim email failed: %s", exc.error_code)
+        return (
+            EmailDelivery.objects.filter(delivery_id=exc.delivery_id).first()
+            if exc.delivery_id
+            else None
+        )
+
+
+def _claim_action_note(request):
+    return str(
+        getattr(request, "claim_action_note", "")
+        or request.POST.get("reason", "")
+    ).strip()
+
+
+class SchoolClaimActionForm(ActionForm):
+    reason = forms.CharField(
+        required=False,
+        max_length=1000,
+        label="Action reason",
+        help_text="Required for rejection and suspension; used as the notification note.",
+        widget=forms.Textarea(attrs={"rows": 2}),
+    )
 
 
 class InstitutionCategoryFilter(admin.SimpleListFilter):
@@ -1534,23 +1558,30 @@ class SchoolClaimAuditLogInline(TabularInline):
 
 @admin.register(SchoolClaimRequest)
 class SchoolClaimRequestAdmin(ModelAdmin):
+    change_form_template = "admin/schools/schoolclaimrequest/change_form.html"
     list_display = (
         "institution_name",
         "applicant_full_name",
+        "applicant_email",
         "designation",
         "official_email",
         "mobile_number",
         "status",
+        "email_verified",
+        "mobile_verified",
+        "document_count",
         "submitted_at",
         "reviewed_by",
     )
-    list_filter = ("status", "submitted_at", "reviewed_at")
+    list_filter = ("status", "email_verified", "mobile_verified", "submitted_at", "reviewed_at")
     search_fields = (
         "school__school_name",
         "school__school_code",
         "college__college_name",
         "college__college_code",
         "applicant_full_name",
+        "applicant__username",
+        "applicant__email",
         "official_email",
         "mobile_number",
         "designation",
@@ -1572,13 +1603,26 @@ class SchoolClaimRequestAdmin(ModelAdmin):
         "mobile_verified",
         "domain_verified",
         "admin_notes",
+        "requested_information",
+        "applicant_message",
+        "applicant_email",
+        "document_count",
         "reviewed_by",
         "reviewed_at",
         "submitted_at",
         "updated_at",
     )
     inlines = (SchoolClaimDocumentInline, SchoolClaimAuditLogInline)
-    actions = ("approve_claims", "reject_claims", "request_claim_information", "revoke_claim_ownership")
+    action_form = SchoolClaimActionForm
+    actions = (
+        "mark_claims_under_review",
+        "approve_claims",
+        "reject_claims",
+        "request_claim_information",
+        "suspend_claim_ownership",
+        "reinstate_claim_ownership",
+        "revoke_claim_ownership",
+    )
 
     def has_module_permission(self, request):
         return is_claim_reviewer(request.user)
@@ -1586,6 +1630,14 @@ class SchoolClaimRequestAdmin(ModelAdmin):
     @admin.display(description="Institution")
     def institution_name(self, obj):
         return obj.institution_name
+
+    @admin.display(description="Account email")
+    def applicant_email(self, obj):
+        return obj.applicant.email
+
+    @admin.display(description="Documents")
+    def document_count(self, obj):
+        return obj.documents.count()
 
     def has_view_permission(self, request, obj=None):
         return is_claim_reviewer(request.user)
@@ -1602,6 +1654,73 @@ class SchoolClaimRequestAdmin(ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
+    def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
+        can_manage = bool(
+            obj
+            and (
+                getattr(request.user, "is_superuser", False)
+                or getattr(request.user, "role", None) == User.ROLE_SUPER_ADMIN
+            )
+        )
+        ownership = (
+            obj.ownership_assignments.filter(is_active=True).first()
+            if obj
+            else None
+        )
+        context.update(
+            {
+                "claim_admin_actions_available": can_manage,
+                "claim_can_review": bool(
+                    obj
+                    and obj.status
+                    in {
+                        SchoolClaimRequest.STATUS_PENDING,
+                        SchoolClaimRequest.STATUS_UNDER_REVIEW,
+                        SchoolClaimRequest.STATUS_INFO_REQUESTED,
+                    }
+                ),
+                "claim_has_active_ownership": ownership is not None,
+                "claim_ownership_is_suspended": bool(
+                    ownership and ownership.is_suspended
+                ),
+            }
+        )
+        return super().render_change_form(
+            request,
+            context,
+            add,
+            change,
+            form_url,
+            obj,
+        )
+
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        action_name = request.POST.get("_claim_admin_action", "")
+        if request.method == "POST" and action_name:
+            if not self.has_change_permission(request):
+                return HttpResponseForbidden("Claim management requires Super Admin.")
+            obj = self.get_object(request, object_id)
+            if obj is None:
+                return HttpResponse(status=404)
+            action_methods = {
+                "under_review": self.mark_claims_under_review,
+                "approve": self.approve_claims,
+                "reject": self.reject_claims,
+                "request_information": self.request_claim_information,
+                "suspend": self.suspend_claim_ownership,
+                "reinstate": self.reinstate_claim_ownership,
+                "revoke": self.revoke_claim_ownership,
+            }
+            action = action_methods.get(action_name)
+            if action is None:
+                return HttpResponse(status=400)
+            request.claim_action_note = request.POST.get("claim_action_note", "")
+            action(request, SchoolClaimRequest.objects.filter(pk=obj.pk))
+            return redirect(
+                reverse("admin:schools_schoolclaimrequest_change", args=[obj.pk])
+            )
+        return super().changeform_view(request, object_id, form_url, extra_context)
+
     def get_actions(self, request):
         actions = super().get_actions(request)
         is_super_admin = (
@@ -1610,13 +1729,78 @@ class SchoolClaimRequestAdmin(ModelAdmin):
         )
         if not is_super_admin:
             for action_name in (
+                "mark_claims_under_review",
                 "approve_claims",
                 "reject_claims",
                 "request_claim_information",
+                "suspend_claim_ownership",
+                "reinstate_claim_ownership",
                 "revoke_claim_ownership",
             ):
                 actions.pop(action_name, None)
         return actions
+
+    def report_email_delivery(self, request, delivery, recipient):
+        if not delivery or delivery.status != EmailDelivery.Status.ACCEPTED:
+            error_code = delivery.error_code if delivery else "delivery_not_recorded"
+            self.message_user(
+                request,
+                (
+                    f"The claim action was saved, but its email to {recipient} was not "
+                    f"accepted by the provider ({error_code}). Check Notifications > Email deliveries "
+                    "and the configured email provider."
+                ),
+                level=messages.ERROR,
+            )
+            return
+        self.message_user(
+            request,
+            f"Email to {recipient} was accepted by the provider.",
+            level=messages.INFO,
+        )
+
+    def report_claim_email(self, request, claim, delivery):
+        self.report_email_delivery(
+            request,
+            delivery,
+            claim.applicant.email or claim.official_email,
+        )
+
+    @admin.action(description="Mark selected claims under review")
+    def mark_claims_under_review(self, request, queryset):
+        updated = 0
+        for claim in queryset.select_related("applicant", "school", "college"):
+            with transaction.atomic():
+                claim = SchoolClaimRequest.objects.select_for_update().get(pk=claim.pk)
+                if claim.status not in {
+                    SchoolClaimRequest.STATUS_PENDING,
+                    SchoolClaimRequest.STATUS_UNDER_REVIEW,
+                    SchoolClaimRequest.STATUS_INFO_REQUESTED,
+                }:
+                    continue
+                from_status = claim.status
+                claim.status = SchoolClaimRequest.STATUS_UNDER_REVIEW
+                claim.reviewed_by = request.user
+                claim.reviewed_at = timezone.now()
+                claim.save(update_fields=["status", "reviewed_by", "reviewed_at", "updated_at"])
+                SchoolClaimAuditLog.objects.create(
+                    claim=claim,
+                    actor=request.user,
+                    action="UNDER_REVIEW",
+                    from_status=from_status,
+                    to_status=claim.status,
+                    note=_claim_action_note(request),
+                )
+            updated += 1
+            delivery = _notify_school_claim_applicant(
+                claim,
+                f"Your claim for {claim.institution_name} is under review",
+                "school_claim_under_review",
+                "Institution claim under review",
+                f"AdmissionTeam is reviewing your claim for {claim.institution_name}.",
+            )
+            self.report_claim_email(request, claim, delivery)
+        self.message_user(request, f"{updated} claim request(s) marked under review.")
 
     @admin.action(description="Approve selected claim requests")
     def approve_claims(self, request, queryset):
@@ -1654,6 +1838,7 @@ class SchoolClaimRequestAdmin(ModelAdmin):
                         "owner": claim.applicant,
                         "claim": claim,
                         "approved_by": request.user,
+                        "is_active": False,
                     },
                 )
                 if ownership.is_active:
@@ -1706,17 +1891,26 @@ class SchoolClaimRequestAdmin(ModelAdmin):
                     note="Approved from Django Admin.",
                 )
                 approved += 1
-            _notify_school_claim_applicant(
+            delivery = _notify_school_claim_applicant(
                 claim,
                 f"Your claim for {claim.institution_name} was approved",
                 "school_claim_approved",
                 "Institution claim approved",
                 f"You now have School Admin access for {claim.institution_name}.",
             )
+            self.report_claim_email(request, claim, delivery)
         self.message_user(request, f"{approved} claim request(s) approved; {skipped} skipped.")
 
     @admin.action(description="Reject selected claim requests")
     def reject_claims(self, request, queryset):
+        reason = _claim_action_note(request)
+        if not reason:
+            self.message_user(
+                request,
+                "Enter a reason before rejecting claim requests.",
+                level=messages.ERROR,
+            )
+            return
         rejected = 0
         for claim in queryset.select_related("school", "college", "applicant"):
             with transaction.atomic():
@@ -1734,8 +1928,8 @@ class SchoolClaimRequestAdmin(ModelAdmin):
                     continue
                 from_status = claim.status
                 claim.status = SchoolClaimRequest.STATUS_REJECTED
-                claim.admin_notes = "Rejected from Django Admin."
-                claim.applicant_message = "The claim was not approved after manual review."
+                claim.admin_notes = reason
+                claim.applicant_message = reason
                 claim.reviewed_by = request.user
                 claim.reviewed_at = timezone.now()
                 claim.save(update_fields=["status", "admin_notes", "applicant_message", "reviewed_by", "reviewed_at", "updated_at"])
@@ -1745,20 +1939,29 @@ class SchoolClaimRequestAdmin(ModelAdmin):
                     action="REJECTED",
                     from_status=from_status,
                     to_status=claim.status,
-                    note="Rejected from Django Admin.",
+                    note=reason,
                 )
             rejected += 1
-            _notify_school_claim_applicant(
+            delivery = _notify_school_claim_applicant(
                 claim,
                 f"Your claim for {claim.institution_name} was rejected",
                 "school_claim_rejected",
                 "School claim rejected",
                 claim.applicant_message,
             )
+            self.report_claim_email(request, claim, delivery)
         self.message_user(request, f"{rejected} claim request(s) rejected.")
 
     @admin.action(description="Request additional information")
     def request_claim_information(self, request, queryset):
+        reason = _claim_action_note(request)
+        if not reason:
+            self.message_user(
+                request,
+                "Enter the information required before requesting an update.",
+                level=messages.ERROR,
+            )
+            return
         updated = 0
         for claim in queryset.select_related("school", "college", "applicant"):
             with transaction.atomic():
@@ -1776,7 +1979,7 @@ class SchoolClaimRequestAdmin(ModelAdmin):
                     continue
                 from_status = claim.status
                 claim.status = SchoolClaimRequest.STATUS_INFO_REQUESTED
-                claim.requested_information = "Please provide additional information from Django Admin."
+                claim.requested_information = reason
                 claim.applicant_message = claim.requested_information
                 claim.reviewed_by = request.user
                 claim.reviewed_at = timezone.now()
@@ -1790,17 +1993,104 @@ class SchoolClaimRequestAdmin(ModelAdmin):
                     note=claim.requested_information,
                 )
             updated += 1
-            _notify_school_claim_applicant(
+            delivery = _notify_school_claim_applicant(
                 claim,
                 f"Additional information requested for {claim.institution_name}",
                 "school_claim_info_requested",
                 "Additional information requested",
                 claim.requested_information,
             )
+            self.report_claim_email(request, claim, delivery)
         self.message_user(request, f"Additional information requested for {updated} claim request(s).")
+
+    @admin.action(description="Suspend selected school administrator access")
+    def suspend_claim_ownership(self, request, queryset):
+        reason = _claim_action_note(request)
+        if not reason:
+            self.message_user(
+                request,
+                "Enter a suspension reason before suspending administrator access.",
+                level=messages.ERROR,
+            )
+            return
+        from .ownership import suspend_school_ownership
+
+        suspended = 0
+        skipped = 0
+        for claim in queryset.select_related("applicant", "school", "college"):
+            ownership = SchoolOwnership.objects.filter(claim=claim, is_active=True).first()
+            if ownership is None:
+                skipped += 1
+                continue
+            started_at = timezone.now()
+            try:
+                suspend_school_ownership(
+                    ownership_id=ownership.pk,
+                    actor=request.user,
+                    reason=reason,
+                )
+            except ValidationError as exc:
+                skipped += 1
+                self.message_user(
+                    request,
+                    f"{claim.institution_name}: {exc}",
+                    level=messages.ERROR,
+                )
+                continue
+            suspended += 1
+            delivery = EmailDelivery.objects.filter(
+                recipient=ownership.owner.email,
+                notification_type="school_admin_access_suspended",
+                created_at__gte=started_at,
+            ).order_by("-created_at").first()
+            self.report_email_delivery(request, delivery, ownership.owner.email)
+        self.message_user(
+            request,
+            f"{suspended} administrator access record(s) suspended; {skipped} skipped.",
+        )
+
+    @admin.action(description="Reinstate selected school administrator access")
+    def reinstate_claim_ownership(self, request, queryset):
+        note = _claim_action_note(request)
+        from .ownership import reinstate_school_ownership
+
+        reinstated = 0
+        skipped = 0
+        for claim in queryset.select_related("applicant", "school", "college"):
+            ownership = SchoolOwnership.objects.filter(claim=claim, is_active=True).first()
+            if ownership is None:
+                skipped += 1
+                continue
+            started_at = timezone.now()
+            try:
+                reinstate_school_ownership(
+                    ownership_id=ownership.pk,
+                    actor=request.user,
+                    note=note,
+                )
+            except ValidationError as exc:
+                skipped += 1
+                self.message_user(
+                    request,
+                    f"{claim.institution_name}: {exc}",
+                    level=messages.ERROR,
+                )
+                continue
+            reinstated += 1
+            delivery = EmailDelivery.objects.filter(
+                recipient=ownership.owner.email,
+                notification_type="school_admin_access_reinstated",
+                created_at__gte=started_at,
+            ).order_by("-created_at").first()
+            self.report_email_delivery(request, delivery, ownership.owner.email)
+        self.message_user(
+            request,
+            f"{reinstated} administrator access record(s) reinstated; {skipped} skipped.",
+        )
 
     @admin.action(description="Revoke ownership for selected claims")
     def revoke_claim_ownership(self, request, queryset):
+        note = _claim_action_note(request)
         revoked = 0
         for claim in queryset.select_related("school", "college", "applicant"):
             with transaction.atomic():
@@ -1852,16 +2142,17 @@ class SchoolClaimRequestAdmin(ModelAdmin):
                     action="OWNERSHIP_REVOKED",
                     from_status=from_status,
                     to_status=claim.status,
-                    note="Ownership revoked from Django Admin.",
+                    note=note or "Ownership revoked from Django Admin.",
                 )
                 revoked += 1
-            _notify_school_claim_applicant(
+            delivery = _notify_school_claim_applicant(
                 claim,
                 f"Ownership revoked for {claim.institution_name}",
                 "school_ownership_revoked",
                 "School ownership revoked",
-                claim.applicant_message,
+                note or claim.applicant_message,
             )
+            self.report_claim_email(request, claim, delivery)
         self.message_user(request, f"Ownership revoked for {revoked} claim request(s).")
 
 

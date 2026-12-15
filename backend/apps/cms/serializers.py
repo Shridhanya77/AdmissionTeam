@@ -180,6 +180,11 @@ class SEOSettingsSerializer(serializers.ModelSerializer):
         read_only=True,
         default="",
     )
+    location_name = serializers.CharField(
+        source="location.location_name",
+        read_only=True,
+        default="",
+    )
 
     class Meta:
         model = SEOSettings

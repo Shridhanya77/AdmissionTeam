@@ -617,6 +617,8 @@ type InitialDiscoveryFilter = {
   gender?: SchoolFilters["gender"];
   academicYearCode?: string;
   search?: string;
+  minFee?: string;
+  maxFee?: string;
   ordering?: SchoolFilters["ordering"];
 };
 type RelatedSearch = { label: string; href: string };
@@ -2086,9 +2088,9 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
           : initialFilter?.gender,
       );
       setAcademicYearCode(params.get("academic_year") ?? initialFilter?.academicYearCode ?? "");
-      const min = Number(params.get("min_fee") ?? 0);
-      const max = Number(params.get("max_fee") ?? 3_000_000);
-      if (Number.isFinite(min) && Number.isFinite(max) && min < max) {
+      const min = Number(params.get("min_fee") ?? initialFilter?.minFee ?? 0);
+      const max = Number(params.get("max_fee") ?? initialFilter?.maxFee ?? 3_000_000);
+      if (Number.isFinite(min) && Number.isFinite(max) && min <= max) {
         setFeeRange([min, max]);
       }
       setQueryRestored(true);
@@ -2129,9 +2131,9 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
       (params.get("ordering") as SchoolFilters["ordering"]) || initialFilter?.ordering || DEFAULT_ORDERING
     );
     setAcademicYearCode(params.get("academic_year") ?? initialFilter?.academicYearCode ?? "");
-    const min = Number(params.get("min_fee") ?? 0);
-    const max = Number(params.get("max_fee") ?? 3_000_000);
-    if (Number.isFinite(min) && Number.isFinite(max) && min < max) {
+    const min = Number(params.get("min_fee") ?? initialFilter?.minFee ?? 0);
+    const max = Number(params.get("max_fee") ?? initialFilter?.maxFee ?? 3_000_000);
+    if (Number.isFinite(min) && Number.isFinite(max) && min <= max) {
       setFeeRange([min, max]);
     }
     try {
@@ -2148,7 +2150,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
       setRecentSearches([]);
     }
     setQueryRestored(true);
-  }, [initialCountry, initialState, initialCity, initialLocation, initialFilter?.region, initialSchoolTypeKey, initialBoardKey, initialHomeCategory, initialFilter?.search, initialFilter?.gender, initialFilter?.academicYearCode, initialFilter?.ordering]);
+  }, [initialCountry, initialState, initialCity, initialLocation, initialFilter?.region, initialSchoolTypeKey, initialBoardKey, initialHomeCategory, initialFilter?.search, initialFilter?.minFee, initialFilter?.maxFee, initialFilter?.gender, initialFilter?.academicYearCode, initialFilter?.ordering]);
 
   useEffect(() => {
     const syncRegionFromUrl = () => {

@@ -7,8 +7,9 @@ logger = logging.getLogger(__name__)
 
 
 class EmailDeliveryError(Exception):
-    def __init__(self, error_code):
+    def __init__(self, error_code, delivery_id=None):
         self.error_code = error_code
+        self.delivery_id = delivery_id
         super().__init__(error_code)
 
 
@@ -21,17 +22,43 @@ class ConsoleEmailProvider:
 
 
 class DjangoSmtpEmailProvider:
-    def send(self, *, recipient, subject, text, html, idempotency_key):
-        from django.core.mail import send_mail
+    def send(
+        self,
+        *,
+        recipient,
+        subject,
+        text,
+        html,
+        idempotency_key,
+        sender_email="",
+        sender_name="",
+        reply_to="",
+    ):
+        from email.utils import formataddr
+        from django.core.mail import EmailMultiAlternatives
 
-        sender = settings.DEFAULT_FROM_EMAIL
+        sender = sender_email or settings.DEFAULT_FROM_EMAIL
         if not getattr(settings, "EMAIL_HOST", "") or not sender:
             raise EmailDeliveryError("email_not_configured")
+        if sender_name and "<" not in sender:
+            sender = formataddr((sender_name, sender))
+        message = EmailMultiAlternatives(
+            subject,
+            text,
+            sender,
+            [recipient],
+            reply_to=[reply_to or getattr(settings, "EMAIL_REPLY_TO", "")]
+            if reply_to or getattr(settings, "EMAIL_REPLY_TO", "")
+            else [],
+        )
+        message.attach_alternative(html, "text/html")
         try:
-            send_mail(subject, text, sender, [recipient], html_message=html, fail_silently=False)
+            sent_count = message.send(fail_silently=False)
         except Exception as exc:
-            logger.error("Django SMTP OTP send failed: %s", exc)
+            logger.error("Django SMTP email send failed: %s", exc)
             raise EmailDeliveryError("provider_connection_error") from exc
+        if sent_count != 1:
+            raise EmailDeliveryError("provider_rejected")
         return f"smtp:{idempotency_key}"
 
 
@@ -211,6 +238,16 @@ def get_otp_email_provider():
 
     provider = getattr(settings, "OTP_EMAIL_PROVIDER", "auto")
 
+    if provider in {"gmail", "smtp"}:
+        if (
+            not getattr(settings, "EMAIL_HOST", "")
+            or not getattr(settings, "EMAIL_HOST_USER", "")
+            or not getattr(settings, "EMAIL_HOST_PASSWORD", "")
+            or not settings.DEFAULT_FROM_EMAIL
+        ):
+            raise EmailDeliveryError("email_not_configured")
+        return DjangoSmtpEmailProvider()
+
     if provider == "brevo":
         if not settings.BREVO_API_KEY or not settings.BREVO_SENDER_EMAIL:
             raise EmailDeliveryError("email_not_configured")
@@ -245,6 +282,15 @@ def get_otp_email_provider():
     raise EmailDeliveryError("email_not_configured")
 
 def get_email_provider():
+    if settings.EMAIL_PROVIDER in {"gmail", "smtp"}:
+        if (
+            not getattr(settings, "EMAIL_HOST", "")
+            or not getattr(settings, "EMAIL_HOST_USER", "")
+            or not getattr(settings, "EMAIL_HOST_PASSWORD", "")
+            or not settings.DEFAULT_FROM_EMAIL
+        ):
+            raise EmailDeliveryError("email_not_configured")
+        return DjangoSmtpEmailProvider()
     if settings.EMAIL_PROVIDER == "cloudflare":
         return CloudflareEmailProvider()
     if settings.EMAIL_PROVIDER == "resend":

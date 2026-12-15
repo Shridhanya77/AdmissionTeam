@@ -814,6 +814,7 @@ export type CollegeListItem = {
   city_id: string;
   city_name: string;
   city_slug: string;
+  gender?: "COED" | "BOYS" | "GIRLS" | "";
   address: string;
   phone?: string;
   email?: string;
@@ -1187,8 +1188,11 @@ export const colleges = {
   list: (filters: {
     category: "ENGINEERING" | "MANAGEMENT";
     is_featured?: boolean;
+    country?: string;
     state?: string;
     city?: string;
+    location?: string;
+    gender?: "COED" | "BOYS" | "GIRLS";
     search?: string;
     course?: string;
     specialization?: string;
@@ -1198,6 +1202,7 @@ export const colleges = {
     entrance_exam?: string;
     min_fee?: string;
     max_fee?: string;
+    academic_year?: string;
     ordering?: string;
     page?: number;
     page_size?: number;
@@ -1205,8 +1210,11 @@ export const colleges = {
     const params = new URLSearchParams();
     params.set("category_assignments__category__category", filters.category);
     for (const key of [
+      "country",
       "state",
       "city",
+      "location",
+      "gender",
       "is_featured",
       "search",
       "course",
@@ -1217,6 +1225,7 @@ export const colleges = {
       "entrance_exam",
       "min_fee",
       "max_fee",
+      "academic_year",
       "ordering",
       "page",
       "page_size",

@@ -231,6 +231,169 @@ class SchoolClaimWorkflowTests(TestCase):
         staff_actions = model_admin.get_actions(staff_request)
         self.assertNotIn("approve_claims", staff_actions)
         self.assertNotIn("reject_claims", staff_actions)
+        self.assertNotIn("suspend_claim_ownership", staff_actions)
+        self.assertNotIn("revoke_claim_ownership", staff_actions)
+
+    @override_settings(
+        EMAIL_PROVIDER="resend",
+        RESEND_API_KEY="",
+        DEFAULT_FROM_EMAIL="",
+    )
+    def test_claim_admin_detail_rejection_requires_reason_and_reports_failed_email(self):
+        claim = SchoolClaimRequest.objects.create(
+            school=self.school,
+            applicant=self.applicant,
+            applicant_full_name="Test Applicant",
+            designation="Principal",
+            official_email="principal@example.com",
+            mobile_number="+919999999999",
+            school_name=self.school.school_name,
+            relationship="Principal",
+            reason="Authorized representative",
+        )
+        self.applicant.email = "claim-account@example.com"
+        self.applicant.save(update_fields=["email"])
+        self.client.force_login(self.superadmin)
+        change_url = reverse("admin:schools_schoolclaimrequest_change", args=[claim.pk])
+
+        page = self.client.get(change_url)
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Approve claim")
+        self.assertContains(page, "Reject claim")
+        self.assertContains(page, "Request information")
+
+        staff_reviewer = User.objects.create_user(
+            username="claim-detail-reviewer",
+            password="Test@12345",
+            role=User.ROLE_STAFF_ADMIN,
+            is_staff=True,
+        )
+        from django.contrib.auth.models import Permission
+
+        staff_reviewer.user_permissions.add(
+            Permission.objects.get(
+                codename="view_schoolclaimrequest",
+                content_type__app_label="schools",
+            )
+        )
+        self.client.force_login(staff_reviewer)
+        staff_page = self.client.get(change_url)
+        self.assertEqual(staff_page.status_code, 200)
+        self.assertNotContains(staff_page, "Approve claim")
+        unauthorized_action = self.client.post(
+            change_url,
+            {"_claim_admin_action": "approve"},
+        )
+        self.assertEqual(unauthorized_action.status_code, 403)
+        claim.refresh_from_db()
+        self.assertEqual(claim.status, SchoolClaimRequest.STATUS_PENDING)
+
+        self.client.force_login(self.superadmin)
+        missing_reason = self.client.post(
+            change_url,
+            {"_claim_admin_action": "reject", "claim_action_note": ""},
+        )
+        self.assertEqual(missing_reason.status_code, 302)
+        claim.refresh_from_db()
+        self.assertEqual(claim.status, SchoolClaimRequest.STATUS_PENDING)
+
+        rejected = self.client.post(
+            change_url,
+            {
+                "_claim_admin_action": "reject",
+                "claim_action_note": "The authorization document could not be verified.",
+            },
+            follow=True,
+        )
+        claim.refresh_from_db()
+        self.assertEqual(claim.status, SchoolClaimRequest.STATUS_REJECTED)
+        self.assertEqual(
+            claim.applicant_message,
+            "The authorization document could not be verified.",
+        )
+        delivery = EmailDelivery.objects.get(
+            notification_type="school_claim_rejected",
+            recipient="claim-account@example.com",
+        )
+        self.assertEqual(delivery.status, EmailDelivery.Status.FAILED)
+        self.assertEqual(delivery.error_code, "email_not_configured")
+        self.assertContains(rejected, "was not accepted by the provider")
+
+    @override_settings(
+        EMAIL_PROVIDER="resend",
+        RESEND_API_KEY="",
+        DEFAULT_FROM_EMAIL="",
+    )
+    def test_claim_admin_detail_can_approve_suspend_reinstate_and_revoke(self):
+        claim = SchoolClaimRequest.objects.create(
+            school=self.school,
+            applicant=self.applicant,
+            applicant_full_name="Test Applicant",
+            designation="Principal",
+            official_email="principal@example.com",
+            mobile_number="+919999999999",
+            school_name=self.school.school_name,
+            relationship="Principal",
+            reason="Authorized representative",
+        )
+        self.client.force_login(self.superadmin)
+        change_url = reverse("admin:schools_schoolclaimrequest_change", args=[claim.pk])
+
+        approved = self.client.post(
+            change_url,
+            {"_claim_admin_action": "approve"},
+        )
+        self.assertEqual(approved.status_code, 302)
+        claim.refresh_from_db()
+        self.applicant.refresh_from_db()
+        self.assertEqual(claim.status, SchoolClaimRequest.STATUS_APPROVED)
+        self.assertEqual(self.applicant.role, User.ROLE_SCHOOL_ADMIN)
+        self.assertContains(self.client.get(change_url), "Suspend access")
+
+        missing_reason = self.client.post(
+            change_url,
+            {"_claim_admin_action": "suspend", "claim_action_note": ""},
+        )
+        self.assertEqual(missing_reason.status_code, 302)
+        self.applicant.refresh_from_db()
+        self.assertTrue(self.applicant.is_active)
+
+        self.client.post(
+            change_url,
+            {
+                "_claim_admin_action": "suspend",
+                "claim_action_note": "Suspending pending verification of current documents.",
+            },
+        )
+        ownership = SchoolOwnership.objects.get(claim=claim, is_active=True)
+        self.applicant.refresh_from_db()
+        self.assertTrue(ownership.is_suspended)
+        self.assertFalse(self.applicant.is_active)
+        self.assertContains(self.client.get(change_url), "Reinstate access")
+
+        self.client.post(
+            change_url,
+            {
+                "_claim_admin_action": "reinstate",
+                "claim_action_note": "Verification completed.",
+            },
+        )
+        ownership.refresh_from_db()
+        self.applicant.refresh_from_db()
+        self.assertFalse(ownership.is_suspended)
+        self.assertTrue(self.applicant.is_active)
+
+        self.client.post(
+            change_url,
+            {
+                "_claim_admin_action": "revoke",
+                "claim_action_note": "Authority could not be confirmed.",
+            },
+        )
+        claim.refresh_from_db()
+        ownership.refresh_from_db()
+        self.assertEqual(claim.status, SchoolClaimRequest.STATUS_REVOKED)
+        self.assertFalse(ownership.is_active)
 
     def test_admin_bulk_approval_does_not_replace_an_existing_school_owner(self):
         existing_claim = SchoolClaimRequest.objects.create(

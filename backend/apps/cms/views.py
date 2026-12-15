@@ -396,15 +396,26 @@ class EmailTemplateViewSet(SuperAdminModelViewSet):
             "transaction_id": "TEST",
             "verification_link": SiteSettings.load().website_url,
         })
-        from apps.notifications.email_provider import get_otp_email_provider
-
-        get_otp_email_provider().send(
-            recipient=recipient,
-            subject=f"[Test] {rendered['subject']}",
-            text=rendered["text"],
-            html=rendered["html"],
-            idempotency_key=f"cms-test-{template.pk}-{request.user.pk}",
+        from apps.notifications.email_provider import (
+            DjangoSmtpEmailProvider,
+            get_otp_email_provider,
         )
+
+        provider = get_otp_email_provider()
+        email_kwargs = {
+            "recipient": recipient,
+            "subject": f"[Test] {rendered['subject']}",
+            "text": rendered["text"],
+            "html": rendered["html"],
+            "idempotency_key": f"cms-test-{template.pk}-{request.user.pk}",
+        }
+        if isinstance(provider, DjangoSmtpEmailProvider):
+            email_kwargs.update(
+                sender_email=rendered["sender_email"],
+                sender_name=rendered["sender_name"],
+                reply_to=rendered["reply_to"],
+            )
+        provider.send(**email_kwargs)
         return Response({"detail": f"Test email sent to {recipient}."})
 
 

@@ -87,6 +87,35 @@ def ensure_expiry(text, minutes):
     return f"{text}\n\nThis code expires in {minutes} minutes.".strip()
 
 
+def brand_html(content, site_name):
+    base_url = (
+        getattr(settings, "PUBLIC_FRONTEND_URL", "")
+        or getattr(settings, "PUBLIC_SITE_URL", "")
+        or getattr(settings, "FRONTEND_URL", "")
+    ).rstrip("/")
+    logo_url = html.escape(f"{base_url}/branding/admissionteam-logo.png", quote=True)
+    safe_site_name = html.escape(str(site_name), quote=True)
+    return (
+        '<!doctype html><html><body style="margin:0;background:#f5f4ef;'
+        'font-family:Arial,sans-serif;color:#24342d">'
+        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
+        'style="background:#f5f4ef;padding:28px 12px"><tr><td align="center">'
+        '<table role="presentation" width="600" cellspacing="0" cellpadding="0" '
+        'style="max-width:600px;background:#ffffff;border-radius:8px">'
+        '<tr><td align="center" style="padding:24px 24px 12px">'
+        f'<a href="{html.escape(base_url, quote=True)}" style="text-decoration:none">'
+        f'<img src="{logo_url}" alt="{safe_site_name}" width="190" '
+        'style="display:block;width:190px;height:auto;border:0"></a>'
+        '</td></tr><tr><td style="padding:16px 28px 28px;line-height:1.6">'
+        f'{content}'
+        '</td></tr><tr><td align="center" style="padding:16px 24px;'
+        'border-top:1px solid #e8e7e1;color:#66736c;font-size:12px">'
+        f'{safe_site_name} | <a href="{html.escape(base_url, quote=True)}" '
+        f'style="color:#315d4a">{html.escape(base_url, quote=True)}</a>'
+        '</td></tr></table></td></tr></table></body></html>'
+    )
+
+
 def render_email(template, values):
     minutes = max(int(getattr(settings, "OTP_EXPIRY_SECONDS", 300) // 60), 1)
     context = {"expiry_minutes": minutes, "site_name": "AdmissionTeam", **values}
@@ -99,4 +128,11 @@ def render_email(template, values):
         if "expir" not in html_body.lower():
             html_body = f"{html_body}<p>This code expires in {minutes} minutes.</p>"
         text_body = ensure_expiry(text_body, minutes)
-    return {"subject": subject, "html": html_body, "text": text_body}
+    return {
+        "subject": subject,
+        "html": brand_html(html_body, context["site_name"]),
+        "text": text_body,
+        "sender_name": template.sender_name,
+        "sender_email": template.sender_email,
+        "reply_to": template.reply_to,
+    }

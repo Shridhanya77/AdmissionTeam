@@ -1,14 +1,34 @@
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from django.core import mail
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
 from apps.users.models import User
+from apps.geography.models import City, Country, Location, State
+from apps.notifications.models import EmailDelivery
+from apps.notifications.services import send_email_now
+from .admin import SEOSettingsAdminForm
 
 from .emailing import render_email, validate_template_text
 from .models import CategoryConfiguration, ContentField, EmailTemplate, HomepageBanner, NavigationItem, SectionAppearance, SEOSettings, UrlRedirect, UrlTemplate
 
 
 class PublicSEOViewTests(APITestCase):
+    def test_directory_category_selector_only_offers_requested_categories(self):
+        form = SEOSettingsAdminForm()
+
+        self.assertEqual(
+            list(form.fields["listing_type"].choices),
+            [
+                ("", "Select a directory category"),
+                ("BOARDING_SCHOOL", "Boarding schools"),
+                ("ENGINEERING_COLLEGE", "Engineering colleges"),
+                ("MANAGEMENT_COLLEGE", "Management colleges"),
+            ],
+        )
+
     def test_returns_seo_for_normalized_path(self):
         setting = SEOSettings.objects.create(
             key="/cms-test-page",
@@ -52,6 +72,93 @@ class PublicSEOViewTests(APITestCase):
         self.assertEqual(response.data["listing_type"], "DAY_SCHOOL")
         self.assertEqual(response.data["gender"], "GIRLS")
         self.assertEqual(response.data["listing_ordering"], "-review_count")
+
+    def test_returns_all_configured_directory_filters(self):
+        country = Country.objects.create(
+            country_code="IN",
+            country_name="India",
+            slug="india-seo-filters",
+        )
+        state = State.objects.create(
+            country=country,
+            state_code="DL",
+            state_name="Delhi",
+            slug="delhi-seo-filters",
+        )
+        city = City.objects.create(
+            state=state,
+            city_code="DL-SEO",
+            city_name="New Delhi",
+            slug="new-delhi-seo-filters",
+        )
+        location = Location.objects.create(
+            city=city,
+            location_code="DL-SEO-CENTRAL",
+            location_name="Central Delhi",
+            slug="central-delhi-seo-filters",
+        )
+        setting = SEOSettings.objects.create(
+            key="/engineering-colleges-in-central-delhi",
+            institution_category="COLLEGE",
+            listing_type="ENGINEERING_COLLEGE",
+            country=country,
+            state=state,
+            city=city,
+            location=location,
+            gender="GIRLS",
+            affiliation="Delhi University",
+            course="B.Tech",
+            specialization="Computer Science",
+            institution_name="Example",
+            min_fee=1000,
+            max_fee=50000,
+        )
+
+        response = self.client.get(
+            reverse("cms:cms-public-seo-list"),
+            {"path": setting.key},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["institution_category"], "COLLEGE")
+        self.assertEqual(response.data["country"], country.pk)
+        self.assertEqual(response.data["state"], state.pk)
+        self.assertEqual(response.data["city"], city.pk)
+        self.assertEqual(response.data["location"], location.pk)
+        self.assertEqual(response.data["location_name"], location.location_name)
+        self.assertEqual(response.data["course"], "B.Tech")
+        self.assertEqual(response.data["specialization"], "Computer Science")
+        self.assertEqual(response.data["institution_name"], "Example")
+        self.assertEqual(str(response.data["min_fee"]), "1000.00")
+        self.assertEqual(str(response.data["max_fee"]), "50000.00")
+
+    def test_rejects_directory_filters_with_mismatched_geography(self):
+        country = Country.objects.create(
+            country_code="IN",
+            country_name="India",
+            slug="india-seo-invalid",
+        )
+        other_country = Country.objects.create(
+            country_code="US",
+            country_name="United States",
+            slug="us-seo-invalid",
+        )
+        state = State.objects.create(
+            country=other_country,
+            state_code="CA",
+            state_name="California",
+            slug="california-seo-invalid",
+        )
+        setting = SEOSettings(
+            key="/invalid-geography",
+            institution_category="SCHOOL",
+            listing_type="BOARDING_SCHOOL",
+            country=country,
+            state=state,
+        )
+
+        with self.assertRaisesMessage(ValidationError, "selected country"):
+            setting.full_clean()
 
     def test_rejects_path_without_leading_slash(self):
         response = self.client.get(
@@ -206,6 +313,52 @@ class WebsiteControlTests(APITestCase):
         self.assertIn("expir", rendered["text"].lower())
         with self.assertRaises(Exception):
             validate_template_text("login_otp", "Ignore {password}")
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        EMAIL_HOST="smtp.gmail.com",
+        EMAIL_HOST_USER="sender@gmail.com",
+        EMAIL_HOST_PASSWORD="test-app-password",
+        EMAIL_PORT=587,
+        EMAIL_USE_TLS=True,
+        DEFAULT_FROM_EMAIL="sender@gmail.com",
+        EMAIL_REPLY_TO="support@admissionteam.com",
+        EMAIL_PROVIDER="gmail",
+        OTP_EMAIL_PROVIDER="gmail",
+    )
+    def test_gmail_template_test_send_includes_admissionteam_branding(self):
+        self.client.force_authenticate(self.admin)
+        template = EmailTemplate.objects.get(key="email_verification_otp")
+        template.sender_name = "AdmissionTeam"
+        template.sender_email = "sender@gmail.com"
+        template.reply_to = "support@admissionteam.com"
+        template.save(update_fields=["sender_name", "sender_email", "reply_to"])
+
+        response = self.client.post(
+            reverse("cms:cms-email-template-send-test", args=[template.pk]),
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, [self.admin.email])
+        self.assertEqual(message.reply_to, ["support@admissionteam.com"])
+        self.assertIn("AdmissionTeam", message.alternatives[0][0])
+        self.assertIn("/branding/admissionteam-logo.png", message.alternatives[0][0])
+
+        notification = send_email_now(
+            recipient=self.admin.email,
+            subject="Registration received",
+            notification_type="registration_confirmation",
+            heading="Welcome",
+            body="Your account is ready.",
+            template_key="registration_confirmation",
+            template_context={"user_name": "CMS Admin"},
+        )
+
+        self.assertEqual(notification.status, EmailDelivery.Status.ACCEPTED)
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertIn("/branding/admissionteam-logo.png", mail.outbox[1].alternatives[0][0])
 
     def test_character_limits_are_fixed_and_restore_returns_original_copy(self):
         self.client.force_authenticate(self.admin)

@@ -29,10 +29,12 @@ from apps.colleges.models import (
     CollegeProgramSpecialization,
     CollegeEngagement,
     CollegePhoto,
+    CollegePlacement,
     CollegeSourceRecord,
     InstitutionAccreditation,
 )
 from apps.geography.models import City, Country, State
+from apps.fees.models import AcademicYear
 from apps.schools.management.commands.import_collegesearch import (
     Command as CollegeSearchImportCommand,
 )
@@ -433,6 +435,66 @@ class CollegeCatalogueApiTests(TestCase):
             category="CAMPUS",
         )
         self.client = APIClient()
+
+    def test_directory_filters_by_country_and_gender(self):
+        college = College.objects.get(slug="verified-example-college")
+        college.gender = "GIRLS"
+        college.save(update_fields=["gender"])
+
+        matching = self.client.get(
+            "/api/colleges/institutions/",
+            {
+                "category_assignments__category__category": "ENGINEERING",
+                "country": str(college.country_id),
+                "gender": "GIRLS",
+            },
+        )
+        non_matching = self.client.get(
+            "/api/colleges/institutions/",
+            {
+                "category_assignments__category__category": "ENGINEERING",
+                "gender": "BOYS",
+            },
+        )
+
+        self.assertEqual(matching.status_code, 200)
+        self.assertEqual(matching.data["count"], 1)
+        self.assertEqual(matching.data["results"][0]["gender"], "GIRLS")
+        self.assertEqual(non_matching.status_code, 200)
+        self.assertEqual(non_matching.data["count"], 0)
+
+    def test_directory_filters_by_academic_year(self):
+        college = College.objects.get(slug="verified-example-college")
+        academic_year = AcademicYear.objects.create(
+            year_code="2026-27-directory",
+            year_name="Academic Year 2026-27",
+            start_date=date(2026, 4, 1),
+            end_date=date(2027, 3, 31),
+        )
+        CollegePlacement.objects.create(
+            institution=college,
+            academic_year=academic_year,
+        )
+
+        matching = self.client.get(
+            "/api/colleges/institutions/",
+            {
+                "category_assignments__category__category": "ENGINEERING",
+                "academic_year": academic_year.year_code,
+            },
+        )
+        non_matching = self.client.get(
+            "/api/colleges/institutions/",
+            {
+                "category_assignments__category__category": "ENGINEERING",
+                "academic_year": "2025-26",
+            },
+        )
+
+        self.assertEqual(matching.status_code, 200)
+        self.assertEqual(matching.data["count"], 1)
+        self.assertEqual(non_matching.status_code, 200)
+        self.assertEqual(non_matching.data["count"], 0)
 
     def test_program_pagination_advances_without_repeated_records(self):
         college = College.objects.get(slug="verified-example-college")

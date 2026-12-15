@@ -284,6 +284,11 @@ class PageSection(models.Model):
 
 
 class SEOSettings(models.Model):
+    INSTITUTION_CATEGORY_CHOICES = [
+        ("", "Not a listing"),
+        ("SCHOOL", "Schools"),
+        ("COLLEGE", "Colleges"),
+    ]
     LISTING_TYPE_CHOICES = [
         ("", "Content page"),
         ("DAY_SCHOOL", "Day schools"),
@@ -308,11 +313,45 @@ class SEOSettings(models.Model):
         blank=True,
     )
     key = models.CharField(max_length=240, unique=True)
+    institution_category = models.CharField(
+        max_length=10,
+        choices=INSTITUTION_CATEGORY_CHOICES,
+        blank=True,
+        help_text="Choose Schools or Colleges before selecting a directory subcategory.",
+    )
     listing_type = models.CharField(
         max_length=32,
         choices=LISTING_TYPE_CHOICES,
         blank=True,
         help_text="Select a directory type to make this URL a configurable listing page.",
+    )
+    country = models.ForeignKey(
+        "geography.Country",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="seo_settings",
+    )
+    state = models.ForeignKey(
+        "geography.State",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="seo_settings",
+    )
+    city = models.ForeignKey(
+        "geography.City",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="seo_settings",
+    )
+    location = models.ForeignKey(
+        "geography.Location",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="seo_settings",
     )
     board = models.ForeignKey(
         "schools.Board",
@@ -327,6 +366,15 @@ class SEOSettings(models.Model):
         blank=True,
     )
     affiliation = models.CharField(max_length=180, blank=True)
+    course = models.CharField(max_length=180, blank=True)
+    specialization = models.CharField(max_length=180, blank=True)
+    institution_name = models.CharField(
+        max_length=180,
+        blank=True,
+        help_text="Filter the directory by a school or college name.",
+    )
+    min_fee = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    max_fee = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     academic_year = models.ForeignKey(
         "fees.AcademicYear",
         on_delete=models.SET_NULL,
@@ -350,6 +398,61 @@ class SEOSettings(models.Model):
     robots = models.CharField(max_length=100, default="index,follow")
     structured_data = models.JSONField(default=dict, blank=True)
     sitemap_include = models.BooleanField(default=True)
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        school_types = {"DAY_SCHOOL", "BOARDING_SCHOOL", "DAY_BOARDING_SCHOOL"}
+        college_types = {"ENGINEERING_COLLEGE", "MANAGEMENT_COLLEGE"}
+        if self.listing_type:
+            expected_category = (
+                "SCHOOL" if self.listing_type in school_types
+                else "COLLEGE" if self.listing_type in college_types
+                else ""
+            )
+            self.institution_category = expected_category
+            if expected_category == "SCHOOL":
+                if self.affiliation:
+                    errors["affiliation"] = "Use the board filter for school directories."
+                if self.course:
+                    errors["course"] = "Course filters are only available for college directories."
+                if self.specialization:
+                    errors["specialization"] = "Specialization filters are only available for college directories."
+            elif expected_category == "COLLEGE" and self.board_id:
+                errors["board"] = "Board filters are only available for school directories."
+        else:
+            self.institution_category = ""
+
+        if self.state_id and (
+            not self.country_id or self.state.country_id != self.country_id
+        ):
+            errors["state"] = "The selected state must belong to the selected country."
+        if self.city_id and (
+            not self.state_id or self.city.state_id != self.state_id
+        ):
+            errors["city"] = "The selected city must belong to the selected state."
+        if self.location_id and (
+            not self.city_id or self.location.city_id != self.city_id
+        ):
+            errors["location"] = "The selected location must belong to the selected city."
+        if self.min_fee is not None and self.max_fee is not None and self.min_fee > self.max_fee:
+            errors["max_fee"] = "Maximum fee must be greater than or equal to minimum fee."
+        if self.min_fee is not None and self.min_fee < 0:
+            errors["min_fee"] = "Minimum fee cannot be negative."
+        if self.max_fee is not None and self.max_fee < 0:
+            errors["max_fee"] = "Maximum fee cannot be negative."
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        self.institution_category = (
+            "SCHOOL"
+            if self.listing_type in {"DAY_SCHOOL", "BOARDING_SCHOOL", "DAY_BOARDING_SCHOOL"}
+            else "COLLEGE"
+            if self.listing_type in {"ENGINEERING_COLLEGE", "MANAGEMENT_COLLEGE"}
+            else ""
+        )
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.key

@@ -36,17 +36,22 @@ import { useCmsConfig } from "@/components/CmsConfigProvider";
 const ACCREDITATION_OPTIONS = ["AICTE", "UGC", "NAAC", "NBA", "NIRF", "University"];
 
 export type DirectoryFilters = {
+  country: string;
   state: string;
   city: string;
+  location: string;
+  gender: "" | "COED" | "BOYS" | "GIRLS";
   search: string;
   course: string;
+  specialization: string;
   ownership: string;
   affiliation: string;
   accreditation: string;
   entrance_exam: string;
   min_fee: string;
   max_fee: string;
-  ordering: "college_name" | "-college_name" | "established_year" | "-established_year" | "-created_at";
+  academic_year: string;
+  ordering: "college_name" | "-college_name" | "established_year" | "-established_year" | "-created_at" | "-average_rating" | "-review_count" | "-is_featured";
   page: number;
   page_size: number;
 };
@@ -62,16 +67,21 @@ type Props = {
 };
 
 const DEFAULT_FILTERS: DirectoryFilters = {
+  country: "",
   state: "",
   city: "",
+  location: "",
+  gender: "",
   search: "",
   course: "",
+  specialization: "",
   ownership: "",
   affiliation: "",
   accreditation: "",
   entrance_exam: "",
   min_fee: "",
   max_fee: "",
+  academic_year: "",
   ordering: "college_name",
   page: 1,
   page_size: 12,
@@ -83,23 +93,31 @@ function filtersFrom(
 ): DirectoryFilters {
   const filters = { ...DEFAULT_FILTERS, ...initial };
   const textKeys = [
+    "country",
     "state",
     "city",
+    "location",
     "search",
     "course",
+    "specialization",
     "ownership",
     "affiliation",
     "accreditation",
     "entrance_exam",
     "min_fee",
     "max_fee",
+    "academic_year",
   ] as const;
   for (const key of textKeys) {
     const value = params?.get(key);
     if (value !== null && value !== undefined) filters[key] = value;
   }
+  const gender = params?.get("gender");
+  if (gender === "COED" || gender === "BOYS" || gender === "GIRLS") {
+    filters.gender = gender;
+  }
   const ordering = params?.get("ordering");
-  if (ordering && ["college_name", "-college_name", "established_year", "-established_year", "-created_at"].includes(ordering)) {
+  if (ordering && ["college_name", "-college_name", "established_year", "-established_year", "-created_at", "-average_rating", "-review_count", "-is_featured"].includes(ordering)) {
     filters.ordering = ordering as DirectoryFilters["ordering"];
   }
   const pageSize = Number(params?.get("page_size") || "");
@@ -245,11 +263,21 @@ export default function CollegeDirectory({
     setFeaturedError("");
     colleges.list({
       category,
+      country: filters.country || undefined,
       state: filters.state || undefined,
       city: filters.city || undefined,
+      location: filters.location || undefined,
+      gender: filters.gender || undefined,
       is_featured: true,
       ordering: "-average_rating",
       page_size: 6,
+      academic_year: filters.academic_year || undefined,
+      search: filters.search || undefined,
+      course: filters.course || undefined,
+      specialization: filters.specialization || undefined,
+      affiliation: filters.affiliation || undefined,
+      min_fee: filters.min_fee || undefined,
+      max_fee: filters.max_fee || undefined,
     })
       .then((response) => {
         if (!active) return;
@@ -263,7 +291,7 @@ export default function CollegeDirectory({
     return () => {
       active = false;
     };
-  }, [category, filters.city, filters.state]);
+  }, [category, filters]);
 
   useEffect(() => {
     let active = true;
@@ -358,16 +386,21 @@ export default function CollegeDirectory({
     setError("");
     colleges.list({
       category,
+      country: filters.country || undefined,
       state: filters.state || undefined,
       city: filters.city || undefined,
+      location: filters.location || undefined,
+      gender: filters.gender || undefined,
       search: filters.search || undefined,
       course: filters.course || undefined,
+      specialization: filters.specialization || undefined,
       ownership: filters.ownership || undefined,
       affiliation: filters.affiliation || undefined,
       accreditation: filters.accreditation || undefined,
       entrance_exam: filters.entrance_exam || undefined,
       min_fee: filters.min_fee || undefined,
       max_fee: filters.max_fee || undefined,
+      academic_year: filters.academic_year || undefined,
       ordering: filters.ordering,
       page: 1,
       page_size: filters.page_size,
@@ -420,16 +453,21 @@ export default function CollegeDirectory({
     try {
       const response = await colleges.list({
         category,
+        country: filters.country || undefined,
         state: filters.state || undefined,
         city: filters.city || undefined,
+        location: filters.location || undefined,
+        gender: filters.gender || undefined,
         search: filters.search || undefined,
         course: filters.course || undefined,
+        specialization: filters.specialization || undefined,
         ownership: filters.ownership || undefined,
         affiliation: filters.affiliation || undefined,
         accreditation: filters.accreditation || undefined,
         entrance_exam: filters.entrance_exam || undefined,
         min_fee: filters.min_fee || undefined,
         max_fee: filters.max_fee || undefined,
+        academic_year: filters.academic_year || undefined,
         ordering: filters.ordering,
         page: nextPage,
         page_size: filters.page_size,
@@ -724,6 +762,9 @@ export default function CollegeDirectory({
                 <option value="college_name">Name, A to Z</option>
                 <option value="-college_name">Name, Z to A</option>
                 <option value="-created_at">Recently added</option>
+                <option value="-average_rating">Highest rated</option>
+                <option value="-review_count">Most reviewed</option>
+                <option value="-is_featured">Featured first</option>
                 <option value="-established_year">Established, newest</option>
                 <option value="established_year">Established, oldest</option>
               </select>

@@ -100,10 +100,18 @@ invoices. Coupons and tax invoices are not supported.
 Set `RESEND_API_KEY`, `DEFAULT_FROM_EMAIL`, and `FRONTEND_URL` in the backend
 environment. `EMAIL_PROVIDER=resend` selects the Resend HTTP API; keep the API
 key on the backend only. `DEFAULT_FROM_EMAIL` must use a sender/domain verified
-in Resend, and `FRONTEND_URL` should be the deployed frontend origin. Email
-delivery is used for transactional notifications, not account registration.
-Parent and school-admin accounts can sign in without email OTP verification;
-school approval remains a separate workflow. Apply migrations with
+in Resend, and `FRONTEND_URL` should be the deployed frontend origin. Gmail
+SMTP is also supported by setting `EMAIL_PROVIDER=gmail` and
+`OTP_EMAIL_PROVIDER=gmail`, with `EMAIL_HOST=smtp.gmail.com`, port `587`, TLS
+enabled, the Gmail account in `EMAIL_HOST_USER`, and a Google App Password in
+`EMAIL_HOST_PASSWORD`. Set `DEFAULT_FROM_EMAIL` to that account or a verified
+Gmail send-as alias; `EMAIL_REPLY_TO` can route recipient replies to a support
+inbox. Do not commit credentials. Managed email templates are edited in Django
+Admin under CMS → Email templates; rendered HTML includes the AdmissionTeam
+logo and sends both HTML and plain-text alternatives. Gmail SMTP delivers outbound notifications to recipients and routes replies to
+the configured Gmail `EMAIL_REPLY_TO` inbox. It does not import incoming
+messages into the application. Managed templates cover the enabled OTP,
+password-reset, claim, enquiry, and notification workflows. Apply migrations with
 `python manage.py migrate`.
 
 Delivery records distinguish pending, provider-accepted, delivered, failed,

@@ -7,7 +7,7 @@ from django.urls import reverse
 from kombu.exceptions import OperationalError
 from redis.exceptions import RedisError
 
-from .email_provider import EmailDeliveryError, get_email_provider
+from .email_provider import DjangoSmtpEmailProvider, EmailDeliveryError, get_email_provider
 from .models import AdminPanelNotification, EmailDelivery
 
 logger = logging.getLogger(__name__)
@@ -137,7 +137,10 @@ def _render_and_send(
         "action_label": action_label,
         "action_url": action_url,
         "unsubscribe_url": unsubscribe_url,
-        "logo_url": f"{settings.FRONTEND_URL}/branding/admissionteam-logo.png",
+        "logo_url": (
+            f"{getattr(settings, 'PUBLIC_FRONTEND_URL', settings.FRONTEND_URL)}"
+            "/branding/admissionteam-logo.png"
+        ),
         "frontend_url": settings.FRONTEND_URL,
     }
     try:
@@ -161,25 +164,34 @@ def _render_and_send(
                 )
                 delivery.subject = rendered["subject"][:300]
                 delivery.save(update_fields=["subject", "updated_at"])
-        message_id = get_email_provider().send(
-            recipient=delivery.recipient,
-            subject=delivery.subject,
-            text=(
+        provider = get_email_provider()
+        email_kwargs = {
+            "recipient": delivery.recipient,
+            "subject": delivery.subject,
+            "text": (
                 rendered["text"]
                 if rendered
                 else render_to_string("emails/notification.txt", context)
             ),
-            html=(
+            "html": (
                 rendered["html"]
                 if rendered
                 else render_to_string("emails/notification.html", context)
             ),
-            idempotency_key=str(delivery.delivery_id),
-        )
+            "idempotency_key": str(delivery.delivery_id),
+        }
+        if isinstance(provider, DjangoSmtpEmailProvider) and rendered:
+            email_kwargs.update(
+                sender_email=rendered["sender_email"],
+                sender_name=rendered["sender_name"],
+                reply_to=rendered["reply_to"],
+            )
+        message_id = provider.send(**email_kwargs)
     except EmailDeliveryError as exc:
         delivery.status = EmailDelivery.Status.FAILED
         delivery.error_code = exc.error_code
         delivery.save(update_fields=["status", "error_code", "updated_at"])
+        exc.delivery_id = delivery.delivery_id
         logger.warning(
             "Transactional email delivery failed",
             extra={"delivery_id": str(delivery.delivery_id), "error_code": exc.error_code},

@@ -71,8 +71,10 @@ export type CategoryListingProps = {
 };
 
 type AppliedFilters = {
+  countryId: string;
   stateId: string;
   cityId: string;
+  locationId: string;
   gender: "" | "COED" | "BOYS" | "GIRLS";
   boardId: string;
   gradeId: string;
@@ -102,8 +104,10 @@ function readApplied(params: { get(name: string): string | null }): AppliedFilte
   const gender = params.get("gender");
   const ordering = params.get("sort");
   return {
+    countryId: params.get("country") || "",
     stateId: params.get("state") || "",
     cityId: params.get("city") || "",
+    locationId: params.get("location") || "",
     gender: gender === "COED" || gender === "BOYS" || gender === "GIRLS" ? gender : "",
     boardId: params.get("board") || "",
     gradeId: params.get("grade") || "",
@@ -175,8 +179,10 @@ export default function CategoryListing({
       const queryFilters = readApplied(searchParams);
       Object.assign(applied, presetFilters);
       const filterKeys: Array<[string, keyof AppliedFilters]> = [
+        ["country", "countryId"],
         ["state", "stateId"],
         ["city", "cityId"],
+        ["location", "locationId"],
         ["gender", "gender"],
         ["board", "boardId"],
         ["grade", "gradeId"],
@@ -267,6 +273,8 @@ export default function CategoryListing({
       const params = new URLSearchParams();
       if (preservePath && applied.stateId) params.set("state", applied.stateId);
       if (preservePath && applied.cityId) params.set("city", applied.cityId);
+      if (preservePath && applied.countryId) params.set("country", applied.countryId);
+      if (preservePath && applied.locationId) params.set("location", applied.locationId);
       if (applied.gender) params.set("gender", applied.gender);
       if (applied.boardId) params.set("board", applied.boardId);
       if (applied.gradeId) params.set("grade", applied.gradeId);
@@ -284,6 +292,8 @@ export default function CategoryListing({
         const presetQueryKeys: Array<[keyof AppliedFilters, string]> = [
           ["stateId", "state"],
           ["cityId", "city"],
+          ["countryId", "country"],
+          ["locationId", "location"],
           ["gender", "gender"],
           ["boardId", "board"],
           ["gradeId", "grade"],
@@ -454,8 +464,10 @@ export default function CategoryListing({
     schools.list({
       institution_category: category,
       status: true,
+      country: applied.countryId || undefined,
       state: applied.stateId || undefined,
       city: applied.cityId || undefined,
+      location: applied.locationId || undefined,
       gender: applied.gender || undefined,
       board: applied.boardId || undefined,
       grade: applied.gradeId || undefined,
@@ -548,8 +560,10 @@ export default function CategoryListing({
     setMinFee("");
     setMaxFee("");
     setApplied({
+      countryId: "",
       stateId: lockPlace ? presetStateId || applied.stateId : "",
       cityId: lockPlace ? presetCityId || applied.cityId : "",
+      locationId: "",
       gender: "",
       boardId: presetBoardId || "",
       gradeId: "",
@@ -580,8 +594,10 @@ export default function CategoryListing({
       const page = await schools.list({
         institution_category: category,
         status: true,
+        country: applied.countryId || undefined,
         state: applied.stateId || undefined,
         city: applied.cityId || undefined,
+        location: applied.locationId || undefined,
         gender: applied.gender || undefined,
         board: applied.boardId || undefined,
         grade: applied.gradeId || undefined,

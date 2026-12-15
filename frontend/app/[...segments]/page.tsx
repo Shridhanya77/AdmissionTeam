@@ -990,9 +990,16 @@ export default async function LocationRoute({ params, searchParams }: Props) {
           image="/branding/category-boarding.jpg"
           filters={{ gender: true, board: true, classes: true, boarding: true, fees: true }}
           presetFilters={{
+            countryId: seoLanding.country || "",
+            stateId: seoLanding.state || "",
+            cityId: seoLanding.city || "",
+            locationId: seoLanding.location || "",
             boardId: seoLanding.board || "",
             gender: seoLanding.gender || "",
             academicYearCode: seoLanding.academic_year_code || "",
+            minFee: seoLanding.min_fee == null ? "" : String(seoLanding.min_fee),
+            maxFee: seoLanding.max_fee == null ? "" : String(seoLanding.max_fee),
+            query: seoLanding.institution_name || "",
             ordering: seoLanding.listing_ordering || "school_name",
           }}
           preservePath
@@ -1024,7 +1031,14 @@ export default async function LocationRoute({ params, searchParams }: Props) {
               ? { schoolTypes: dayBoardingTypes.map((type) => type.school_type_id) }
               : {}),
             ...(seoLanding.board ? { boardIds: [seoLanding.board] } : {}),
+            ...(seoLanding.country ? { country: seoLanding.country } : {}),
+            ...(seoLanding.state ? { state: seoLanding.state } : {}),
+            ...(seoLanding.city ? { city: seoLanding.city } : {}),
+            ...(seoLanding.location ? { location: seoLanding.location } : {}),
             ...(seoLanding.gender ? { gender: seoLanding.gender } : {}),
+            ...(seoLanding.institution_name ? { search: seoLanding.institution_name } : {}),
+            ...(seoLanding.min_fee != null ? { minFee: String(seoLanding.min_fee) } : {}),
+            ...(seoLanding.max_fee != null ? { maxFee: String(seoLanding.max_fee) } : {}),
             ...(seoLanding.academic_year_code
               ? { academicYearCode: seoLanding.academic_year_code }
               : {}),
@@ -1052,7 +1066,25 @@ export default async function LocationRoute({ params, searchParams }: Props) {
         intro={seoLanding.description || `Explore ${title.toLowerCase()} and compare verified college profiles.`}
         emptyLabel={`No colleges match ${title.toLowerCase()}.`}
         image={category === "ENGINEERING" ? "/branding/category-engineering.jpg" : "/branding/category-management.jpg"}
-        initialFilters={{ affiliation: seoLanding.affiliation || "" }}
+        initialFilters={{
+          country: seoLanding.country || "",
+          state: seoLanding.state || "",
+          city: seoLanding.city || "",
+          location: seoLanding.location_name || "",
+          gender: seoLanding.gender || "",
+          affiliation: seoLanding.affiliation || "",
+          course: seoLanding.course || "",
+          search: seoLanding.institution_name || "",
+          min_fee: seoLanding.min_fee == null ? "" : String(seoLanding.min_fee),
+          max_fee: seoLanding.max_fee == null ? "" : String(seoLanding.max_fee),
+          academic_year: seoLanding.academic_year_code || "",
+          specialization: seoLanding.specialization || "",
+          ...(seoLanding.listing_ordering === "-average_rating"
+            || seoLanding.listing_ordering === "-review_count"
+            || seoLanding.listing_ordering === "-is_featured"
+            ? { ordering: seoLanding.listing_ordering }
+            : {}),
+        }}
         preservePath
       />
     );

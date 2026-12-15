@@ -56,6 +56,7 @@ class CollegeListSerializer(serializers.ModelSerializer):
             "city_slug",
             "is_featured",
             "address",
+            "gender",
             "phone",
             "email",
             "website",

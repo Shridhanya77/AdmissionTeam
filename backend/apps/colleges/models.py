@@ -15,6 +15,11 @@ class College(models.Model):
         (CATEGORY_ENGINEERING, "Engineering"),
         (CATEGORY_MANAGEMENT, "Management"),
     ]
+    GENDER_CHOICES = [
+        ("COED", "Co-ed"),
+        ("BOYS", "Boys"),
+        ("GIRLS", "Girls"),
+    ]
 
     VERIFICATION_CHOICES = [
         ("UNVERIFIED", "Unverified"),
@@ -51,6 +56,7 @@ class College(models.Model):
     established_year = models.PositiveSmallIntegerField(null=True, blank=True)
     ownership = models.CharField(max_length=120, blank=True)
     institution_type = models.CharField(max_length=120, blank=True)
+    gender = models.CharField(max_length=10, choices=GENDER_CHOICES, blank=True)
     logo_url = models.URLField(max_length=500, blank=True)
     cover_image_url = models.URLField(max_length=500, blank=True)
     source_name = models.CharField(max_length=160, blank=True)

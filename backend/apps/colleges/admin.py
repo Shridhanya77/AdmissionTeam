@@ -163,6 +163,7 @@ class CollegeAdmin(ModelAdmin):
                     "city",
                     "address",
                     "locality",
+                    "gender",
                     "pincode",
                 )
             },

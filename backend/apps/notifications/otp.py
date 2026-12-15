@@ -241,6 +241,7 @@ def _send(recipient, purpose, code, *, user_name=""):
         f"<p>It expires in {minutes} minutes.</p>"
     )
     try:
+        rendered = None
         from apps.cms.emailing import OTP_TEMPLATE_KEYS, render_email
         from apps.cms.models import EmailTemplate
 
@@ -261,6 +262,10 @@ def _send(recipient, purpose, code, *, user_name=""):
             html = rendered["html"]
     except Exception:
         logger.exception("CMS OTP template could not be rendered; using the built-in message.")
+    if rendered is None:
+        from apps.cms.emailing import brand_html
+
+        html = brand_html(html, "AdmissionTeam")
     delivery = EmailDelivery.objects.create(
         recipient=recipient,
         subject=subject,
@@ -269,13 +274,23 @@ def _send(recipient, purpose, code, *, user_name=""):
     try:
         from .email_provider import get_otp_email_provider
 
-        message_id = get_otp_email_provider().send(
-            recipient=recipient,
-            subject=subject,
-            text=text,
-            html=html,
-            idempotency_key=str(delivery.delivery_id),
-        )
+        provider = get_otp_email_provider()
+        email_kwargs = {
+            "recipient": recipient,
+            "subject": subject,
+            "text": text,
+            "html": html,
+            "idempotency_key": str(delivery.delivery_id),
+        }
+        from .email_provider import DjangoSmtpEmailProvider
+
+        if isinstance(provider, DjangoSmtpEmailProvider) and rendered:
+            email_kwargs.update(
+                sender_email=rendered["sender_email"],
+                sender_name=rendered["sender_name"],
+                reply_to=rendered["reply_to"],
+            )
+        message_id = provider.send(**email_kwargs)
     except EmailDeliveryError as exc:
         if getattr(settings, "OTP_DEV_DELIVERY", False):
             delivery.status = EmailDelivery.Status.ACCEPTED

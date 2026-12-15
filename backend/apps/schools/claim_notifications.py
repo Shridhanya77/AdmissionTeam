@@ -31,7 +31,7 @@ def send_claim_notification(
     frontend_url = settings.FRONTEND_URL.rstrip("/") + "/"
     values = {
         "user_name": claim.applicant_full_name,
-        "user_email": recipient or claim.official_email,
+        "user_email": recipient or claim.applicant.email or claim.official_email,
         "institution_name": claim.institution_name,
         "claim_status": claim.get_status_display(),
         "review_note": note,
@@ -41,7 +41,7 @@ def send_claim_notification(
         "support_email": getattr(settings, "DEFAULT_FROM_EMAIL", ""),
     }
     return send_email_now(
-        recipient=recipient or claim.official_email,
+        recipient=recipient or claim.applicant.email or claim.official_email,
         subject=subject,
         notification_type=notification_type,
         heading=heading,

@@ -1,0 +1,71 @@
+{% extends "admin/change_form.html" %}
+
+{% block form_top %}
+{{ block.super }}
+{% if claim_admin_actions_available %}
+<section class="claim-review-actions" aria-labelledby="claim-review-actions-heading">
+  <h2 id="claim-review-actions-heading">Claim review and access controls</h2>
+  <p>Review the applicant, verification state, and supporting documents before taking action.</p>
+  <label for="claim-action-note">Reason or note</label>
+  <textarea id="claim-action-note" name="claim_action_note" rows="3" maxlength="1000"
+    aria-describedby="claim-action-note-help"></textarea>
+  <small id="claim-action-note-help">Required for rejection, information requests, and suspension.</small>
+  <div class="claim-review-actions__buttons">
+    {% if claim_can_review %}
+    <button class="button" type="submit" name="_claim_admin_action" value="under_review">Mark under review</button>
+    <button class="button default" type="submit" name="_claim_admin_action" value="approve">Approve claim</button>
+    <button class="button" type="submit" name="_claim_admin_action" value="reject" data-requires-note="true">Reject claim</button>
+    <button class="button" type="submit" name="_claim_admin_action" value="request_information" data-requires-note="true">Request information</button>
+    {% endif %}
+    {% if claim_has_active_ownership %}
+      {% if claim_ownership_is_suspended %}
+      <button class="button default" type="submit" name="_claim_admin_action" value="reinstate">Reinstate access</button>
+      {% else %}
+      <button class="button" type="submit" name="_claim_admin_action" value="suspend" data-requires-note="true">Suspend access</button>
+      {% endif %}
+      <button class="button" type="submit" name="_claim_admin_action" value="revoke">Revoke ownership</button>
+    {% endif %}
+  </div>
+</section>
+<style>
+  .claim-review-actions {
+    margin: 0 0 1.5rem;
+    padding: 1rem;
+    border: 1px solid #d5ddd7;
+    border-left: 4px solid #315d4a;
+    border-radius: .4rem;
+    background: #f7f9f7;
+  }
+  .claim-review-actions h2 { margin: 0 0 .4rem; }
+  .claim-review-actions p { margin: 0 0 .8rem; }
+  .claim-review-actions textarea {
+    display: block;
+    width: min(100%, 42rem);
+    margin: .35rem 0;
+  }
+  .claim-review-actions__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: .9rem;
+  }
+</style>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const note = document.getElementById("claim-action-note");
+    if (!note) return;
+    document.querySelectorAll("[data-requires-note='true']").forEach(function (button) {
+      button.addEventListener("click", function (event) {
+        if (note.value.trim()) return;
+        event.preventDefault();
+        note.setCustomValidity("Enter a reason before submitting this action.");
+        note.reportValidity();
+      });
+    });
+    note.addEventListener("input", function () {
+      note.setCustomValidity("");
+    });
+  });
+</script>
+{% endif %}
+{% endblock %}

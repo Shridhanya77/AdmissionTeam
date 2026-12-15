@@ -179,29 +179,76 @@ class WebsitePageAdmin(SuperAdminOnlyAdmin):
     readonly_fields = ("published_at", "created_at", "updated_at")
 
 
+class SEOSettingsAdminForm(forms.ModelForm):
+    class Meta:
+        model = SEOSettings
+        fields = "__all__"
+        exclude = ("institution_category",)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        listing_type = self.fields["listing_type"]
+        listing_type.label = "Directory category"
+        allowed_types = {
+            "": "Select a directory category",
+            "BOARDING_SCHOOL": "Boarding schools",
+            "ENGINEERING_COLLEGE": "Engineering colleges",
+            "MANAGEMENT_COLLEGE": "Management colleges",
+        }
+        current_value = self.instance.listing_type
+        if current_value and current_value not in allowed_types:
+            allowed_types[current_value] = dict(SEOSettings.LISTING_TYPE_CHOICES).get(
+                current_value,
+                current_value,
+            )
+        listing_type.choices = list(allowed_types.items())
+
+
 @admin.register(SEOSettings)
 class SEOSettingsAdmin(SuperAdminOnlyAdmin):
-    list_display = ("key", "listing_type", "title", "robots", "sitemap_include")
-    list_filter = ("listing_type", "robots", "sitemap_include")
-    search_fields = ("key", "title", "description")
+    form = SEOSettingsAdminForm
+    list_display = ("key", "institution_category", "listing_type", "title", "robots", "sitemap_include")
+    list_filter = ("institution_category", "listing_type", "country", "state", "city", "robots", "sitemap_include")
+    search_fields = (
+        "key",
+        "title",
+        "description",
+        "institution_name",
+        "country__country_name",
+        "state__state_name",
+        "city__city_name",
+        "location__location_name",
+    )
+    autocomplete_fields = ("country", "state", "city", "location", "board", "academic_year")
     fieldsets = (
         ("Page", {"fields": ("key", "page")}),
         (
-            "Directory listing filters",
+            "Directory category and filters",
             {
                 "fields": (
                     "listing_type",
+                    "country",
+                    "state",
+                    "city",
+                    "location",
+                    "institution_name",
                     "board",
                     "gender",
                     "affiliation",
+                    "course",
+                    "specialization",
                     "academic_year",
+                    "min_fee",
+                    "max_fee",
                     "listing_ordering",
                 ),
                 "description": (
-                    "A matching SEO record provides metadata only unless a listing type is "
-                    "selected. For a new URL to render as a directory instead of returning "
-                    "404, choose its school or college listing type. Board, gender, "
-                    "academic year, affiliation, and ordering control the directory results."
+                    "Choose Boarding schools, Engineering colleges, or Management colleges. "
+                    "Geography filters must follow country, state, city, then location. School "
+                    "directories use board, gender, academic year, and fee filters; college "
+                    "directories use affiliation, course, specialization, academic year, fees, "
+                    "and name search. A metadata-only page can leave the category and subcategory "
+                    "empty. A subcategory is required for a configured directory URL to render."
                 ),
             },
         ),
@@ -224,7 +271,6 @@ class SEOSettingsAdmin(SuperAdminOnlyAdmin):
         ),
         ("Structured data", {"fields": ("structured_data",)}),
     )
-
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         field = super().formfield_for_dbfield(db_field, request, **kwargs)
         if db_field.name == "key" and field:
@@ -254,6 +300,20 @@ class EmailTemplateAdmin(SuperAdminOnlyAdmin):
     list_display = ("name", "key", "subject", "enabled", "updated_at")
     list_filter = ("enabled",)
     search_fields = ("name", "key", "subject")
+    fieldsets = (
+        ("Template", {"fields": ("name", "key", "subject", "content", "html_body", "text_body")}),
+        (
+            "Sender and replies",
+            {
+                "fields": ("sender_name", "sender_email", "reply_to"),
+                "description": (
+                    "For Gmail SMTP, use the authenticated Gmail address or a verified "
+                    "Gmail send-as alias. Replies go to Reply-to when provided."
+                ),
+            },
+        ),
+        ("Template controls", {"fields": ("allowed_variables", "enabled")}),
+    )
 
 
 @admin.register(Announcement)

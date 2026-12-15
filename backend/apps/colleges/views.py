@@ -28,8 +28,10 @@ from .serializers import (
 
 
 class CollegeDirectoryFilter(django_filters.FilterSet):
+    location = django_filters.CharFilter(field_name="locality", lookup_expr="icontains")
     course = django_filters.CharFilter(method="filter_course")
     specialization = django_filters.CharFilter(method="filter_specialization")
+    academic_year = django_filters.CharFilter(method="filter_academic_year")
     entrance_exam = django_filters.CharFilter(method="filter_entrance_exam")
     ownership = django_filters.CharFilter(method="filter_ownership")
     affiliation = django_filters.CharFilter(method="filter_affiliation")
@@ -39,7 +41,21 @@ class CollegeDirectoryFilter(django_filters.FilterSet):
 
     class Meta:
         model = College
-        fields = ["category_assignments__category__category", "state", "city", "is_featured"]
+        fields = [
+            "category_assignments__category__category",
+            "country",
+            "state",
+            "city",
+            "gender",
+            "is_featured",
+        ]
+
+    def filter_academic_year(self, queryset, name, value):
+        if not value:
+            return queryset
+        return queryset.filter(
+            college_placements__academic_year__year_code=value,
+        ).distinct()
 
     def filter_course(self, queryset, name, value):
         if not value:
@@ -200,6 +216,7 @@ class CollegeViewSet(viewsets.ReadOnlyModelViewSet):
         "review_count",
         "shortlist_count",
         "popular_score",
+        "is_featured",
     ]
     ordering = ["college_name", "college_id"]
 
