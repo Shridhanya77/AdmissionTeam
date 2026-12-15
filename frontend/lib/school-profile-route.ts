@@ -40,7 +40,6 @@ export function schoolSlugFromProfileSegments(segments: string[]): string | null
   }
   if (
     normalized.length === 5 &&
-    ROOT_COUNTRY_SLUGS.has(toSeoSlug(normalized[0] ?? "")) &&
     toSeoSlug(normalized[3] ?? "") === "school"
   ) {
     return toSeoSlug(normalized[4] ?? "") || null;
@@ -75,7 +74,6 @@ export function schoolFirstProfileGeo(segments: string[]) {
   const category = profileCategory(normalized);
   if (
     normalized.length === 5 &&
-    ROOT_COUNTRY_SLUGS.has(toSeoSlug(normalized[0] ?? "")) &&
     toSeoSlug(normalized[3] ?? "") === "school"
   ) {
     return {

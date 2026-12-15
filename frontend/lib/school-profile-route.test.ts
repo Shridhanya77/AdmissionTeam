@@ -19,6 +19,18 @@ describe("school profile routes", () => {
     });
   });
 
+  it("recognizes non-India country-prefixed school profiles", () => {
+    const segments = ["canada", "ontario", "toronto", "school", "green-valley"];
+
+    expect(schoolSlugFromProfileSegments(segments)).toBe("green-valley");
+    expect(schoolFirstProfileGeo(segments)).toEqual({
+      localitySlug: null,
+      citySlug: "toronto",
+      stateSlug: "ontario",
+      countrySlug: "canada",
+    });
+  });
+
   it("continues to recognize legacy school profile routes", () => {
     expect(schoolSlugFromProfileSegments(["india", "karnataka", "bengaluru", "green-valley"]))
       .toBe("green-valley");

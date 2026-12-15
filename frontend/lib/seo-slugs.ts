@@ -20,6 +20,12 @@ export function withTrailingSlash(path: string): string {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
+export function profileSectionPath(basePath: string, section?: string | null): string {
+  const base = withTrailingSlash(basePath);
+  if (!section) return base;
+  return withTrailingSlash(`${base}${toSeoSlug(section)}`);
+}
+
 export function schoolSlugFromName(name: string): string {
   return toSeoSlug(name);
 }

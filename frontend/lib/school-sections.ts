@@ -1,4 +1,4 @@
-import { withTrailingSlash } from "@/lib/seo-slugs";
+import { profileSectionPath } from "@/lib/seo-slugs";
 
 /**
  * Single source of truth for the section navigation on a school profile page.
@@ -28,12 +28,7 @@ export function isSchoolSectionId(value?: string | null): value is SchoolSection
 
 /** Base profile path for a section, e.g. `/the-doon-school/admissions/…/`. */
 export function schoolSectionPath(basePath: string, section?: string | null) {
-  const normalizedBase = withTrailingSlash(basePath);
-  if (!section || section === "overview") return normalizedBase;
-  const segments = normalizedBase.split("/").filter(Boolean);
-  return withTrailingSlash(
-    `/${segments[0]}/${section.toLowerCase()}/${segments.slice(1).join("/")}`,
-  );
+  return profileSectionPath(basePath, section);
 }
 
 const SECTION_DESCRIPTION: Record<Exclude<SchoolSectionId, "overview">, (school: string, city: string) => string> = {

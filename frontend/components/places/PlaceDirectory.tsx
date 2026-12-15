@@ -38,8 +38,16 @@ function PlaceHero({
   );
 }
 
-function CategoryLinks({ stateSlug, citySlug }: { stateSlug?: string; citySlug?: string }) {
-  const filters = { state: stateSlug, city: citySlug };
+function CategoryLinks({
+  countrySlug,
+  stateSlug,
+  citySlug,
+}: {
+  countrySlug?: string;
+  stateSlug?: string;
+  citySlug?: string;
+}) {
+  const filters = { country: countrySlug, state: stateSlug, city: citySlug };
   return (
     <nav className="at-listing__categories" aria-label="Institution categories">
       <Link href={schoolDirectoryFilteredPath(filters)}>Schools</Link>
@@ -244,7 +252,12 @@ export function StateDetail({ slug }: { slug: string }) {
           { label: state?.state_name || "State" },
         ]}
       />
-      {state && <CategoryLinks stateSlug={toSeoSlug(state.slug || state.state_name)} />}
+      {state && (
+        <CategoryLinks
+          countrySlug={toSeoSlug(state.country_name)}
+          stateSlug={toSeoSlug(state.slug || state.state_name)}
+        />
+      )}
       <form className="at-listing__search" onSubmit={(event) => event.preventDefault()}>
         <input
           value={cityQuery}
@@ -341,6 +354,7 @@ export function CityDetail({ slug }: { slug: string }) {
       />
       {matches[0] && (
         <CategoryLinks
+          countrySlug={matches[0].country_slug || toSeoSlug(matches[0].country_name)}
           stateSlug={toSeoSlug(matches[0].state_slug || matches[0].state_name)}
           citySlug={toSeoSlug(matches[0].slug || matches[0].city_name)}
         />

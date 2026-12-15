@@ -33,21 +33,23 @@ export function useCollegeEnquiry() {
 export default function CollegeEnquiryProvider({
   college,
   children,
+  initialOpen = false,
 }: {
   college: CollegeDetail;
   children: ReactNode;
+  initialOpen?: boolean;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(initialOpen);
   const open = useCallback(() => setIsOpen(true), []);
   const value = useMemo(() => open, [open]);
 
   useEffect(() => {
+    if (initialOpen) return;
     const url = new URL(window.location.href);
     if (url.searchParams.get("enquiry") !== "1") return;
     setIsOpen(true);
-    url.searchParams.delete("enquiry");
-    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}`);
-  }, []);
+    window.history.replaceState(window.history.state, "", url.pathname);
+  }, [initialOpen]);
 
   return (
     <CollegeEnquiryContext.Provider value={value}>

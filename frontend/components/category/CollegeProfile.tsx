@@ -336,12 +336,14 @@ function CollegeHero({
                   {formatInstitutionType(college.institution_type) && (
                     <span>{formatInstitutionType(college.institution_type)}</span>
                   )}
-                  {(college.display_view_count ?? college.profile_view_count ?? 0) > 0 && (
-                    <span>
-                      <Eye size={16} aria-hidden="true" />
-                      {(college.display_view_count ?? college.profile_view_count ?? 0).toLocaleString("en-IN")} views
-                    </span>
-                  )}
+                  <span>
+                    <Eye size={16} aria-hidden="true" />
+                    {(college.display_view_count ?? college.profile_view_count ?? 0).toLocaleString("en-IN")} views
+                  </span>
+                  <span>
+                    {college.display_review_count ?? college.review_count ?? 0} reviews
+                    {college.average_rating != null && ` · ${Number(college.average_rating).toFixed(1)} rating`}
+                  </span>
                 </div>
                 {badges.length > 0 && (
                   <ul className="at-college__badges" aria-label="Accreditation and affiliation">
@@ -1072,9 +1074,13 @@ function SimilarColleges({
 export default function CollegeProfile({
   college,
   categoryPath: requestedCategoryPath,
+  initialSection = "overview",
+  initialEnquiryOpen = false,
 }: {
   college: CollegeDetail;
   categoryPath?: string;
+  initialSection?: string;
+  initialEnquiryOpen?: boolean;
 }) {
   usePageCategory(college.categories.includes("ENGINEERING") ? "ENGINEERING_COLLEGE" : "MANAGEMENT_COLLEGE");
   const [profileFaqs, setProfileFaqs] = useState<SchoolFAQListItem[]>([]);
@@ -1148,7 +1154,7 @@ export default function CollegeProfile({
   ], [similarRows.length]);
   const publicPath = collegeProfilePath(college);
   return (
-    <CollegeEnquiryProvider college={college}>
+    <CollegeEnquiryProvider college={college} initialOpen={initialEnquiryOpen}>
       <JsonLd data={collegeJsonLd(college, publicPath)} />
       <main className="at-college-profile">
         <CollegeHero
@@ -1164,6 +1170,8 @@ export default function CollegeProfile({
               items={sectionLinks}
               institutionName={college.college_name}
               logoUrl={publicCollegeImageUrl(college.logo_url)}
+              profilePath={publicPath}
+              initialSection={initialSection}
             />
           </aside>
           <div className="at-college__content">

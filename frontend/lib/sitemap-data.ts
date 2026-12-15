@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { blogs, colleges, fetchAllPages, geography, schools } from "@/lib/api";
-import { collegeDirectoryPath, collegeProfilePath } from "@/lib/college-urls";
+import { collegeCityPath, collegeDirectoryPath, collegeProfilePath } from "@/lib/college-urls";
 import { guideList } from "@/lib/guides";
 import { boardListingPath, placeListingPath, schoolDirectoryPath, schoolListPath } from "@/lib/school-urls";
 import { toSeoSlug, withTrailingSlash } from "@/lib/seo-slugs";
@@ -119,6 +119,34 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
         changeFrequency: "weekly",
         priority: 0.7,
       });
+    }
+
+    for (const city of cities.filter((item) => item.status && (item.colleges_count ?? 0) > 0)) {
+      const country = toSeoSlug(city.country_slug ?? city.country_name);
+      const state = toSeoSlug(city.state_slug ?? city.state_name);
+      const citySlug = toSeoSlug(city.slug);
+      entries.push({
+        url: loc(collegeCityPath(state, citySlug, country)),
+        lastModified: lastModified(city.updated_at),
+        changeFrequency: "weekly",
+        priority: 0.7,
+      });
+      if ((city.engineering_colleges_count ?? 0) > 0) {
+        entries.push({
+          url: loc(collegeDirectoryPath("ENGINEERING", { country, state, city: citySlug })),
+          lastModified: lastModified(city.updated_at),
+          changeFrequency: "weekly",
+          priority: 0.65,
+        });
+      }
+      if ((city.management_colleges_count ?? 0) > 0) {
+        entries.push({
+          url: loc(collegeDirectoryPath("MANAGEMENT", { country, state, city: citySlug })),
+          lastModified: lastModified(city.updated_at),
+          changeFrequency: "weekly",
+          priority: 0.65,
+        });
+      }
     }
 
     const states = new Map<string, { country: string; state: string }>();

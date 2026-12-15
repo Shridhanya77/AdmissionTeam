@@ -468,11 +468,14 @@ export default async function SchoolProfile({
                 {school.established_year && (
                   <span className="school-chip">Est. {school.established_year}</span>
                 )}
-                {(school.display_view_count ?? 0) > 0 && (
-                  <span className="school-chip">
-                    <Eye size={14} /> {school.display_view_count?.toLocaleString("en-IN")} views
-                  </span>
-                )}
+                <span className="school-chip">
+                  <Eye size={14} /> {(school.display_view_count ?? school.actual_view_count ?? 0).toLocaleString("en-IN")} views
+                </span>
+                <span className="school-chip">
+                  <Star size={14} />
+                  {school.display_review_count ?? school.review_count ?? 0} reviews
+                  {school.average_rating != null && ` · ${Number(school.average_rating).toFixed(1)}`}
+                </span>
               </div>
             </div>
             <div className="school-detail__actions">
@@ -672,12 +675,6 @@ export default async function SchoolProfile({
                 initialSummary={reviewData.summary}
               />
             </article>
-            <SchoolClaimAction
-              institutionId={school.school_id}
-              institutionName={school.school_name}
-              institutionType="SCHOOL"
-            />
-
             {/* ===== SECTION 5: LOCATION / ADDRESS ===== */}
             <article className="detail-panel" id="location">
               <div className="detail-panel__heading">
@@ -732,6 +729,11 @@ export default async function SchoolProfile({
                 )}
               </div>
             </article>
+            <SchoolClaimAction
+              institutionId={school.school_id}
+              institutionName={school.school_name}
+              institutionType="SCHOOL"
+            />
           </section>
 
           {/* ===== ASIDE ===== */}
@@ -748,6 +750,8 @@ export default async function SchoolProfile({
                 items={schoolSections}
                 institutionName={school.school_name}
                 logoUrl={publicSchoolImageUrl(school.school_logo_url) || undefined}
+                profilePath={schoolProfilePath(school)}
+                initialSection={initialSection}
               />
               {schoolTagline && <p className="school-detail__tagline">{schoolTagline}</p>}
               <dl className="school-quick-stats school-quick-stats--side">

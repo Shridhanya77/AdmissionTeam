@@ -551,14 +551,19 @@ function SchoolCard({
           )}
         </div>
 
-        {(fee || school.average_rating != null) && (
+        {(fee || school.average_rating != null || school.review_count > 0 || school.display_view_count != null) && (
           <p className="school-card__facts">
             {fee && <span>{fee}</span>}
-            {school.average_rating != null && (
+            <span>
+              {school.display_review_count ?? school.review_count} reviews
+            </span>
+            <span>
+              {(school.display_view_count ?? school.actual_view_count ?? 0).toLocaleString("en-IN")} views
+            </span>
+            {school.average_rating != null && school.review_count > 0 && (
               <span>
                 <Star size={13} aria-hidden />
-                {school.average_rating.toFixed(1)}
-                {school.review_count > 0 ? ` · ${school.review_count} reviews` : ""}
+                {school.average_rating.toFixed(1)} rating
               </span>
             )}
           </p>
@@ -2455,7 +2460,19 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
     setFeaturedError(null);
 
     schools.list({
+      institution_category: "BOARDING_SCHOOL",
       is_featured: true,
+      ...(activeCountryId ? { country: activeCountryId } : {}),
+      ...(activeStateId ? { state: activeStateId } : {}),
+      ...(activeCityId ? { city: activeCityId } : {}),
+      ...(geoLocation ? { location: geoLocation } : {}),
+      ...(board.length ? { board } : {}),
+      ...(schoolType.length
+        ? { school_type: schoolType }
+        : homeCategory
+          ? { school_type: homeSchoolTypeIds(schoolTypes, homeCategory) }
+          : {}),
+      ...(gender ? { gender } : {}),
       ordering: "-average_rating",
       page_size: 12,
       status: true,
@@ -2480,7 +2497,17 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [
+    activeCityId,
+    activeCountryId,
+    activeStateId,
+    board,
+    gender,
+    geoLocation,
+    homeCategory,
+    schoolType,
+    schoolTypes,
+  ]);
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

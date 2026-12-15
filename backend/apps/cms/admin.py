@@ -198,9 +198,10 @@ class SEOSettingsAdmin(SuperAdminOnlyAdmin):
                     "listing_ordering",
                 ),
                 "description": (
-                    "Choose a school or college listing type to make this URL a filtered "
-                    "directory page. Board, gender, academic year, and ordering control "
-                    "the actual school results."
+                    "A matching SEO record provides metadata only unless a listing type is "
+                    "selected. For a new URL to render as a directory instead of returning "
+                    "404, choose its school or college listing type. Board, gender, "
+                    "academic year, affiliation, and ordering control the directory results."
                 ),
             },
         ),
@@ -229,9 +230,12 @@ class SEOSettingsAdmin(SuperAdminOnlyAdmin):
         if db_field.name == "key" and field:
             field.label = "Public page path"
             field.help_text = (
-                "Enter the URL path, beginning with /. Metadata is matched to this path. "
-                "A custom path becomes a live directory route when a listing type is "
-                "selected below. Existing filtered routes include "
+                "Enter only the public path, beginning with / (not the domain, query string, "
+                "or fragment). Use lowercase hyphen-separated path segments with no spaces, "
+                "for example /best-boarding-schools-for-girls-2026-27/. This path is matched "
+                "exactly by the frontend. A new path renders a directory only when a listing "
+                "type is selected below; otherwise this record supplies metadata only. "
+                "Existing filtered route examples include "
                 "/schools/filter/gender/boys/board/cbse/ or "
                 "/colleges/engineering/filter/affiliation/example-university/."
             )

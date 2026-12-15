@@ -622,6 +622,23 @@ class CollegeCatalogueApiTests(TestCase):
         self.assertEqual(response.data["count"], 1)
         self.assertEqual(response.data["results"][0]["college_code"], "CLG0001")
 
+    def test_featured_filter_and_listing_flag_are_available(self):
+        college = College.objects.get(slug="verified-example-college")
+        college.is_featured = True
+        college.save(update_fields=["is_featured"])
+
+        response = self.client.get(
+            "/api/colleges/institutions/",
+            {
+                "category_assignments__category__category": "ENGINEERING",
+                "is_featured": "true",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 1)
+        self.assertTrue(response.data["results"][0]["is_featured"])
+
     def test_college_directory_exposes_published_review_totals_for_ranking(self):
         college = College.objects.get(slug="verified-example-college")
         Review.objects.create(

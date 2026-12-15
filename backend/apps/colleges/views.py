@@ -39,7 +39,7 @@ class CollegeDirectoryFilter(django_filters.FilterSet):
 
     class Meta:
         model = College
-        fields = ["category_assignments__category__category", "state", "city"]
+        fields = ["category_assignments__category__category", "state", "city", "is_featured"]
 
     def filter_course(self, queryset, name, value):
         if not value:

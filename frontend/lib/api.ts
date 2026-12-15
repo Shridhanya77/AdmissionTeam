@@ -807,6 +807,7 @@ export type CollegeListItem = {
   categories: ("ENGINEERING" | "MANAGEMENT")[];
   country_id: string;
   country_name: string;
+  country_slug?: string;
   state_id: string;
   state_name: string;
   state_slug: string;
@@ -822,6 +823,7 @@ export type CollegeListItem = {
   cover_image_url: string;
   established_year: number | null;
   verification_status: string;
+  is_featured?: boolean;
   average_rating: number | null;
   review_count: number;
   actual_review_count?: number;
@@ -1184,6 +1186,7 @@ export const colleges = {
   }),
   list: (filters: {
     category: "ENGINEERING" | "MANAGEMENT";
+    is_featured?: boolean;
     state?: string;
     city?: string;
     search?: string;
@@ -1204,6 +1207,7 @@ export const colleges = {
     for (const key of [
       "state",
       "city",
+      "is_featured",
       "search",
       "course",
       "specialization",

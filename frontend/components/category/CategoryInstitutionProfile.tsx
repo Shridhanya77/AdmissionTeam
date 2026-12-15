@@ -13,6 +13,7 @@ import ReadMore from "@/components/ReadMore";
 import SchoolFeesAndGrades from "@/components/SchoolFeesAndGrades";
 import { publicBrandText } from "@/lib/site";
 import { collegeDirectoryPath } from "@/lib/college-urls";
+import { schoolCityDirectoryPath } from "@/lib/school-urls";
 import InstitutionProfileFAQs from "@/components/category/InstitutionProfileFAQs";
 import ProfileSectionSidebar from "@/components/category/ProfileSectionSidebar";
 import DirectoryMapPreview from "@/components/category/DirectoryMapPreview";
@@ -63,19 +64,30 @@ function section(id: string, title: string, blocks: Block[]): ProfileSection {
 export default async function CategoryInstitutionProfile({
   school,
   initialEnquiryOpen = false,
+  initialSection = "overview",
 }: {
   school: SchoolDetail;
   initialEnquiryOpen?: boolean;
+  initialSection?: string;
 }) {
   const category = school.institution_category;
   const isBoardingSchool = category === "BOARDING_SCHOOL";
   const categoryLabel = school.institution_category_display || "Institution";
   const schoolImage = publicSchoolImageUrl(school.school_logo_url);
+  const placeFilters = {
+    country: school.country_detail?.slug,
+    state: school.state_detail?.slug,
+    city: school.city_detail?.slug,
+  };
   const categoryHref = category === "MANAGEMENT_COLLEGE"
-    ? collegeDirectoryPath("MANAGEMENT")
+    ? collegeDirectoryPath("MANAGEMENT", placeFilters)
     : category === "ENGINEERING_COLLEGE"
-      ? collegeDirectoryPath("ENGINEERING")
-      : "/schools/";
+      ? collegeDirectoryPath("ENGINEERING", placeFilters)
+      : schoolCityDirectoryPath(
+          school.state_detail.slug || school.state_detail.state_name,
+          school.city_detail.slug || school.city_detail.city_name,
+          school.country_detail.slug || "india",
+        );
   const place = [school.location_detail?.location_name, school.city_detail.city_name, school.state_detail.state_name].filter(Boolean).join(", ");
   const mapQuery = school.lat != null && school.lng != null
     ? `${school.lat},${school.lng}`
@@ -234,6 +246,14 @@ export default async function CategoryInstitutionProfile({
     { label: "Student body", value: isBoardingSchool && school.gender ? genderLabel(school.gender) : NOT_AVAILABLE },
     { label: college ? "Programmes" : "Classes offered", value: classValue || NOT_AVAILABLE },
     { label: "Student : teacher", value: school.student_teacher_ratio != null ? `${school.student_teacher_ratio} : 1` : NOT_AVAILABLE },
+    {
+      label: "Profile views",
+      value: (school.display_view_count ?? school.actual_view_count ?? 0).toLocaleString("en-IN"),
+    },
+    {
+      label: "Reviews",
+      value: `${school.display_review_count ?? school.review_count ?? 0}${school.average_rating != null ? ` · ${Number(school.average_rating).toFixed(1)} rating` : ""}`,
+    },
     ...(isBoardingSchool && boarding?.boarding_pattern
       ? [{ label: "Boarding", value: boarding.boarding_pattern }]
       : []),
@@ -250,9 +270,10 @@ export default async function CategoryInstitutionProfile({
     ? sections.filter((item) => item.id === "fees" || item.blocks.length > 0)
     : sections;
   const sectionLinks = [
-    { id: "about", label: "Overview" },
+    { id: "about", sectionSlug: "overview", label: "Overview" },
     ...visibleSections.map((item) => ({
       id: item.id,
+      sectionSlug: item.id === "gallery" ? "media" : item.id,
       label: item.id === "gallery" ? "Images" : item.title,
     })),
     { id: "faq", label: "FAQs" },
@@ -297,6 +318,8 @@ export default async function CategoryInstitutionProfile({
               items={sectionLinks}
               institutionName={school.school_name}
               logoUrl={schoolImage || undefined}
+              profilePath={schoolListPath(school)}
+              initialSection={initialSection}
             />
           </aside>
           <div>
@@ -444,13 +467,6 @@ export default async function CategoryInstitutionProfile({
                       );
                     })}
                   </section>
-                  {item.id === "reviews" && !college && (
-                    <SchoolClaimAction
-                      institutionId={school.school_id}
-                      institutionName={school.school_name}
-                      institutionType="SCHOOL"
-                    />
-                  )}
                 </Fragment>
               );
             })}
@@ -467,6 +483,13 @@ export default async function CategoryInstitutionProfile({
                   />
                 </section>
               </>
+            )}
+            {!college && (
+              <SchoolClaimAction
+                institutionId={school.school_id}
+                institutionName={school.school_name}
+                institutionType="SCHOOL"
+              />
             )}
             <InstitutionProfileFAQs
               institutionName={school.school_name}

@@ -11,11 +11,13 @@ export default function CollegeCityDirectory({
   stateId = "",
   stateSlug = "",
   citySlug = "",
+  countrySlug = "india",
 }: {
   cityId: string;
   stateId?: string;
   stateSlug?: string;
   citySlug?: string;
+  countrySlug?: string;
 }) {
   const router = useRouter();
   const [category, setCategory] = useState<"ENGINEERING" | "MANAGEMENT">("ENGINEERING");
@@ -24,7 +26,7 @@ export default function CollegeCityDirectory({
   function chooseCategory(next: "ENGINEERING" | "MANAGEMENT") {
     setCategory(next);
     router.replace(
-      collegeDirectoryPath(next, { state: stateSlug, city: citySlug }),
+      collegeDirectoryPath(next, { country: countrySlug, state: stateSlug, city: citySlug }),
       { scroll: false },
     );
   }

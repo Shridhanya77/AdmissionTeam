@@ -3,6 +3,7 @@ import {
   collegeDirectoryPath,
   collegeCityPath,
   collegeProfilePath,
+  collegeSectionPath,
   legacyCollegeDirectoryRedirect,
 } from "@/lib/college-urls";
 
@@ -12,14 +13,20 @@ describe("college directory URLs", () => {
     expect(collegeDirectoryPath("MANAGEMENT")).toBe("/colleges/management/");
     expect(collegeDirectoryPath()).toBe("/colleges/");
     expect(collegeDirectoryPath("ENGINEERING", { state: "Karnataka" }))
-      .toBe("/karnataka/colleges/engineering/");
+      .toBe("/india/karnataka/colleges/engineering/");
     expect(collegeDirectoryPath("ENGINEERING", { state: "Karnataka", city: "Bengaluru" }))
-      .toBe("/karnataka/bengaluru/colleges/engineering/");
+      .toBe("/india/karnataka/bengaluru/colleges/engineering/");
     expect(collegeDirectoryPath("ENGINEERING", {
+      country: "India",
       state: "Karnataka",
       city: "Bengaluru",
       course: "BTECH",
-    })).toBe("/karnataka/bengaluru/colleges/engineering/filter/course/btech/");
+    })).toBe("/india/karnataka/bengaluru/colleges/engineering/filter/course/btech/");
+    expect(collegeDirectoryPath("MANAGEMENT", {
+      country: "Canada",
+      state: "Ontario",
+      city: "Toronto",
+    })).toBe("/canada/ontario/toronto/colleges/management/");
   });
 
   it("converts legacy category query filters into path segments", () => {
@@ -31,9 +38,17 @@ describe("college directory URLs", () => {
     expect(collegeProfilePath("sample-college")).toBe("/colleges/sample-college/");
     expect(collegeProfilePath({
       slug: "sample-college",
+      country_slug: "India",
       state_slug: "Karnataka",
       city_slug: "Bengaluru",
-    })).toBe("/karnataka/bengaluru/college/sample-college/");
-    expect(collegeCityPath("Karnataka", "Bengaluru")).toBe("/karnataka/bengaluru/colleges/");
+    })).toBe("/india/karnataka/bengaluru/college/sample-college/");
+    expect(collegeCityPath("Karnataka", "Bengaluru")).toBe("/india/karnataka/bengaluru/colleges/");
+    expect(collegeCityPath("Ontario", "Toronto", "Canada")).toBe("/canada/ontario/toronto/colleges/");
+  });
+
+  it("uses trailing path segments for profile sections without query or fragment", () => {
+    const profile = "/india/karnataka/bengaluru/college/sample-college/";
+    expect(collegeSectionPath(profile, "fees")).toBe(`${profile}fees/`);
+    expect(collegeSectionPath(profile, "overview")).toBe(`${profile}overview/`);
   });
 });

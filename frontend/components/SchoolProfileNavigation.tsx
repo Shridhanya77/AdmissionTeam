@@ -46,8 +46,8 @@ export default function SchoolProfileNavigation({
   }, [city, overviewDescription, schoolName]);
 
   const syncSectionUrl = useCallback((section: SchoolSectionId) => {
-    const nextPath = `${schoolSectionPath(schoolPath, section)}${window.location.search}`;
-    if (`${window.location.pathname}${window.location.search}` !== nextPath) {
+    const nextPath = schoolSectionPath(schoolPath, section);
+    if (window.location.pathname !== nextPath || window.location.search || window.location.hash) {
       window.history.replaceState(null, "", nextPath);
     }
   }, [schoolPath]);

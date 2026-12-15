@@ -21,7 +21,7 @@ describe("parent dashboard institution URLs", () => {
     } satisfies ShortlistItem;
 
     expect(shortlistItemHref(item)).toBe(
-      "/karnataka/bengaluru/college/example-college/",
+      "/india/karnataka/bengaluru/college/example-college/",
     );
   });
 });

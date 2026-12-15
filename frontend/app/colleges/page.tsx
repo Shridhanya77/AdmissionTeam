@@ -79,6 +79,7 @@ export default async function CollegesPage({ searchParams }: PageProps) {
   const stateSlug = firstSearchParam(searchParams?.state_slug);
   let resolvedStateSlug = stateSlug;
   let resolvedCitySlug = firstSearchParam(searchParams?.city_slug);
+  let resolvedCountrySlug = firstSearchParam(searchParams?.country_slug) || firstSearchParam(searchParams?.country);
 
   if (stateSlug) {
     const stateRows = await fetchAllPages(await geography.states(), 500);
@@ -87,6 +88,7 @@ export default async function CollegesPage({ searchParams }: PageProps) {
     );
     if (!state) notFound();
     stateId = state.state_id;
+    resolvedCountrySlug = toSeoSlug(state.country_name);
   }
   if (resolvedCitySlug) {
     const cityRows = stateId
@@ -98,8 +100,10 @@ export default async function CollegesPage({ searchParams }: PageProps) {
     if (!city) notFound();
     cityId = city.city_id;
     stateId = city.state_id;
+    resolvedCountrySlug = city.country_slug || toSeoSlug(city.country_name);
     resolvedCitySlug = toSeoSlug(city.slug || city.city_name);
     resolvedStateSlug = toSeoSlug(city.state_slug || city.state_name);
+    resolvedCountrySlug = city.country_slug || toSeoSlug(city.country_name);
   }
   if (cityId && !category) {
     if (!resolvedCitySlug) {
@@ -111,7 +115,7 @@ export default async function CollegesPage({ searchParams }: PageProps) {
       }
     }
     if (resolvedStateSlug && resolvedCitySlug) {
-      redirect(collegeCityPath(resolvedStateSlug, resolvedCitySlug));
+      redirect(collegeCityPath(resolvedStateSlug, resolvedCitySlug, resolvedCountrySlug || "india"));
     }
     return (
       <CollegeCityDirectory
@@ -119,6 +123,7 @@ export default async function CollegesPage({ searchParams }: PageProps) {
         stateId={stateId}
         stateSlug={resolvedStateSlug}
         citySlug={resolvedCitySlug}
+        countrySlug={resolvedCountrySlug || "india"}
       />
     );
   }

@@ -2,31 +2,50 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { profileSectionPath } from "@/lib/seo-slugs";
 
 export type ProfileSectionLink = {
   id: string;
   label: string;
+  sectionSlug?: string;
 };
 
 export default function ProfileSectionSidebar({
   items,
   institutionName,
   logoUrl,
+  profilePath,
+  initialSection,
 }: {
   items: readonly ProfileSectionLink[];
   institutionName?: string;
   logoUrl?: string;
+  profilePath: string;
+  initialSection?: string;
 }) {
-  const [activeSection, setActiveSection] = useState(items[0]?.id ?? "");
+  const [activeSection, setActiveSection] = useState(
+    items.find((item) => (item.sectionSlug ?? item.id) === initialSection)?.id ?? items[0]?.id ?? "",
+  );
   const [isCompact, setIsCompact] = useState(false);
 
   useEffect(() => {
-    if (window.location.hash) {
+    const hashId = window.location.hash.slice(1);
+    const requestedSection = initialSection || hashId;
+    const initialItem = items.find(
+      (item) => (item.sectionSlug ?? item.id) === requestedSection || item.id === requestedSection,
+    );
+    if (initialItem) {
+      setActiveSection(initialItem.id);
       window.history.replaceState(
         window.history.state,
         "",
-        `${window.location.pathname}${window.location.search}`,
+        profileSectionPath(profilePath, initialItem.sectionSlug ?? initialItem.id),
       );
+      requestAnimationFrame(() => {
+        document.getElementById(initialItem.id)?.scrollIntoView({ block: "start" });
+      });
+    } else if (window.location.hash || window.location.search) {
+      window.history.replaceState(window.history.state, "", profilePath);
     }
     const updateScrollState = () => setIsCompact(window.scrollY > 180);
     const updateActiveSection = () => {
@@ -57,12 +76,18 @@ export default function ProfileSectionSidebar({
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
     };
-  }, [items]);
+  }, [initialSection, items, profilePath]);
 
   function scrollToSection(id: string) {
+    const item = items.find((entry) => entry.id === id);
     const target = document.getElementById(id);
     if (!target) return;
     setActiveSection(id);
+    window.history.replaceState(
+      window.history.state,
+      "",
+      profileSectionPath(profilePath, item?.sectionSlug ?? id),
+    );
     target.scrollIntoView({
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       block: "start",
