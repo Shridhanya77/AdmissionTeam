@@ -52,7 +52,7 @@ This documents test presence, not successful execution in every environment.
 | Meilisearch | Partially implemented | Optional; fallback code exists; live index status unavailable |
 | Cloudflare R2 | Implemented but requires testing | Settings/routes exist; live bucket credentials unavailable |
 | Sentry | Cannot verify | Optional by environment |
-| SEO sitemap and robots | Implemented and verified in code | Next route files exist |
+| SEO sitemap and robots | Implemented and verified in code | Includes configured indexable SEO landing URLs and excludes noindex paths |
 | Canonical redirects | Implemented and tested as an E2E intent | Live redirect behaviour requires runtime check |
 
 ## Known implementation gaps and inconsistencies

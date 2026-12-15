@@ -26,6 +26,7 @@ export type DashboardBreadcrumb = {
 
 const ROLE_LABELS: Record<UserRole, string> = {
   PARENT: "Parent",
+  SCHOOL_CLAIMANT: "School claim applicant",
   SCHOOL_ADMIN: "School admin",
   STAFF_ADMIN: "Staff admin",
   SUPER_ADMIN: "Super admin",
@@ -33,6 +34,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
 
 const NAV_ITEMS: { href: string; label: string; Icon: typeof LayoutDashboard; roles: UserRole[] }[] = [
   { href: "/dashboard/parent/", label: "Parent dashboard", Icon: Users, roles: ["PARENT"] },
+  { href: "/dashboard/school-claims/", label: "School claims", Icon: ShieldCheck, roles: ["PARENT", "SCHOOL_CLAIMANT", "SCHOOL_ADMIN"] },
   { href: "/dashboard/school/", label: "School admin panel", Icon: Building2, roles: ["SCHOOL_ADMIN"] },
   { href: "/dashboard/staff-admin/", label: "Staff admin", Icon: ShieldCheck, roles: ["STAFF_ADMIN", "SUPER_ADMIN"] },
   { href: "/dashboard/admin/", label: "Platform admin", Icon: GraduationCap, roles: ["STAFF_ADMIN", "SUPER_ADMIN"] },

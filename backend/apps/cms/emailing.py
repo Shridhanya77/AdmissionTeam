@@ -21,6 +21,14 @@ TEMPLATE_VARIABLES = {
     "institution_enquiry_notification": ["institution_name", "institution_category", "site_name"],
     "payment_successful": ["user_name", "payment_amount", "transaction_id", "site_name"],
     "payment_failed": ["user_name", "payment_amount", "transaction_id", "site_name", "support_email"],
+    "school_claim_submitted": ["user_name", "institution_name", "claim_status", "dashboard_url", "site_name", "site_url", "support_email"],
+    "school_claim_under_review": ["user_name", "institution_name", "claim_status", "dashboard_url", "site_name", "site_url", "support_email"],
+    "school_claim_info_requested": ["user_name", "institution_name", "claim_status", "review_note", "dashboard_url", "site_name", "site_url", "support_email"],
+    "school_claim_approved": ["user_name", "institution_name", "claim_status", "review_note", "dashboard_url", "site_name", "site_url", "support_email"],
+    "school_claim_rejected": ["user_name", "institution_name", "claim_status", "rejection_reason", "dashboard_url", "site_name", "site_url", "support_email"],
+    "school_ownership_revoked": ["user_name", "institution_name", "claim_status", "review_note", "dashboard_url", "site_name", "site_url", "support_email"],
+    "school_admin_suspended": ["user_name", "institution_name", "claim_status", "suspension_reason", "dashboard_url", "site_name", "site_url", "support_email"],
+    "school_admin_reinstated": ["user_name", "institution_name", "claim_status", "review_note", "dashboard_url", "site_name", "site_url", "support_email"],
 }
 
 OTP_TEMPLATE_KEYS = {

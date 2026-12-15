@@ -85,7 +85,7 @@ type AppliedFilters = {
   maxFee: string;
   academicYearCode: string;
   query: string;
-  ordering: "school_name" | "-school_name" | "annual_fee" | "-annual_fee" | "average_rating" | "-average_rating" | "established_year" | "-established_year" | "-created_at";
+  ordering: "school_name" | "-school_name" | "annual_fee" | "-annual_fee" | "average_rating" | "-average_rating" | "-review_count" | "-is_featured" | "established_year" | "-established_year" | "-created_at";
   page: number;
 };
 
@@ -116,7 +116,7 @@ function readApplied(params: { get(name: string): string | null }): AppliedFilte
     maxFee: params.get("max_fee") || "",
     academicYearCode: params.get("academic_year") || "",
     query: (params.get("q") || "").trim(),
-    ordering: ordering === "-school_name" || ordering === "annual_fee" || ordering === "-annual_fee" || ordering === "average_rating" || ordering === "-average_rating" || ordering === "established_year" || ordering === "-established_year" || ordering === "-created_at"
+    ordering: ordering === "-school_name" || ordering === "annual_fee" || ordering === "-annual_fee" || ordering === "average_rating" || ordering === "-average_rating" || ordering === "-review_count" || ordering === "-is_featured" || ordering === "established_year" || ordering === "-established_year" || ordering === "-created_at"
       ? ordering
       : "school_name",
     page: 1,
@@ -914,6 +914,8 @@ export default function CategoryListing({
                 <option value="annual_fee">Fee, low to high</option>
                 <option value="-annual_fee">Fee, high to low</option>
                 <option value="-average_rating">Rating, high to low</option>
+                <option value="-review_count">Most reviewed</option>
+                <option value="-is_featured">Featured first</option>
               </select>
             </label>
             <div className="at-listing__view" role="group" aria-label="Result layout">

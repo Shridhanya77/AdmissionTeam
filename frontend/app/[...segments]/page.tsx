@@ -18,6 +18,7 @@ import CollegeProfile from "@/components/category/CollegeProfile";
 import CollegeCityDirectory from "@/components/category/CollegeCityDirectory";
 import CollegeDirectory, { type DirectoryFilters } from "@/components/category/CollegeDirectory";
 import CategoryListing from "@/components/category/CategoryListing";
+import SchoolDiscovery from "@/components/SchoolDiscovery";
 import PlaceDirectory from "@/components/category/PlaceDirectory";
 import StateSchoolHighlights from "@/components/category/StateSchoolHighlights";
 import { listingCopy, pageMetadata } from "@/lib/seo";
@@ -886,8 +887,46 @@ export default async function LocationRoute({ params, searchParams }: Props) {
             boardId: seoLanding.board || "",
             gender: seoLanding.gender || "",
             academicYearCode: seoLanding.academic_year_code || "",
+            ordering: seoLanding.listing_ordering || "school_name",
           }}
           preservePath
+        />
+      </Suspense>
+    );
+  }
+  if (
+    seoLanding?.listing_type === "DAY_SCHOOL"
+    || seoLanding?.listing_type === "DAY_BOARDING_SCHOOL"
+  ) {
+    const isDayBoarding = seoLanding.listing_type === "DAY_BOARDING_SCHOOL";
+    const dayBoardingTypes = isDayBoarding
+      ? await resolveTypes("day-boarding-school")
+      : [];
+    const title = seoLanding.title || (
+      isDayBoarding ? "Day boarding schools in India" : "Day schools in India"
+    );
+    const breadcrumbs = [
+      { name: "Home", url: "/" },
+      { name: title, url: requestedPath },
+    ];
+    return (
+      <Suspense fallback={<main className="at-listing"><p className="at-note">Loading published schools…</p></main>}>
+        <SchoolDiscovery
+          initialFilter={{
+            homeCategory: isDayBoarding ? "residential-school" : "day-school",
+            ...(isDayBoarding
+              ? { schoolTypes: dayBoardingTypes.map((type) => type.school_type_id) }
+              : {}),
+            ...(seoLanding.board ? { boardIds: [seoLanding.board] } : {}),
+            ...(seoLanding.gender ? { gender: seoLanding.gender } : {}),
+            ...(seoLanding.academic_year_code
+              ? { academicYearCode: seoLanding.academic_year_code }
+              : {}),
+            ...(seoLanding.listing_ordering
+              ? { ordering: seoLanding.listing_ordering }
+              : {}),
+          }}
+          breadcrumbs={breadcrumbs}
         />
       </Suspense>
     );

@@ -87,6 +87,24 @@ export default function AdminDashboardPage() {
     }
   }
 
+  async function updateOwnershipAccess(claimId: string, action: "suspend" | "reinstate") {
+    const note = action === "suspend"
+      ? window.prompt("Enter the mandatory reason for suspending this school administrator:")?.trim()
+      : window.prompt("Enter an optional reactivation note:")?.trim() || "";
+    if (action === "suspend" && !note) return;
+    setBusyClaim(claimId);
+    setClaimError(null);
+    try {
+      if (action === "suspend") await schoolClaims.suspendOwnership(claimId, note || "");
+      else await schoolClaims.reinstateOwnership(claimId, note);
+      await loadClaims();
+    } catch (reason) {
+      setClaimError(reason instanceof Error ? reason.message : "School administrator access could not be updated.");
+    } finally {
+      setBusyClaim(null);
+    }
+  }
+
   async function verifyClaimContact(claimId: string, contact: "email" | "mobile") {
     const note = window.prompt(`Record how the applicant's ${contact} was verified:`)?.trim();
     if (!note) return;
@@ -297,7 +315,15 @@ export default function AdminDashboardPage() {
                           <button className="detail-button" type="button" disabled={busyClaim === claim.claim_id} onClick={() => addClaimInternalNote(claim.claim_id)}>Add internal note</button>
                         )}
                         {user?.role === "SUPER_ADMIN" && claim.status === "APPROVED" && (
-                          <button className="detail-button danger" type="button" disabled={busyClaim === claim.claim_id} onClick={() => revokeClaim(claim.claim_id)}>Revoke ownership</button>
+                          <>
+                            {claim.ownership_suspended ? (
+                              <button className="detail-button" type="button" disabled={busyClaim === claim.claim_id} onClick={() => updateOwnershipAccess(claim.claim_id, "reinstate")}>Reactivate administrator</button>
+                            ) : (
+                              <button className="detail-button danger" type="button" disabled={busyClaim === claim.claim_id} onClick={() => updateOwnershipAccess(claim.claim_id, "suspend")}>Suspend administrator</button>
+                            )}
+                            {claim.ownership_suspended && <p>Suspension reason: {claim.suspension_reason}</p>}
+                            <button className="detail-button danger" type="button" disabled={busyClaim === claim.claim_id} onClick={() => revokeClaim(claim.claim_id)}>Revoke ownership</button>
+                          </>
                         )}
                         {user?.role === "SUPER_ADMIN" && !["APPROVED", "REJECTED", "REVOKED"].includes(claim.status) && <>
                           <button className="detail-button" type="button" disabled={busyClaim === claim.claim_id} onClick={() => reviewClaim(claim.claim_id, "review")}>Mark under review</button>

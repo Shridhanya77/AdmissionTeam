@@ -21,6 +21,10 @@ Super admins can use `/dashboard/admin/website/` to publish shared website copy,
 
 The Django Admin CMS models also manage site settings, footer details, navigation menus, social links, page sections, SEO, legal pages, and reusable media. Institution data and functional workflows remain managed in their respective admin screens. Only text fields connected to the CMS are editable as site copy; changing application behavior still requires a software change.
 
+### SEO landing URLs
+
+In Django Admin, each `SEOSettings` record is keyed by a public path. Select Day schools, Boarding schools, Day boarding schools, Engineering colleges, or Management colleges to make that path a live filtered listing. School listings can be narrowed by board, gender, academic year, and ordering. The same record controls title, description, keywords, canonical URL, robots, social metadata, structured data, and sitemap inclusion. Configured indexable paths are included in the public sitemap; changing a record invalidates the public configuration cache.
+
 ## Platform dashboard
 
 `GET /api/dashboards/admin/` returns:
@@ -52,6 +56,9 @@ The Django Admin CMS models also manage site settings, footer details, navigatio
 | `SchoolAdmin` | `School` | Full school record, inlines, verification, profile gaps |
 | Inlines on school | Facilities, grades, photos, videos | Direct staff edit, plus approval mixin for school-admin submissions |
 | `SchoolVerificationEventAdmin` | `SchoolVerificationEvent` | History of verification changes |
+| `SchoolClaimRequestAdmin` | `SchoolClaimRequest` | Review requests, documents, verification, decisions, and ownership revocation |
+| `SchoolOwnershipAdmin` | `SchoolOwnership` | Read-only ownership, suspension, and reactivation history |
+| `SchoolClaimAuditLogAdmin` | `SchoolClaimAuditLog` | Claim review and owner-access audit trail |
 | Profile and content change admins | `SchoolProfileChange`, `SchoolContentChange` | Approve, reject, or leave pending |
 | `FeaturedPromotionAdmin` | `FeaturedPromotion` | Featured or sponsored placement, priority, dates |
 | `SchoolEngagementAdmin` | `SchoolEngagement` | Raw events. Hashes, not raw visitor ids |

@@ -286,9 +286,19 @@ class PageSection(models.Model):
 class SEOSettings(models.Model):
     LISTING_TYPE_CHOICES = [
         ("", "Content page"),
+        ("DAY_SCHOOL", "Day schools"),
         ("BOARDING_SCHOOL", "Boarding schools"),
+        ("DAY_BOARDING_SCHOOL", "Day boarding schools"),
         ("ENGINEERING_COLLEGE", "Engineering colleges"),
         ("MANAGEMENT_COLLEGE", "Management colleges"),
+    ]
+    LISTING_ORDERING_CHOICES = [
+        ("", "Default"),
+        ("-review_count", "Most reviewed"),
+        ("-average_rating", "Highest rated"),
+        ("-is_featured", "Featured first"),
+        ("annual_fee", "Lowest annual fee"),
+        ("-annual_fee", "Highest annual fee"),
     ]
     page = models.OneToOneField(
         WebsitePage,
@@ -323,6 +333,11 @@ class SEOSettings(models.Model):
         null=True,
         blank=True,
         related_name="seo_settings",
+    )
+    listing_ordering = models.CharField(
+        max_length=24,
+        choices=LISTING_ORDERING_CHOICES,
+        blank=True,
     )
     title = models.CharField(max_length=240, blank=True)
     description = models.CharField(max_length=500, blank=True)

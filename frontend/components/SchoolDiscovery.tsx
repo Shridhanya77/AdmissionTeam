@@ -597,7 +597,23 @@ function SchoolCard({
   );
 }
 
-type InitialDiscoveryFilter = { country?: string; state?: string; city?: string; location?: string; region?: (typeof INDIA_REGIONS)[number]["id"]; placeName?: string; place?: { countrySlug: string; stateSlug?: string; citySlug?: string; locationSlug?: string }; schoolTypes?: string[]; boardIds?: string[]; boardSlug?: string; homeCategory?: HomeSchoolCategory; search?: string; ordering?: SchoolFilters["ordering"] };
+type InitialDiscoveryFilter = {
+  country?: string;
+  state?: string;
+  city?: string;
+  location?: string;
+  region?: (typeof INDIA_REGIONS)[number]["id"];
+  placeName?: string;
+  place?: { countrySlug: string; stateSlug?: string; citySlug?: string; locationSlug?: string };
+  schoolTypes?: string[];
+  boardIds?: string[];
+  boardSlug?: string;
+  homeCategory?: HomeSchoolCategory;
+  gender?: SchoolFilters["gender"];
+  academicYearCode?: string;
+  search?: string;
+  ordering?: SchoolFilters["ordering"];
+};
 type RelatedSearch = { label: string; href: string };
 type Breadcrumb = { name: string; url: string };
 type PlaceHighlight = { label: string; href: string; kind: "state" | "city" | "locality" };
@@ -939,7 +955,8 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
   const [pendingTypeSlug, setPendingTypeSlug] = useState<string | null>(null);
   const filterTriggerRef = useRef<HTMLButtonElement>(null);
   const filtersPanelRef = useRef<HTMLElement>(null);
-  const [gender, setGender] = useState<SchoolFilters["gender"]>();
+  const [gender, setGender] = useState<SchoolFilters["gender"]>(initialFilter?.gender);
+  const [academicYearCode, setAcademicYearCode] = useState(initialFilter?.academicYearCode ?? "");
   const [ordering, setOrdering] =
     useState<SchoolFilters["ordering"]>(initialFilter?.ordering ?? DEFAULT_ORDERING);
   const [page, setPage] = useState(1);
@@ -1445,7 +1462,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
    * hidden in the filter panel, because Day Boarding shares Boarding Schools.
    */
   const filterSelectionFamily = homeSchoolCategoryForIds(schoolType, schoolTypes);
-  const queryKey = `${search}|${geoCountry}|${geoRegion}|${geoState}|${geoCity}|${geoLocation}|${locationGroups.join(";")}|${schoolType.join(",")}|${homeCategory ?? ""}|${board.join(",")}|${feeMin ?? ""}|${feeMax ?? ""}|${gender ?? ""}|${ordering ?? ""}`;
+  const queryKey = `${search}|${geoCountry}|${geoRegion}|${geoState}|${geoCity}|${geoLocation}|${locationGroups.join(";")}|${schoolType.join(",")}|${homeCategory ?? ""}|${board.join(",")}|${feeMin ?? ""}|${feeMax ?? ""}|${gender ?? ""}|${academicYearCode}|${ordering ?? ""}`;
 
   const activeQuery = useRef(queryKey);
   activeQuery.current = queryKey;
@@ -1949,6 +1966,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
       board: resolvedBoardIds,
       min_fee: feeMin,
       max_fee: feeMax,
+      academic_year: academicYearCode || undefined,
       gender,
       ordering,
       page: page > 1 ? page : undefined,
@@ -1994,7 +2012,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
     return () => {
       cancelled = true;
     };
-  }, [boards, queryRestored, schoolTypesLoaded, pendingTypeSlug, schoolTypes, search, geoCountry, geoRegion, geoState, geoCity, geoLocation, initialCountry, initialState, initialCity, initialLocation, locationGroups, selectedIndiaRegionStateIds, selectedIndiaRegion, activeCountryId, regionCountryId, requiresIndiaRegion, citiesLoading, citiesError, schoolType, homeCategory, board, feeMin, feeMax, gender, ordering, page, queryKey, retryCount, isHomePage]);
+  }, [boards, queryRestored, schoolTypesLoaded, pendingTypeSlug, schoolTypes, search, geoCountry, geoRegion, geoState, geoCity, geoLocation, initialCountry, initialState, initialCity, initialLocation, locationGroups, selectedIndiaRegionStateIds, selectedIndiaRegion, activeCountryId, regionCountryId, requiresIndiaRegion, citiesLoading, citiesError, schoolType, homeCategory, board, feeMin, feeMax, gender, academicYearCode, ordering, page, queryKey, retryCount, isHomePage]);
 
   useEffect(() => {
     if (
@@ -2057,9 +2075,12 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
       setGeoLocation(initialLocation ?? "");
       setLocationGroups([]);
       const genderParam = params.get("gender");
-      if (genderParam === "COED" || genderParam === "BOYS" || genderParam === "GIRLS") {
-        setGender(genderParam);
-      }
+      setGender(
+        genderParam === "COED" || genderParam === "BOYS" || genderParam === "GIRLS"
+          ? genderParam
+          : initialFilter?.gender,
+      );
+      setAcademicYearCode(params.get("academic_year") ?? initialFilter?.academicYearCode ?? "");
       const min = Number(params.get("min_fee") ?? 0);
       const max = Number(params.get("max_fee") ?? 3_000_000);
       if (Number.isFinite(min) && Number.isFinite(max) && min < max) {
@@ -2097,11 +2118,12 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
     setGeoLocation(initialBoardingSearch ? "" : params.get("location") ?? "");
     setLocationGroups(initialBoardingSearch ? [] : params.getAll("location_group"));
     setGender(
-      (params.get("gender") as SchoolFilters["gender"]) || undefined
+      (params.get("gender") as SchoolFilters["gender"]) || initialFilter?.gender
     );
     setOrdering(
-      (params.get("ordering") as SchoolFilters["ordering"]) || DEFAULT_ORDERING
+      (params.get("ordering") as SchoolFilters["ordering"]) || initialFilter?.ordering || DEFAULT_ORDERING
     );
+    setAcademicYearCode(params.get("academic_year") ?? initialFilter?.academicYearCode ?? "");
     const min = Number(params.get("min_fee") ?? 0);
     const max = Number(params.get("max_fee") ?? 3_000_000);
     if (Number.isFinite(min) && Number.isFinite(max) && min < max) {
@@ -2121,7 +2143,7 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
       setRecentSearches([]);
     }
     setQueryRestored(true);
-  }, [initialCountry, initialState, initialCity, initialLocation, initialFilter?.region, initialSchoolTypeKey, initialBoardKey, initialHomeCategory, initialFilter?.search]);
+  }, [initialCountry, initialState, initialCity, initialLocation, initialFilter?.region, initialSchoolTypeKey, initialBoardKey, initialHomeCategory, initialFilter?.search, initialFilter?.gender, initialFilter?.academicYearCode, initialFilter?.ordering]);
 
   useEffect(() => {
     const syncRegionFromUrl = () => {

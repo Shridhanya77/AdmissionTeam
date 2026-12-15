@@ -20,6 +20,7 @@ from rest_framework.test import APIClient
 from PIL import Image
 
 from apps.admissions.models import CounsellingRequest
+from apps.cms.models import EmailTemplate
 from apps.colleges.models import (
     College,
     CollegeProgram,
@@ -30,6 +31,7 @@ from apps.fees.models import AcademicYear, FeeItem, FeeStructure
 from apps.fees.admin import FeeItemInline
 from apps.geography.models import City, Country, Location, State
 from apps.users.models import ParentProfile, ParentShortlist, SchoolAdminProfile, User
+from apps.notifications.models import EmailDelivery
 from .management.commands.manage_school_photos import Command as ManageSchoolPhotosCommand
 from config.admin_dashboard import _grade_catalog_rows, _grade_group
 from config.school_media import cover_image_url_for_school
@@ -128,7 +130,7 @@ class SchoolClaimWorkflowTests(TestCase):
             )
         self.assertEqual(response.status_code, 201, response.data)
         applicant = User.objects.get(username="claim-applicant")
-        self.assertEqual(applicant.role, User.ROLE_PARENT)
+        self.assertEqual(applicant.role, User.ROLE_SCHOOL_CLAIMANT)
         self.assertFalse(applicant.is_email_verified)
         self.assertFalse(SchoolAdminProfile.objects.filter(user=applicant).exists())
         self.assertEqual(School.objects.count(), school_count)
@@ -156,7 +158,7 @@ class SchoolClaimWorkflowTests(TestCase):
             )
         self.assertEqual(response.status_code, 201, response.data)
         applicant = User.objects.get(username="college-claim-applicant")
-        self.assertEqual(applicant.role, User.ROLE_PARENT)
+        self.assertEqual(applicant.role, User.ROLE_SCHOOL_CLAIMANT)
         self.assertFalse(SchoolAdminProfile.objects.filter(user=applicant).exists())
         self.assertEqual(College.objects.count(), college_count)
 
@@ -284,6 +286,145 @@ class SchoolClaimWorkflowTests(TestCase):
                 claim=existing_claim,
                 is_active=True,
             ).exists()
+        )
+
+    def test_superadmin_can_suspend_and_reinstate_approved_ownership(self):
+        claim = SchoolClaimRequest.objects.create(
+            school=self.school,
+            applicant=self.applicant,
+            applicant_full_name="Test Applicant",
+            designation="Principal",
+            official_email="principal@example.com",
+            mobile_number="+919999999999",
+            school_name=self.school.school_name,
+            relationship="Principal",
+            reason="Authorized representative",
+        )
+        client = APIClient()
+        client.force_authenticate(self.superadmin)
+        with patch("apps.notifications.services.get_email_provider") as provider:
+            provider.return_value.send.return_value = "ownership-email-id"
+            approved = client.post(
+                reverse("schools:school-claim-approve", kwargs={"pk": claim.pk})
+            )
+            self.assertEqual(approved.status_code, 200, approved.data)
+            ownership = SchoolOwnership.objects.get(claim=claim, is_active=True)
+
+            staff_client = APIClient()
+            staff_client.force_authenticate(
+                User.objects.create_user(
+                    username="claim-suspension-staff",
+                    password="Test@12345",
+                    role=User.ROLE_STAFF_ADMIN,
+                )
+            )
+            forbidden = staff_client.post(
+                reverse("schools:school-claim-suspend-ownership", kwargs={"pk": claim.pk}),
+                {"reason": "Not authorized."},
+                format="json",
+            )
+            self.assertEqual(forbidden.status_code, 403)
+
+            missing_reason = client.post(
+                reverse("schools:school-claim-suspend-ownership", kwargs={"pk": claim.pk}),
+                {"reason": "  "},
+                format="json",
+            )
+            self.assertEqual(missing_reason.status_code, 400)
+            self.applicant.refresh_from_db()
+            self.assertTrue(self.applicant.is_active)
+
+            with self.captureOnCommitCallbacks(execute=True):
+                suspended = client.post(
+                    reverse("schools:school-claim-suspend-ownership", kwargs={"pk": claim.pk}),
+                    {"reason": "Ownership documents require further review."},
+                    format="json",
+                )
+            self.assertEqual(suspended.status_code, 200, suspended.data)
+            self.assertTrue(suspended.data["ownership_suspended"])
+            self.assertEqual(
+                suspended.data["suspension_reason"],
+                "Ownership documents require further review.",
+            )
+            self.applicant.refresh_from_db()
+            ownership.refresh_from_db()
+            self.assertFalse(self.applicant.is_active)
+            self.assertTrue(ownership.is_active)
+            self.assertTrue(ownership.is_suspended)
+
+            claim_status = client.get(
+                reverse("schools:school-claim-status"),
+                {"school": str(self.school.pk)},
+            )
+            self.assertTrue(claim_status.data["claimed"])
+            self.assertEqual(claim_status.data["status"], "VERIFIED")
+
+            with self.captureOnCommitCallbacks(execute=True):
+                reactivated = client.post(
+                    reverse("schools:school-claim-reinstate-ownership", kwargs={"pk": claim.pk}),
+                    {"note": "The documents have been reviewed."},
+                    format="json",
+                )
+        self.assertEqual(reactivated.status_code, 200, reactivated.data)
+        self.assertFalse(reactivated.data["ownership_suspended"])
+        self.applicant.refresh_from_db()
+        ownership.refresh_from_db()
+        self.assertTrue(self.applicant.is_active)
+        self.assertFalse(ownership.is_suspended)
+        self.assertTrue(ownership.is_active)
+        self.assertTrue(
+            claim.audit_logs.filter(action="OWNERSHIP_SUSPENDED").exists()
+        )
+        self.assertTrue(
+            claim.audit_logs.filter(action="OWNERSHIP_REINSTATED").exists()
+        )
+        self.assertEqual(
+            EmailDelivery.objects.filter(
+                notification_type__in=[
+                    "school_claim_approved",
+                    "school_admin_access_suspended",
+                    "school_admin_access_reinstated",
+                ],
+                status=EmailDelivery.Status.ACCEPTED,
+            ).count(),
+            3,
+        )
+
+    def test_claim_approval_uses_the_editable_html_email_template(self):
+        claim = SchoolClaimRequest.objects.create(
+            school=self.school,
+            applicant=self.applicant,
+            applicant_full_name="Test Applicant",
+            designation="Principal",
+            official_email="principal@example.com",
+            mobile_number="+919999999999",
+            school_name=self.school.school_name,
+            relationship="Principal",
+            reason="Authorized representative",
+        )
+        EmailTemplate.objects.filter(key="school_claim_approved").update(
+            subject="Custom approval for {institution_name}",
+            text_body="Hello {user_name}, {institution_name} was approved.",
+            html_body="<h1>Hello {user_name}</h1><p>{institution_name} was approved.</p>",
+        )
+        client = APIClient()
+        client.force_authenticate(self.superadmin)
+        with patch("apps.notifications.services.get_email_provider") as provider:
+            provider.return_value.send.return_value = "template-message-id"
+            response = client.post(
+                reverse("schools:school-claim-approve", kwargs={"pk": claim.pk})
+            )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        sent = provider.return_value.send.call_args.kwargs
+        self.assertEqual(sent["subject"], "Custom approval for Claim Test School")
+        self.assertIn("Test Applicant", sent["text"])
+        self.assertIn("Claim Test School", sent["html"])
+        self.assertEqual(
+            EmailDelivery.objects.get(
+                notification_type="school_claim_approved"
+            ).subject,
+            "Custom approval for Claim Test School",
         )
 
     def test_active_claim_constraint_blocks_a_second_applicant_for_same_school(self):
@@ -572,6 +713,7 @@ class SchoolApplicationRegistrationTests(TestCase):
 
         with override_settings(
             OTP_BACKEND="memory",
+            OTP_EMAIL_PROVIDER="cloudflare",
             CLOUDFLARE_EMAIL_API_TOKEN="test-token",
             CLOUDFLARE_EMAIL_ACCOUNT_ID="test-account",
             CLOUDFLARE_EMAIL_FROM="no-reply@boardingedu.com",
@@ -618,7 +760,7 @@ class SchoolApplicationRegistrationTests(TestCase):
         admin_client = APIClient()
         admin_client.force_login(admin_user)
         dashboard = admin_client.get(reverse("admin:index"))
-        self.assertContains(dashboard, "Schools need a verification decision")
+        self.assertContains(dashboard, "Institutions need a verification decision")
         self.assertContains(
             dashboard,
             f'{reverse("admin:index")}?section=pending',

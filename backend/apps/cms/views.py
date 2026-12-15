@@ -135,6 +135,13 @@ class PublicConfigViewSet(viewsets.ViewSet):
                 many=True,
                 context={"request": request},
             ).data,
+            "seo": SEOSettingsSerializer(
+                SEOSettings.objects.select_related("board", "academic_year").filter(
+                    sitemap_include=True,
+                ),
+                many=True,
+                context={"request": request},
+            ).data,
             "social_links": SocialLinkSerializer(
                 SocialLink.objects.filter(is_active=True),
                 many=True,

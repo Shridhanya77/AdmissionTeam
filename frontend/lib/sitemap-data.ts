@@ -5,6 +5,7 @@ import { guideList } from "@/lib/guides";
 import { boardListingPath, placeListingPath, schoolDirectoryPath, schoolListPath } from "@/lib/school-urls";
 import { toSeoSlug, withTrailingSlash } from "@/lib/seo-slugs";
 import { SITE_URL } from "@/lib/site";
+import { getPublicCmsConfig, type CmsSeoSettings } from "@/lib/cms";
 
 export const MAX_URLS_PER_SITEMAP = 50_000;
 
@@ -16,6 +17,32 @@ function lastModified(value?: string | null): Date | undefined {
   if (!value) return undefined;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+export function configuredSeoSitemapEntries(
+  settings: CmsSeoSettings[],
+): MetadataRoute.Sitemap {
+  const siteOrigin = new URL(SITE_URL).origin;
+  return settings.flatMap((setting) => {
+    if (setting.sitemap_include === false || setting.robots?.toLowerCase().includes("noindex")) {
+      return [];
+    }
+    const configuredUrl = setting.canonical_url?.trim() || setting.key.trim();
+    if (!configuredUrl) return [];
+    try {
+      const url = new URL(configuredUrl, SITE_URL);
+      if (url.origin !== siteOrigin || url.search || url.hash) return [];
+      return [{
+        url: loc(url.pathname),
+        lastModified: lastModified(setting.updated_at),
+        changeFrequency: "weekly",
+        priority: 0.6,
+      }];
+    } catch (error) {
+      console.error("Could not parse a configured SEO sitemap URL.", error);
+      return [];
+    }
+  });
 }
 
 export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
@@ -37,6 +64,13 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     { url: loc("/guides"), changeFrequency: "weekly", priority: 0.6 },
     { url: loc("/blogs"), changeFrequency: "daily", priority: 0.7 },
   ];
+
+  try {
+    const cmsConfig = await getPublicCmsConfig(60);
+    entries.push(...configuredSeoSitemapEntries(cmsConfig.seo ?? []));
+  } catch (error) {
+    console.error("Could not load SEO landing URLs for the sitemap.", error);
+  }
 
   for (const guide of guideList()) {
     entries.push({

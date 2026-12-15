@@ -11,11 +11,13 @@ class User(AbstractUser):
     NEVER add role-specific fields here — use separate Profile tables below.
     """
     ROLE_PARENT = 'PARENT'
+    ROLE_SCHOOL_CLAIMANT = 'SCHOOL_CLAIMANT'
     ROLE_SCHOOL_ADMIN = 'SCHOOL_ADMIN'
     ROLE_STAFF_ADMIN = 'STAFF_ADMIN'
     ROLE_SUPER_ADMIN = 'SUPER_ADMIN'
     ROLE_CHOICES = [
         (ROLE_PARENT, 'Parent'),
+        (ROLE_SCHOOL_CLAIMANT, 'School Claim Applicant'),
         (ROLE_SCHOOL_ADMIN, 'School Admin'),
         (ROLE_STAFF_ADMIN, 'Staff Admin'),
         (ROLE_SUPER_ADMIN, 'Super Admin'),

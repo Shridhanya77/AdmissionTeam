@@ -70,6 +70,35 @@ class EmailOtpTests(TestCase):
         )
         self.assertEqual(again.status_code, 400)
 
+    def test_school_claimant_account_can_verify_its_registration_email(self):
+        claimant = User.objects.create_user(
+            username="school-claimant",
+            email="school-claimant@example.test",
+            password="secret-pass",
+            role=User.ROLE_SCHOOL_CLAIMANT,
+            is_email_verified=False,
+        )
+        with patch("apps.notifications.otp.generate_code", return_value="121212"), patch(
+            "apps.notifications.email_provider.requests.post",
+            return_value=accepted(claimant.email),
+        ):
+            sent = self.client.post(
+                "/api/auth/otp/resend/",
+                {"email": claimant.email, "purpose": "register"},
+                format="json",
+            )
+            verified = self.client.post(
+                "/api/auth/otp/verify/",
+                {"email": claimant.email, "otp": "121212", "purpose": "register"},
+                format="json",
+            )
+
+        self.assertEqual(sent.status_code, 200, sent.data)
+        self.assertEqual(verified.status_code, 200, verified.data)
+        self.assertIn("access", verified.data)
+        claimant.refresh_from_db()
+        self.assertTrue(claimant.is_email_verified)
+
     def test_debug_mode_requires_explicit_development_mail_fallback(self):
         from apps.notifications.email_provider import EmailDeliveryError, get_otp_email_provider
 

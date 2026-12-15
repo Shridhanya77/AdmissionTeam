@@ -102,6 +102,7 @@ export type CmsConfig = {
   banners?: CmsBanner[];
   content?: CmsContentField[];
   categories?: CmsCategorySettings[];
+  seo?: CmsSeoSettings[];
   social_links?: CmsSocialLink[];
   section_styles?: CmsSectionStyle[];
 };
@@ -146,7 +147,10 @@ export function getCmsField(
 }
 
 export type CmsSeoSettings = {
-  listing_type?: "" | "BOARDING_SCHOOL" | "ENGINEERING_COLLEGE" | "MANAGEMENT_COLLEGE";
+  key: string;
+  sitemap_include?: boolean;
+  listing_type?: "" | "DAY_SCHOOL" | "BOARDING_SCHOOL" | "DAY_BOARDING_SCHOOL" | "ENGINEERING_COLLEGE" | "MANAGEMENT_COLLEGE";
+  listing_ordering?: "" | "-review_count" | "-average_rating" | "-is_featured" | "annual_fee" | "-annual_fee";
   board?: string | null;
   gender?: "" | "COED" | "BOYS" | "GIRLS";
   affiliation?: string;
@@ -160,6 +164,7 @@ export type CmsSeoSettings = {
   og_image?: string;
   twitter_card?: string;
   robots?: string;
+  updated_at?: string;
 };
 
 export async function getPublicCmsConfig(revalidateSeconds?: number): Promise<CmsConfig> {

@@ -35,6 +35,10 @@ The `UserViewSet` provides standard list, create, retrieve, update, and delete a
 
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
+| GET | `/api/cms/public-seo/?path={path}` | Public | Retrieve metadata and listing filters for one configured SEO URL |
+| GET | `/api/cms/config/` | Public | Website configuration, including sitemap-enabled SEO URLs |
+| GET/POST/PATCH/DELETE | `/api/cms/seo/` and `/{id}/` | Super Admin | Manage per-path SEO metadata and filtered landing URLs |
+| GET/POST/PATCH/DELETE | `/api/cms/url-templates/` and `/{id}/` | Super Admin | Manage supported public URL patterns |
 | GET | `/api/geography/countries/` | Public | Country catalogue |
 | GET | `/api/geography/states/` | Public | States, optionally filtered by country |
 | GET | `/api/geography/cities/` | Public | Cities, filtered by state/country |
@@ -60,6 +64,23 @@ Catalogue writes require platform-administrator permission where the viewset exp
 | GET | `/api/schools/schools/verification-queue/` | Staff/Super | Pending verification records |
 | GET | `/api/schools/schools/{id}/verification-history/` | Staff/Super | Verification event history |
 | POST | `/api/schools/schools/{id}/verification/` | Staff/Super | Set verification status and add an audit note |
+| GET | `/api/schools/claims/status/?school={id}` | Public | Check whether a school profile is claimable |
+| POST | `/api/schools/claims/register/` | Public, throttled | Create a claim-only account and send its registration OTP |
+| POST | `/api/schools/claims/` | Verified parent/claimant | Submit an ownership application and documents |
+| GET | `/api/schools/claims/` | Claim reviewer | List claim requests for review |
+| GET | `/api/schools/claims/mine/` | Authenticated | Read only the current account's claim requests |
+| GET | `/api/schools/claims/{id}/` | Claim applicant or reviewer | Read an authorized claim request |
+| POST | `/api/schools/claims/{id}/additional-documents/` | Claim applicant | Submit documents requested by a reviewer |
+| POST | `/api/schools/claims/{id}/mark_under_review/` | Claim processor | Mark an active application under review |
+| POST | `/api/schools/claims/{id}/request-information/` | Claim processor | Request additional applicant information |
+| POST | `/api/schools/claims/{id}/verify-contact/` | Super Admin | Record manual contact verification with an audit note |
+| POST | `/api/schools/claims/{id}/internal-note/` | Super Admin | Add an internal review note |
+| POST | `/api/schools/claims/{id}/approve/` | Super Admin | Approve a claim and assign its school-admin profile |
+| POST | `/api/schools/claims/{id}/reject/` | Super Admin | Reject an active claim with a required reason |
+| POST | `/api/schools/claims/{id}/revoke/` | Super Admin | Revoke previously approved ownership |
+| POST | `/api/schools/claims/{id}/suspend-ownership/` | Super Admin | Suspend approved access with a required reason |
+| POST | `/api/schools/claims/{id}/reinstate-ownership/` | Super Admin | Reactivate suspended access |
+| GET | `/api/schools/claims/documents/{id}/` | Claim applicant or reviewer | Download a private claim document |
 | POST/PUT/PATCH/DELETE | `/api/schools/schools/` and `/{id}/` | Platform admin | Direct school create/update/delete |
 | GET | `/api/schools/school-facilities/` | Public/role-aware | School-facility links |
 | GET | `/api/schools/school-grades/` | Public/role-aware | Grades offered by schools |

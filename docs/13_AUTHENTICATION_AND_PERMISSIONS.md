@@ -7,6 +7,7 @@ The canonical application role is `User.role`:
 | Role | Intended access |
 | --- | --- |
 | `PARENT` | Own profile, children, shortlists, searches, enquiries, reviews, and applications |
+| `SCHOOL_CLAIMANT` | Own existing-school claim requests only; no school-management access before approval |
 | `SCHOOL_ADMIN` | One school after verification, subject to approval rules |
 | `STAFF_ADMIN` | Platform queues, CRM, moderation, and assigned operational work |
 | `SUPER_ADMIN` | Highest application role and all staff-level operations |
@@ -22,6 +23,8 @@ Django users have a separate `is_superuser` and `is_staff` concept. It is possib
 - Refresh lifetime is 7 days.
 - Refresh-token rotation and blacklist are enabled.
 - School-admin refresh is revalidated by verification status.
+- School-claim applicants verify their email before submitting a claim and can only read their own claim records.
+- Suspending an approved school owner disables the account; reactivation restores it only if it was active before suspension.
 - Login and registration may use email OTP or database OTP state.
 - OTP protects resend cooldown, expiry, attempts, and optional Redis/database throttles.
 

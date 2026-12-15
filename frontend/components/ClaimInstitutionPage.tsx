@@ -169,7 +169,9 @@ export default function ClaimInstitutionPage({
   const isPending = ["PENDING", "UNDER_REVIEW", "ADDITIONAL_INFORMATION_REQUIRED"].includes(claimStatus);
   const isClaimed = claimStatus === "VERIFIED" || claimStatus === "APPROVED";
   const canRegister = authStatus === "guest" && (claimStatus === "UNCLAIMED" || claimStatus === "REVOKED");
-  const canApply = authStatus === "authenticated" && user?.role === "PARENT" && ["UNCLAIMED", "REVOKED", "REJECTED"].includes(claimStatus);
+  const canApply = authStatus === "authenticated" &&
+    ["PARENT", "SCHOOL_CLAIMANT"].includes(user?.role || "") &&
+    ["UNCLAIMED", "REVOKED", "REJECTED"].includes(claimStatus);
 
   return (
     <main className="account-page">
@@ -255,7 +257,7 @@ export default function ClaimInstitutionPage({
               </form>
             </>
           )}
-          {canApply && !success && (
+          {canApply && user && !success && (
             <>
               <h2>Submit your ownership application</h2>
               <p className="field-help">Signed in as {user.email}. Email verified: {user.is_email_verified ? "Yes" : "No"}.</p>
@@ -284,9 +286,13 @@ export default function ClaimInstitutionPage({
               </form>
             </>
           )}
-          {authStatus === "authenticated" && user?.role !== "PARENT" && !isPending && !isClaimed && (
+          {authStatus === "authenticated" &&
+            user?.role !== "PARENT" &&
+            user?.role !== "SCHOOL_CLAIMANT" &&
+            !isPending &&
+            !isClaimed && (
             <div className="school-claim-status" role="status">
-              <strong>Use a parent account to submit an ownership claim.</strong>
+              <strong>Sign in with a parent or school representative account to submit an ownership claim.</strong>
               <p><Link href={`/login/?next=${encodeURIComponent(isCollege ? `/claim/college/${institutionId}/` : `/claim/${institutionId}/`)}`}>Sign in with a different account</Link>.</p>
             </div>
           )}

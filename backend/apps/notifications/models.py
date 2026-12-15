@@ -14,7 +14,7 @@ class EmailDelivery(models.Model):
 
     delivery_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     recipient = models.EmailField()
-    subject = models.CharField(max_length=200)
+    subject = models.CharField(max_length=300)
     notification_type = models.CharField(max_length=50)
     status = models.CharField(
         max_length=10,

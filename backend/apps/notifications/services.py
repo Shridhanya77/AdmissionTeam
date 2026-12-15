@@ -120,7 +120,17 @@ def notify_admin_panel_of_counselling_request(counselling_request):
     )
 
 
-def _render_and_send(delivery, *, heading, body, action_label="", action_url="", unsubscribe_url=""):
+def _render_and_send(
+    delivery,
+    *,
+    heading,
+    body,
+    action_label="",
+    action_url="",
+    unsubscribe_url="",
+    template_key="",
+    template_context=None,
+):
     context = {
         "heading": heading,
         "body": body,
@@ -131,11 +141,39 @@ def _render_and_send(delivery, *, heading, body, action_label="", action_url="",
         "frontend_url": settings.FRONTEND_URL,
     }
     try:
+        rendered = None
+        if template_key:
+            from apps.cms.emailing import render_email
+            from apps.cms.models import EmailTemplate
+
+            template = EmailTemplate.objects.filter(
+                key=template_key,
+                enabled=True,
+            ).first()
+            if template:
+                rendered = render_email(
+                    template,
+                    {
+                        "site_name": getattr(settings, "FRONTEND_NAME", "AdmissionTeam"),
+                        "site_url": settings.FRONTEND_URL,
+                        **(template_context or {}),
+                    },
+                )
+                delivery.subject = rendered["subject"][:300]
+                delivery.save(update_fields=["subject", "updated_at"])
         message_id = get_email_provider().send(
             recipient=delivery.recipient,
             subject=delivery.subject,
-            text=render_to_string("emails/notification.txt", context),
-            html=render_to_string("emails/notification.html", context),
+            text=(
+                rendered["text"]
+                if rendered
+                else render_to_string("emails/notification.txt", context)
+            ),
+            html=(
+                rendered["html"]
+                if rendered
+                else render_to_string("emails/notification.html", context)
+            ),
             idempotency_key=str(delivery.delivery_id),
         )
     except EmailDeliveryError as exc:
@@ -165,6 +203,8 @@ def send_email_now(
     action_label="",
     action_url="",
     unsubscribe_url="",
+    template_key="",
+    template_context=None,
 ):
     delivery = EmailDelivery.objects.create(
         recipient=recipient,
@@ -178,6 +218,8 @@ def send_email_now(
         action_label=action_label,
         action_url=action_url,
         unsubscribe_url=unsubscribe_url,
+        template_key=template_key,
+        template_context=template_context,
     )
 
 
@@ -191,6 +233,8 @@ def queue_email(
     action_label="",
     action_url="",
     unsubscribe_url="",
+    template_key="",
+    template_context=None,
 ):
     delivery = EmailDelivery.objects.create(
         recipient=recipient,
@@ -208,6 +252,8 @@ def queue_email(
                 action_label,
                 action_url,
                 unsubscribe_url,
+                template_key,
+                template_context or {},
             )
         except (OperationalError, RedisError) as exc:
             delivery.status = EmailDelivery.Status.FAILED
@@ -227,6 +273,8 @@ def queue_email(
                 action_label=action_label,
                 action_url=action_url,
                 unsubscribe_url=unsubscribe_url,
+                template_key=template_key,
+                template_context=template_context,
             )
         except EmailDeliveryError as exc:
             logger.info(
@@ -275,6 +323,13 @@ def send_password_reset_notification(recipient):
         body=body,
         action_label="Visit AdmissionTeam",
         action_url=settings.FRONTEND_URL,
+        template_key="password_reset",
+        template_context={
+            "reset_url": f"{settings.FRONTEND_URL}/reset-password/",
+            "site_name": getattr(settings, "FRONTEND_NAME", "AdmissionTeam"),
+            "site_url": settings.FRONTEND_URL,
+            "support_email": getattr(settings, "DEFAULT_FROM_EMAIL", ""),
+        },
     )
 
 
@@ -297,6 +352,14 @@ def send_admission_enquiry_confirmation(recipient, school_name, enquiry_code):
         body=body,
         action_label="Explore AdmissionTeam",
         action_url=settings.FRONTEND_URL,
+        template_key="admission_enquiry_confirmation",
+        template_context={
+            "user_name": "",
+            "institution_name": school_name,
+            "enquiry_code": enquiry_code,
+            "site_name": getattr(settings, "FRONTEND_NAME", "AdmissionTeam"),
+            "site_url": settings.FRONTEND_URL,
+        },
     )
 
 
@@ -319,6 +382,13 @@ def send_school_enquiry_notification(recipient, school_name, enquiry_code):
         body=body,
         action_label="Open dashboard",
         action_url=f"{settings.FRONTEND_URL}/dashboard/school/",
+        template_key="school_admission_enquiry",
+        template_context={
+            "institution_name": school_name,
+            "enquiry_code": enquiry_code,
+            "site_name": getattr(settings, "FRONTEND_NAME", "AdmissionTeam"),
+            "site_url": settings.FRONTEND_URL,
+        },
     )
 
 
@@ -341,6 +411,13 @@ def send_platform_enquiry_notification(recipient, school_name, enquiry_code):
         body=body,
         action_label="Review enquiries",
         action_url=f"{settings.FRONTEND_URL}/dashboard/staff-admin/",
+        template_key="platform_admission_enquiry",
+        template_context={
+            "institution_name": school_name,
+            "enquiry_code": enquiry_code,
+            "site_name": getattr(settings, "FRONTEND_NAME", "AdmissionTeam"),
+            "site_url": settings.FRONTEND_URL,
+        },
     )
 
 

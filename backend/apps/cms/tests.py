@@ -34,6 +34,25 @@ class PublicSEOViewTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data, {})
 
+    def test_returns_configured_day_school_listing_filters(self):
+        setting = SEOSettings.objects.create(
+            key="/best-girls-day-schools",
+            listing_type="DAY_SCHOOL",
+            gender="GIRLS",
+            listing_ordering="-review_count",
+            title="Best girls' day schools",
+        )
+
+        response = self.client.get(
+            reverse("cms:cms-public-seo-list"),
+            {"path": setting.key},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["listing_type"], "DAY_SCHOOL")
+        self.assertEqual(response.data["gender"], "GIRLS")
+        self.assertEqual(response.data["listing_ordering"], "-review_count")
+
     def test_rejects_path_without_leading_slash(self):
         response = self.client.get(
             reverse("cms:cms-public-seo-list"),
@@ -109,6 +128,24 @@ class WebsiteControlTests(APITestCase):
         self.assertEqual(numbers["BOARDING_SCHOOL"], "9999999999")
         self.assertEqual(numbers["DAY_SCHOOL"], "9999999999")
         self.assertNotIn("backend_api_base_url", response.data["settings"])
+
+    def test_public_config_exposes_seo_urls_selected_for_sitemap(self):
+        included = SEOSettings.objects.create(
+            key="/best-day-schools-in-karnataka",
+            listing_type="DAY_SCHOOL",
+        )
+        SEOSettings.objects.create(
+            key="/private-seo-draft",
+            listing_type="DAY_SCHOOL",
+            sitemap_include=False,
+        )
+
+        response = self.client.get(reverse("cms:cms-config-list"))
+
+        self.assertEqual(response.status_code, 200)
+        seo_keys = {item["key"] for item in response.data["seo"]}
+        self.assertIn(included.key, seo_keys)
+        self.assertNotIn("/private-seo-draft", seo_keys)
 
     def test_url_dry_run_does_not_rewrite_records_and_rejects_unknown_routes(self):
         self.client.force_authenticate(self.admin)

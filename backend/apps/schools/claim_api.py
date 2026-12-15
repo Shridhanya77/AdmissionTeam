@@ -14,10 +14,11 @@ from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 
 from apps.notifications.models import AdminPanelNotification
-from apps.notifications.services import send_email_now
+from apps.notifications.email_provider import EmailDeliveryError
+from apps.schools.claim_notifications import send_claim_notification
 from apps.contact_validation import normalize_phone_number
 from apps.turnstile import verify_turnstile
-from apps.users.models import ParentProfile, SchoolAdminProfile, User
+from apps.users.models import SchoolAdminProfile, User
 from apps.users.permissions import IsSuperAdmin
 from apps.colleges.models import College
 from .models import (
@@ -156,6 +157,7 @@ class SchoolClaimSerializer(serializers.ModelSerializer):
             "mobile_verified", "domain_verified", "admin_notes",
             "requested_information", "applicant_message", "submitted_at", "updated_at", "reviewed_at",
             "documents", "audit_history",
+            "ownership_suspended", "suspension_reason",
         ]
         read_only_fields = [
             "claim_id", "status", "email_verified", "mobile_verified", "domain_verified",
@@ -189,6 +191,19 @@ class SchoolClaimSerializer(serializers.ModelSerializer):
     def get_institution_type(self, obj):
         return "SCHOOL" if obj.school_id else "COLLEGE"
 
+    def get_ownership_suspended(self, obj):
+        ownership = obj.ownership_assignments.filter(is_active=True).first()
+        return bool(ownership and ownership.is_suspended)
+
+    def get_suspension_reason(self, obj):
+        ownership = obj.ownership_assignments.filter(is_active=True).first()
+        if not ownership or not ownership.is_suspended:
+            return ""
+        return ownership.suspension_reason
+
+    ownership_suspended = serializers.SerializerMethodField()
+    suspension_reason = serializers.SerializerMethodField()
+
     def to_representation(self, instance):
         result = super().to_representation(instance)
         request = self.context.get("request")
@@ -216,7 +231,10 @@ class SchoolClaimViewSet(viewsets.ModelViewSet):
             return [AllowAny()]
         if self.action == "status":
             return [AllowAny()]
-        if self.action in {"approve", "reject", "revoke", "verify_contact", "add_internal_note"}:
+        if self.action in {
+            "approve", "reject", "revoke", "verify_contact", "add_internal_note",
+            "suspend_ownership", "reinstate_ownership",
+        }:
             return [IsClaimSuperAdmin()]
         if self.action in {"request_information", "mark_under_review"}:
             return [IsClaimProcessor()]
@@ -239,8 +257,8 @@ class SchoolClaimViewSet(viewsets.ModelViewSet):
         return qs.filter(applicant=user)
 
     def create(self, request):
-        if request.user.role != User.ROLE_PARENT:
-            return Response({"detail": "Sign in with a parent account to submit an ownership claim."}, status=403)
+        if request.user.role not in {User.ROLE_PARENT, User.ROLE_SCHOOL_CLAIMANT}:
+            return Response({"detail": "Sign in with a school representative account to submit an ownership claim."}, status=403)
         if not request.user.is_email_verified:
             return Response({"detail": "Verify your account email before submitting a claim."}, status=403)
         try:
@@ -338,16 +356,14 @@ class SchoolClaimViewSet(viewsets.ModelViewSet):
             raise
 
         try:
-            send_email_now(
-                recipient=claim.official_email,
+            send_claim_notification(
+                claim,
                 subject=f"Claim submitted for {claim.institution_name}",
                 notification_type="school_claim_submitted",
                 heading="Institution claim submitted",
                 body=f"AdmissionTeam received your ownership claim for {claim.institution_name}.",
-                action_label="View claim status",
-                action_url="/dashboard/parent/",
             )
-        except Exception as exc:
+        except EmailDeliveryError as exc:
             logger.warning("School claim submission email failed: %s", exc)
 
         for user in User.objects.filter(is_active=True).filter(role__in=[User.ROLE_SUPER_ADMIN, User.ROLE_STAFF_ADMIN]):
@@ -497,11 +513,10 @@ class SchoolClaimViewSet(viewsets.ModelViewSet):
                     first_name=full_name.split()[0],
                     last_name=" ".join(full_name.split()[1:]),
                     phone=normalized_phone,
-                    role=User.ROLE_PARENT,
+                    role=User.ROLE_SCHOOL_CLAIMANT,
                     is_active=True,
                     is_email_verified=False,
                 )
-                ParentProfile.objects.create(user=user, occupation=designation)
                 code = issue_otp(
                     user,
                     "register",
@@ -571,16 +586,14 @@ class SchoolClaimViewSet(viewsets.ModelViewSet):
                 request.data.get("note", ""),
             )
         try:
-            send_email_now(
-                recipient=claim.official_email,
+            send_claim_notification(
+                claim,
                 subject=f"Your claim for {claim.institution_name} is under review",
                 notification_type="school_claim_under_review",
                 heading="Institution claim under review",
                 body=f"AdmissionTeam is reviewing your ownership documents for {claim.institution_name} and will update you on the decision.",
-                action_label="View claim",
-                action_url="/dashboard/parent/",
             )
-        except Exception as exc:
+        except EmailDeliveryError as exc:
             logger.warning("School claim under-review email failed: %s", exc)
         return Response(SchoolClaimSerializer(claim, context={"request": request}).data)
 
@@ -622,16 +635,15 @@ class SchoolClaimViewSet(viewsets.ModelViewSet):
                 note=note,
             )
         try:
-            send_email_now(
-                recipient=claim.official_email,
+            send_claim_notification(
+                claim,
                 subject=f"Additional information requested for {claim.institution_name}",
                 notification_type="school_claim_info_requested",
                 heading="Additional information requested",
                 body=note,
-                action_label="View claim",
-                action_url="/dashboard/parent/",
+                note=note,
             )
-        except Exception as exc:
+        except EmailDeliveryError as exc:
             logger.warning("School claim information-request email failed: %s", exc)
         return Response(SchoolClaimSerializer(claim, context={"request": request}).data)
 
@@ -775,6 +787,12 @@ class SchoolClaimViewSet(viewsets.ModelViewSet):
                 ownership.revoked_at = None
                 ownership.revoked_by = None
                 ownership.is_active = True
+                ownership.suspended_by = None
+                ownership.suspended_at = None
+                ownership.suspension_reason = ""
+                ownership.suspended_account_was_active = True
+                ownership.reinstated_by = None
+                ownership.reinstated_at = None
                 ownership.save()
 
             profile, _ = SchoolAdminProfile.objects.get_or_create(
@@ -806,16 +824,17 @@ class SchoolClaimViewSet(viewsets.ModelViewSet):
             )
 
         try:
-            send_email_now(
-                recipient=claim.official_email,
+            send_claim_notification(
+                claim,
                 subject=f"Your claim for {claim.institution_name} was approved",
                 notification_type="school_claim_approved",
                 heading="Institution claim approved",
                 body=f"You now have School Admin access for {claim.institution_name}.",
                 action_label="Open School Admin",
-                action_url="/dashboard/school/",
+                action_path="/dashboard/school/",
+                note=note or "",
             )
-        except Exception as exc:
+        except EmailDeliveryError as exc:
             logger.warning("School claim approval email failed: %s", exc)
         return Response(SchoolClaimSerializer(claim, context={"request": request}).data)
 
@@ -842,16 +861,15 @@ class SchoolClaimViewSet(viewsets.ModelViewSet):
             claim.applicant_message = note
             claim.save(update_fields=["applicant_message", "updated_at"])
         try:
-            send_email_now(
-                recipient=claim.official_email,
+            send_claim_notification(
+                claim,
                 subject=f"Your claim for {claim.institution_name} was rejected",
                 notification_type="school_claim_rejected",
                 heading="School claim rejected",
                 body=note or "The ownership claim was not approved after verification.",
-                action_label="View claim",
-                action_url="/dashboard/parent/",
+                note=note,
             )
-        except Exception as exc:
+        except EmailDeliveryError as exc:
             logger.warning("School claim rejection email failed: %s", exc)
         return Response(SchoolClaimSerializer(claim, context={"request": request}).data)
 
@@ -881,7 +899,14 @@ class SchoolClaimViewSet(viewsets.ModelViewSet):
             ownership.save(update_fields=["is_active", "revoked_at", "revoked_by"])
             if claim.applicant.role == User.ROLE_SCHOOL_ADMIN:
                 claim.applicant.role = User.ROLE_PARENT
-                claim.applicant.save(update_fields=["role"])
+                update_fields = ["role", "updated_at"]
+                if ownership.is_suspended and ownership.suspended_account_was_active:
+                    claim.applicant.is_active = True
+                    update_fields.append("is_active")
+                claim.applicant.save(update_fields=update_fields)
+            elif ownership.is_suspended and ownership.suspended_account_was_active:
+                claim.applicant.is_active = True
+                claim.applicant.save(update_fields=["is_active", "updated_at"])
             profile = SchoolAdminProfile.objects.filter(
                 user=claim.applicant,
                 school=claim.school,
@@ -899,17 +924,66 @@ class SchoolClaimViewSet(viewsets.ModelViewSet):
                 from_status=SchoolClaimRequest.STATUS_APPROVED, to_status=claim.status, note=note,
             )
         try:
-            send_email_now(
-                recipient=claim.official_email,
+            send_claim_notification(
+                claim,
                 subject=f"Ownership revoked for {claim.institution_name}",
                 notification_type="school_ownership_revoked",
                 heading="School ownership revoked",
                 body=note or "Your School Admin access for this institution was revoked.",
                 action_label="View account",
-                action_url="/dashboard/parent/",
+                note=note,
             )
-        except Exception as exc:
+        except EmailDeliveryError as exc:
             logger.warning("School ownership revocation email failed: %s", exc)
+        return Response(SchoolClaimSerializer(claim, context={"request": request}).data)
+
+    @action(detail=True, methods=["post"], url_path="suspend-ownership")
+    def suspend_ownership(self, request, pk=None):
+        reason = str(request.data.get("reason") or "").strip()
+        if not reason or len(reason) > 1000:
+            return Response(
+                {"reason": "A suspension reason of 1 to 1000 characters is required."},
+                status=400,
+            )
+        claim = self.get_object()
+        ownership = SchoolOwnership.objects.filter(claim=claim, is_active=True).first()
+        if ownership is None:
+            return Response({"detail": "No active ownership is assigned to this claim."}, status=409)
+        from .ownership import suspend_school_ownership
+
+        try:
+            suspend_school_ownership(
+                ownership_id=ownership.pk,
+                actor=request.user,
+                reason=reason,
+            )
+        except DjangoValidationError as exc:
+            detail = exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            raise serializers.ValidationError(detail) from exc
+        claim.refresh_from_db()
+        return Response(SchoolClaimSerializer(claim, context={"request": request}).data)
+
+    @action(detail=True, methods=["post"], url_path="reinstate-ownership")
+    def reinstate_ownership(self, request, pk=None):
+        note = str(request.data.get("note") or "").strip()
+        if len(note) > 1000:
+            return Response({"note": "The reactivation note cannot exceed 1000 characters."}, status=400)
+        claim = self.get_object()
+        ownership = SchoolOwnership.objects.filter(claim=claim, is_active=True).first()
+        if ownership is None:
+            return Response({"detail": "No active ownership is assigned to this claim."}, status=409)
+        from .ownership import reinstate_school_ownership
+
+        try:
+            reinstate_school_ownership(
+                ownership_id=ownership.pk,
+                actor=request.user,
+                note=note,
+            )
+        except DjangoValidationError as exc:
+            detail = exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            raise serializers.ValidationError(detail) from exc
+        claim.refresh_from_db()
         return Response(SchoolClaimSerializer(claim, context={"request": request}).data)
 
 

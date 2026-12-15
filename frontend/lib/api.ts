@@ -324,7 +324,7 @@ export const auth = {
 };
 
 // ---------- Users (registration) ----------
-export type UserRole = "PARENT" | "SCHOOL_ADMIN" | "STAFF_ADMIN" | "SUPER_ADMIN";
+export type UserRole = "PARENT" | "SCHOOL_CLAIMANT" | "SCHOOL_ADMIN" | "STAFF_ADMIN" | "SUPER_ADMIN";
 export type UserDetail = {
   id: number;
   username: string;
@@ -1058,6 +1058,8 @@ export type SchoolClaimRecord = {
   institution_type: "SCHOOL" | "COLLEGE";
   institution_category: string | null;
   status: SchoolClaimStatus;
+  ownership_suspended: boolean;
+  suspension_reason: string;
   applicant_full_name: string;
   designation: string;
   official_email: string;
@@ -1147,6 +1149,16 @@ export const schoolClaims = {
     }),
   revoke: (claimId: string, note = "") =>
     authRequest<SchoolClaimRecord>(`/schools/claims/${claimId}/revoke/`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    }),
+  suspendOwnership: (claimId: string, reason: string) =>
+    authRequest<SchoolClaimRecord>(`/schools/claims/${claimId}/suspend-ownership/`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    }),
+  reinstateOwnership: (claimId: string, note = "") =>
+    authRequest<SchoolClaimRecord>(`/schools/claims/${claimId}/reinstate-ownership/`, {
       method: "POST",
       body: JSON.stringify({ note }),
     }),

@@ -22,7 +22,8 @@ from apps.notifications.change_approval import (
     request_change_approval_code,
     verify_change_approval_code,
 )
-from apps.notifications.services import send_email_now
+from apps.notifications.email_provider import EmailDeliveryError
+from .claim_notifications import send_claim_notification
 from apps.notifications.otp import OtpError
 from apps.colleges.models import College, CollegeProfileChange
 from apps.colleges.profile_changes import (
@@ -77,16 +78,15 @@ BOARDINGEDU_SOURCE_NAME = "BoardingEdu"
 
 def _notify_school_claim_applicant(claim, subject, notification_type, heading, body):
     try:
-        send_email_now(
-            recipient=claim.official_email,
+        send_claim_notification(
+            claim,
             subject=subject,
             notification_type=notification_type,
             heading=heading,
             body=body,
-            action_label="View claim status",
-            action_url="/dashboard/parent/",
+            note=body,
         )
-    except Exception as exc:
+    except EmailDeliveryError as exc:
         logger.warning("School claim email failed: %s", exc)
 
 
@@ -1667,6 +1667,12 @@ class SchoolClaimRequestAdmin(ModelAdmin):
                     ownership.revoked_at = None
                     ownership.revoked_by = None
                     ownership.is_active = True
+                    ownership.suspended_by = None
+                    ownership.suspended_at = None
+                    ownership.suspension_reason = ""
+                    ownership.suspended_account_was_active = True
+                    ownership.reinstated_by = None
+                    ownership.reinstated_at = None
                     ownership.save()
 
                 profile, _ = SchoolAdminProfile.objects.get_or_create(
@@ -1812,13 +1818,21 @@ class SchoolClaimRequestAdmin(ModelAdmin):
                 ).first()
                 if not ownership or ownership.owner_id != claim.applicant_id or ownership.claim_id != claim.pk:
                     continue
+                was_suspended = ownership.is_suspended
                 ownership.is_active = False
                 ownership.revoked_at = timezone.now()
                 ownership.revoked_by = request.user
                 ownership.save(update_fields=["is_active", "revoked_at", "revoked_by"])
                 if claim.applicant.role == User.ROLE_SCHOOL_ADMIN:
                     claim.applicant.role = User.ROLE_PARENT
-                    claim.applicant.save(update_fields=["role"])
+                    update_fields = ["role", "updated_at"]
+                    if was_suspended and ownership.suspended_account_was_active:
+                        claim.applicant.is_active = True
+                        update_fields.append("is_active")
+                    claim.applicant.save(update_fields=update_fields)
+                elif was_suspended and ownership.suspended_account_was_active:
+                    claim.applicant.is_active = True
+                    claim.applicant.save(update_fields=["is_active", "updated_at"])
                 profile = SchoolAdminProfile.objects.filter(
                     user=claim.applicant,
                     school=claim.school,
@@ -1898,12 +1912,17 @@ class SchoolClaimVerificationAdmin(ModelAdmin):
 
 @admin.register(SchoolOwnership)
 class SchoolOwnershipAdmin(ModelAdmin):
-    list_display = ("school", "owner", "is_active", "approved_by", "approved_at", "revoked_at")
-    list_filter = ("is_active", "approved_at", "revoked_at")
+    list_display = (
+        "school", "owner", "is_active", "suspended_at",
+        "approved_by", "approved_at", "revoked_at",
+    )
+    list_filter = ("is_active", "suspended_at", "approved_at", "revoked_at")
     search_fields = ("school__school_name", "owner__username", "owner__email")
     readonly_fields = (
         "ownership_id", "school", "owner", "claim", "is_active",
         "approved_by", "approved_at", "revoked_at", "revoked_by",
+        "suspended_by", "suspended_at", "suspension_reason",
+        "suspended_account_was_active", "reinstated_by", "reinstated_at",
     )
 
     def has_module_permission(self, request):

@@ -4,6 +4,14 @@ A school administrator is `User.role = SCHOOL_ADMIN` with exactly one `SchoolAdm
 
 The console is `frontend/components/school-admin/SchoolAdminConsole.tsx` at `/dashboard/school/` and `/dashboard/school/{section}/...`.
 
+## Claim an existing profile
+
+An authorized representative starts from the existing school profile and registers a `SCHOOL_CLAIMANT` account. The registration email OTP must be verified before an ownership application can be submitted. The applicant then provides the authorization letter and any supporting documents; the verified account email must match the official email on the claim.
+
+Claimants and school admins can review their own requests at `/dashboard/school-claims/`. They can submit additional documents when requested. A Super Admin reviews the request, records a rejection reason when rejecting, and approves or rejects the claim. Approval creates the single-school admin profile and changes the applicant role to `SCHOOL_ADMIN`. Claimants have no school-admin permissions before approval.
+
+The Super Admin can suspend an approved owner with a required reason or reactivate suspended access. Suspension disables the account while leaving the school marked as claimed; both actions are audited and notify the affected account by email. Only an authorized Super Admin can access these controls.
+
 ## Login
 
 1. `POST /api/auth/jwt/token/` with email or username.
@@ -140,3 +148,4 @@ Account settings use the password-change endpoint. The school admin cannot chang
 | Assign an enquiry to a staff user | Staff |
 | Create another school admin or change roles | Super admin / Django user admin |
 | Edit popularity weights | Django Admin, platform staff |
+| Suspend or reactivate an approved school admin | Super Admin |

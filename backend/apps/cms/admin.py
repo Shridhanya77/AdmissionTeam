@@ -195,10 +195,12 @@ class SEOSettingsAdmin(SuperAdminOnlyAdmin):
                     "gender",
                     "affiliation",
                     "academic_year",
+                    "listing_ordering",
                 ),
                 "description": (
-                    "Use a listing type to make this URL a filtered school or college "
-                    "directory page. The selected filters control the actual results."
+                    "Choose a school or college listing type to make this URL a filtered "
+                    "directory page. Board, gender, academic year, and ordering control "
+                    "the actual school results."
                 ),
             },
         ),

@@ -1553,6 +1553,24 @@ class SchoolOwnership(models.Model):
         blank=True,
         related_name="revoked_school_ownerships",
     )
+    suspended_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="suspended_school_ownerships",
+    )
+    suspended_at = models.DateTimeField(null=True, blank=True)
+    suspension_reason = models.TextField(blank=True, max_length=1000)
+    suspended_account_was_active = models.BooleanField(default=True)
+    reinstated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reinstated_school_ownerships",
+    )
+    reinstated_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "school_ownerships"
@@ -1565,6 +1583,16 @@ class SchoolOwnership(models.Model):
                 name="ck_school_ownership_one_institution",
             ),
         ]
+
+    @property
+    def is_suspended(self):
+        return bool(
+            self.suspended_at
+            and (
+                self.reinstated_at is None
+                or self.reinstated_at < self.suspended_at
+            )
+        )
 
 
 class SchoolClaimAuditLog(models.Model):

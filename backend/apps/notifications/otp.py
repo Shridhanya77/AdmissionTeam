@@ -17,7 +17,11 @@ from apps.users.models import User
 
 logger = logging.getLogger(__name__)
 
-OTP_ROLES = {User.ROLE_PARENT, User.ROLE_SCHOOL_ADMIN}
+OTP_ROLES = {
+    User.ROLE_PARENT,
+    User.ROLE_SCHOOL_CLAIMANT,
+    User.ROLE_SCHOOL_ADMIN,
+}
 PURPOSES = {"register", "login", "password_reset", "email_change", "change_approval"}
 
 

@@ -10,7 +10,17 @@ logger = logging.getLogger(__name__)
 
 
 @shared_task(bind=True, max_retries=3)
-def deliver_email(self, delivery_id, heading, body, action_label="", action_url="", unsubscribe_url=""):
+def deliver_email(
+    self,
+    delivery_id,
+    heading,
+    body,
+    action_label="",
+    action_url="",
+    unsubscribe_url="",
+    template_key="",
+    template_context=None,
+):
     try:
         delivery = EmailDelivery.objects.get(delivery_id=delivery_id)
         _render_and_send(
@@ -20,6 +30,8 @@ def deliver_email(self, delivery_id, heading, body, action_label="", action_url=
             action_label=action_label,
             action_url=action_url,
             unsubscribe_url=unsubscribe_url,
+            template_key=template_key,
+            template_context=template_context,
         )
     except EmailDeliveryError as exc:
         if self.request.retries >= self.max_retries:

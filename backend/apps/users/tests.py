@@ -338,8 +338,6 @@ class SchoolAdminBackendLoginTests(TestCase):
         self.assertEqual(home.url, reverse("admin:school_workspace"))
         workspace = client.get(home.url, follow=True)
         self.assertEqual(workspace.status_code, 200)
-        self.assertContains(workspace, 'id="jazzy-sidebar"')
-        self.assertContains(workspace, 'id="jazzy-navigation"')
         self.assertContains(workspace, "Own Admin School")
         self.assertContains(workspace, own_lead.enquiry_code)
         self.assertNotContains(workspace, "Visible Parent")
@@ -645,14 +643,41 @@ class SchoolAdminBackendLoginTests(TestCase):
         queue = reviewer_client.get(queue_url)
         self.assertEqual(queue.status_code, 200)
         self.assertContains(queue, "Pending from the Django profile editor")
-        approved = reviewer_client.post(
-            queue_url,
-            {
-                "change_id": str(pending_profile.pk),
-                "action": "approve",
-                "review_note": "Reviewed",
-            },
-        )
+        with override_settings(
+            OTP_BACKEND="memory",
+            OTP_EXPIRY_SECONDS=300,
+            OTP_RESEND_COOLDOWN=60,
+            OTP_MAX_ATTEMPTS=5,
+        ):
+            from apps.notifications.otp import get_store
+
+            get_store().values.clear()
+            with patch("apps.notifications.otp.generate_code", return_value="123456"), patch(
+                "apps.notifications.otp._send"
+            ):
+                sent = reviewer_client.post(
+                    queue_url,
+                    {"change_id": str(pending_profile.pk), "action": "send_code"},
+                )
+                self.assertEqual(sent.status_code, 302)
+                verified = reviewer_client.post(
+                    queue_url,
+                    {
+                        "change_id": str(pending_profile.pk),
+                        "action": "verify_code",
+                        "verification_code": "123456",
+                    },
+                )
+                self.assertEqual(verified.status_code, 302)
+                approved = reviewer_client.post(
+                    queue_url,
+                    {
+                        "change_id": str(pending_profile.pk),
+                        "action": "approve",
+                        "review_note": "Reviewed",
+                    },
+                )
+            get_store().values.clear()
         self.assertEqual(approved.status_code, 302)
         own.refresh_from_db()
         self.assertEqual(own.about, "Pending from the Django profile editor")
@@ -810,9 +835,9 @@ class PlatformAdminPanelTests(TestCase):
         self.assertContains(home, "Admission leads")
         self.assertContains(home, "Counselling requests")
         self.assertContains(home, "Approved")
-        self.assertContains(home, "Schools awaiting verification")
-        self.assertContains(home, "Schools need a verification decision")
-        self.assertContains(home, reverse("admin:schools_school_verification_queue"))
+        self.assertContains(home, "Pending schools")
+        self.assertContains(home, "Institutions need a verification decision")
+        self.assertContains(home, f'{reverse("admin:index")}?section=pending')
 
         schools = client.get(reverse("admin:schools_school_changelist"))
         self.assertContains(schools, "office@srisri.test")

@@ -30,7 +30,7 @@ export default function LoginForm() {
 
   const { login, logout, error, clearError, status } = useAuth();
 
-  const [accountType, setAccountType] = useState<"parent" | "school" | "admin">("parent");
+  const [accountType, setAccountType] = useState<"parent" | "claimant" | "school" | "admin">("parent");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
@@ -60,7 +60,9 @@ export default function LoginForm() {
         return;
       }
       const roleMatches = accountType === "parent"
-        ? me.role === "PARENT"
+        ? me.role === "PARENT" || me.role === "SCHOOL_CLAIMANT"
+        : accountType === "claimant"
+          ? me.role === "SCHOOL_CLAIMANT"
         : accountType === "school"
           ? me.role === "SCHOOL_ADMIN"
           : me.role === "STAFF_ADMIN" || me.role === "SUPER_ADMIN";
@@ -69,6 +71,8 @@ export default function LoginForm() {
         setFormError(
           accountType === "parent"
             ? "This account is not a student / parent account. Choose School / College admin or Staff / platform admin."
+            : accountType === "claimant"
+              ? "This account is not a school claim applicant. Choose Student / Parent or School / College admin."
             : accountType === "school"
               ? "This account is not an institution-admin account. Choose Student / Parent or Staff / platform admin."
               : "This account is not a staff or platform-admin account. Choose Student / Parent or School / College admin.",
@@ -128,6 +132,7 @@ export default function LoginForm() {
           <div className="account-role-choice" role="group" aria-label="Choose account type">
             {([
               ["parent", "Student / Parent", "Find and compare schools and colleges"],
+              ["claimant", "School representative", "Verify and track an existing school claim"],
               ["school", "School / College admin", "Manage your institution profile"],
               ["admin", "Staff / platform admin", "Manage AdmissionTeam"],
             ] as const).map(([value, label, description]) => (
@@ -195,7 +200,7 @@ export default function LoginForm() {
               {busy ? "Signing you in…" : cmsForm?.submit_label || "Log in"}
             </button>
 
-            {accountType === "parent" && (
+            {(accountType === "parent" || accountType === "claimant") && (
               <p className="account-card__hint">
                 <Link href={resetPasswordHref}>Forgot your password?</Link>
               </p>
@@ -203,6 +208,8 @@ export default function LoginForm() {
             <p className="account-card__hint">
               {accountType === "parent"
                 ? <>New to AdmissionTeam? <Link href="/signup">Create a student / parent account</Link>.</>
+                : accountType === "claimant"
+                  ? <>Need to make a claim? Start from the <Link href="/schools/">existing school profile</Link>.</>
                 : accountType === "school"
                     ? <>New institution admin? <Link href="/signup/school">Register your school or college</Link>.</>
                   : "Staff and platform-admin accounts are created by the AdmissionTeam team."}
