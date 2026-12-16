@@ -24,8 +24,8 @@ const configuredSiteUrl = parseSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
 const vercelHost = process.env.VERCEL_URL?.replace(/^www\./i, "").trim();
 const configuredSiteHost = (
   process.env.NEXT_PUBLIC_SITE_HOST ||
-  vercelHost ||
-  "admissionteam.com"
+  (process.env.VERCEL_ENV === "production" ? "admission-team.vercel.app" : vercelHost) ||
+  "admission-team.vercel.app"
 ).replace(/^www\./i, "");
 
 const siteUrl =

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { ApiError, colleges, fees, fetchAllPages, geography, schools } from "@/lib/api";
 import type { AcademicYearListItem, BoardListItem, CityListItem, CountryListItem, LocationListItem, SchoolDetail, SchoolTypeListItem, StateListItem } from "@/lib/api";
 import {
@@ -987,7 +987,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const segments = props.params.segments ?? [];
   const path = segments.length ? `/${segments.join("/")}` : "/";
   const fallback = await generateFallbackMetadata(props);
-  return cmsMetadata(path, fallback);
+  return cmsMetadata(path, fallback, 0);
 }
 
 export default async function LocationRoute({ params, searchParams }: Props) {
@@ -999,11 +999,16 @@ export default async function LocationRoute({ params, searchParams }: Props) {
     redirect(`/${next.join("/")}/`);
   }
   const requestedPath = `/${segments.join("/")}`;
-  const redirectTarget = await getPublicRedirect(requestedPath);
-  if (redirectTarget && redirectTarget !== requestedPath && redirectTarget !== `${requestedPath}/`) {
-    redirect(redirectTarget);
+  const redirectRecord = await getPublicRedirect(requestedPath, 0);
+  if (
+    redirectRecord &&
+    redirectRecord.target !== requestedPath &&
+    redirectRecord.target !== `${requestedPath}/`
+  ) {
+    if (redirectRecord.permanent) permanentRedirect(redirectRecord.target);
+    redirect(redirectRecord.target);
   }
-  const seoLanding = await getPublicCmsSeo(requestedPath);
+  const seoLanding = await getPublicCmsSeo(requestedPath, 0);
   if (seoLanding?.listing_type === "BOARDING_SCHOOL") {
     const title = seoLanding.heading || seoLanding.title || "Boarding schools in India";
     const guide = landingGuide(seoLanding);

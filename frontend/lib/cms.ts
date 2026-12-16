@@ -147,6 +147,7 @@ export function getCmsField(
 }
 
 export type CmsSeoSettings = {
+  id?: number;
   key: string;
   sitemap_include?: boolean;
   listing_type?: "" | "BOARDING_SCHOOL" | "ENGINEERING_COLLEGE" | "MANAGEMENT_COLLEGE";
@@ -192,18 +193,27 @@ export async function getPublicCmsConfig(revalidateSeconds?: number): Promise<Cm
   return response.json();
 }
 
-export async function getPublicRedirect(path: string): Promise<string | null> {
+export async function getPublicRedirect(
+  path: string,
+  revalidateSeconds = 60,
+): Promise<{ target: string; permanent: boolean } | null> {
   const url = apiRequestUrl(`/cms/public-redirects/?path=${encodeURIComponent(path)}`);
-  const response = await fetch(url, { next: { revalidate: 60 } });
+  const fetchOptions = revalidateSeconds === 0
+    ? { cache: "no-store" as const }
+    : { next: { revalidate: revalidateSeconds } };
+  const response = await fetch(url, fetchOptions);
   if (response.status === 404) return null;
   if (!response.ok) return null;
-  const data = await response.json() as { target?: string };
-  return data.target || null;
+  const data = await response.json() as { target?: string; permanent?: boolean };
+  return data.target ? { target: data.target, permanent: data.permanent === true } : null;
 }
 
-export async function getPublicCmsSeo(path: string): Promise<CmsSeoSettings | null> {
+export async function getPublicCmsSeo(path: string, revalidateSeconds = 60): Promise<CmsSeoSettings | null> {
   const url = apiRequestUrl(`/cms/public-seo/?path=${encodeURIComponent(path)}`);
-  const response = await fetch(url, { next: { revalidate: 60 } });
+  const fetchOptions = revalidateSeconds === 0
+    ? { cache: "no-store" as const }
+    : { next: { revalidate: revalidateSeconds } };
+  const response = await fetch(url, fetchOptions);
   if (!response.ok) {
     throw new Error(`CMS SEO request failed with status ${response.status}.`);
   }
@@ -216,9 +226,10 @@ export async function getPublicCmsSeo(path: string): Promise<CmsSeoSettings | nu
 export async function cmsMetadata(
   path: string,
   fallback: Metadata,
+  revalidateSeconds = 60,
 ): Promise<Metadata> {
   try {
-    const seo = await getPublicCmsSeo(path);
+    const seo = await getPublicCmsSeo(path, revalidateSeconds);
     if (!seo) return fallback;
     const metadata: Metadata = { ...fallback };
     if (seo.title) metadata.title = { absolute: seo.title };

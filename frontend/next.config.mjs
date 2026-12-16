@@ -13,8 +13,8 @@ function hostnameFromEnv(value) {
 const configuredSiteHost =
   hostnameFromEnv(process.env.NEXT_PUBLIC_SITE_URL) ||
   process.env.NEXT_PUBLIC_SITE_HOST ||
-  process.env.VERCEL_URL ||
-  "admissionteam.com";
+  (process.env.VERCEL_ENV === "production" ? "admission-team.vercel.app" : process.env.VERCEL_URL) ||
+  "admission-team.vercel.app";
 const siteHost = configuredSiteHost.replace(/^www\./i, "");
 
 const nextConfig = {
@@ -49,6 +49,14 @@ const nextConfig = {
       siteHost === "127.0.0.1";
 
     const redirects = [
+      ...["admissionteam.com", "www.admissionteam.com"]
+        .filter((host) => host !== siteHost)
+        .map((host) => ({
+          source: "/:path*",
+          has: [{ type: "host", value: host }],
+          destination: `https://${siteHost}/:path*`,
+          permanent: true,
+        })),
       {
         source: "/universities/:path*",
         destination: "/",

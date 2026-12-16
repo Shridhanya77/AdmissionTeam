@@ -505,7 +505,7 @@ export default function CollegeDirectory({
   const pageTitle = preservePath || locationSummary
     ? title
     : managedHeading || categoryConfig?.heading || categoryConfig?.title || title;
-  const pageIntro = categoryConfig?.description || categoryConfig?.subtitle || intro;
+  const pageIntro = preservePath ? intro : categoryConfig?.description || categoryConfig?.subtitle || intro;
   const pageImage = categoryConfig?.banner || image;
   const chips = [
     ...(stateName ? [{ key: "state" as const, label: stateName }] : []),

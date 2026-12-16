@@ -1,12 +1,20 @@
+import csv
+import tempfile
+from io import StringIO
+from pathlib import Path
+from uuid import uuid4
+
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core import mail
+from django.core.management import call_command
 from django.test import override_settings
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
 from apps.users.models import User
 from apps.geography.models import City, Country, Location, State
+from apps.cms.management.commands.export_legacy_listing_seo import resolve_legacy_listing_target
 from apps.notifications.models import EmailDelivery
 from apps.notifications.services import send_email_now
 from .admin import SEOSettingsAdminForm
@@ -53,6 +61,21 @@ class PublicSEOViewTests(APITestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data, {})
+
+    def test_public_redirect_includes_permanence(self):
+        UrlRedirect.objects.create(
+            source_path="/old-directory/",
+            target_path="/new-directory/",
+            is_permanent=True,
+        )
+
+        response = self.client.get(
+            reverse("cms:cms-public-redirect-list"),
+            {"path": "/old-directory"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {"target": "/new-directory/", "permanent": True})
 
     def test_returns_configured_boarding_school_listing_filters(self):
         setting = SEOSettings.objects.create(
@@ -327,6 +350,138 @@ class WebsiteControlTests(APITestCase):
         )
         self.assertEqual(loop.status_code, 400)
         self.assertEqual(UrlRedirect.objects.count(), 1)
+
+    def test_legacy_seo_import_dry_run_and_apply_are_safe_and_idempotent(self):
+        suffix = uuid4().hex
+        source_path = f"/old-boarding-schools-{suffix}/"
+        target_path = f"/boarding-schools-in-karnataka-{suffix}/"
+        country = Country.objects.create(
+            country_code="TST",
+            country_name=f"Test Country {suffix}",
+            slug=f"test-country-{suffix}",
+        )
+        state = State.objects.create(
+            country=country,
+            state_code=f"TS{suffix[:6]}",
+            state_name=f"Test State {suffix}",
+            slug=f"test-state-{suffix}",
+        )
+        city = City.objects.create(
+            state=state,
+            city_code=f"TC{suffix[:6]}",
+            city_name=f"Test City {suffix}",
+            slug=f"test-city-{suffix}",
+        )
+        old_description = "x" * 883
+        with tempfile.TemporaryDirectory() as temp_dir:
+            csv_path = Path(temp_dir) / "legacy.csv"
+            with csv_path.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(
+                    stream,
+                    fieldnames=(
+                        "source_path",
+                        "target_path",
+                        "listing_type",
+                        "filters_json",
+                        "title",
+                        "description",
+                        "keywords_json",
+                        "heading",
+                        "intro",
+                        "read_more",
+                    ),
+                )
+                writer.writeheader()
+                writer.writerow({
+                    "source_path": source_path,
+                    "target_path": target_path,
+                    "listing_type": "BOARDING_SCHOOL",
+                    "filters_json": (
+                        f'{{"country_slug":"{country.slug}","state_slug":"{state.slug}",'
+                        f'"city_slug":"{city.slug}"}}'
+                    ),
+                    "title": "Old meta title",
+                    "description": old_description,
+                    "keywords_json": '["boarding schools", "Karnataka"]',
+                    "heading": "Old page heading",
+                    "intro": "Old introduction",
+                    "read_more": "Old read-more copy",
+                })
+                writer.writerow({
+                    "source_path": "/unmapped-old-page/",
+                    "target_path": "",
+                    "listing_type": "",
+                })
+
+            output = StringIO()
+            call_command("import_legacy_listing_seo", str(csv_path), stdout=output)
+            self.assertFalse(SEOSettings.objects.filter(key=target_path).exists())
+            self.assertFalse(UrlRedirect.objects.filter(source_path=source_path).exists())
+            self.assertIn("1 page mappings", output.getvalue())
+            self.assertIn("1 rows were skipped", output.getvalue())
+
+            call_command("import_legacy_listing_seo", str(csv_path), apply=True, stdout=StringIO())
+            call_command("import_legacy_listing_seo", str(csv_path), apply=True, stdout=StringIO())
+
+        setting = SEOSettings.objects.get(key=target_path)
+        self.assertEqual(setting.title, "Old meta title")
+        self.assertEqual(setting.description, old_description)
+        self.assertEqual(setting.keywords, ["boarding schools", "Karnataka"])
+        self.assertEqual(setting.read_more, "Old read-more copy")
+        self.assertEqual(setting.country_id, country.pk)
+        self.assertEqual(setting.state_id, state.pk)
+        self.assertEqual(setting.city_id, city.pk)
+        redirect = UrlRedirect.objects.get(source_path=source_path)
+        self.assertEqual(redirect.target_path, target_path)
+        self.assertTrue(redirect.is_permanent)
+        self.assertEqual(SEOSettings.objects.filter(key=target_path).count(), 1)
+        self.assertEqual(UrlRedirect.objects.filter(source_path=source_path).count(), 1)
+
+    def test_legacy_city_mapping_skips_ambiguous_names(self):
+        suffix = uuid4().hex
+        country = Country.objects.create(
+            country_code="IN",
+            country_name="India",
+            slug="india",
+        )
+        state = State.objects.create(
+            country=country,
+            state_code=f"TS{suffix[:6]}",
+            state_name=f"Test State {suffix}",
+            slug=f"test-state-{suffix}",
+        )
+        city = City.objects.create(
+            state=state,
+            city_code=f"TC{suffix[:6]}",
+            city_name=f"Test City {suffix}",
+            slug=f"test-city-{suffix}",
+        )
+        other_state = State.objects.create(
+            country=country,
+            state_code=f"OS{suffix[:6]}",
+            state_name=f"Other State {suffix}",
+            slug=f"other-state-{suffix}",
+        )
+        City.objects.create(
+            state=other_state,
+            city_code=f"OC{suffix[:6]}",
+            city_name=f"Other Test City {suffix}",
+            slug=city.slug,
+        )
+
+        target_path, filters, status = resolve_legacy_listing_target(
+            f"/boarding-school-in-{city.slug},-{state.slug}"
+        )
+        self.assertEqual(status, "mapped")
+        self.assertEqual(target_path, f"/india/{state.slug}/{city.slug}/boarding/")
+        self.assertEqual(filters["city_slug"], city.slug)
+
+        target_path, filters, status = resolve_legacy_listing_target(
+            f"/boarding-school-in-{city.slug}"
+        )
+        self.assertEqual(status, "ambiguous")
+        self.assertEqual(target_path, "")
+        self.assertEqual(filters, {})
 
     def test_email_template_rejects_unknown_variables_and_keeps_otp_expiry(self):
         self.client.force_authenticate(self.admin)

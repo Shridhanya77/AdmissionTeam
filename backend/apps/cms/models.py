@@ -386,7 +386,7 @@ class SEOSettings(models.Model):
         blank=True,
     )
     title = models.CharField(max_length=240, blank=True)
-    description = models.CharField(max_length=500, blank=True)
+    description = models.CharField(max_length=1000, blank=True)
     keywords = models.JSONField(default=list, blank=True)
     canonical_url = models.URLField(max_length=500, blank=True)
     og_title = models.CharField(max_length=240, blank=True)

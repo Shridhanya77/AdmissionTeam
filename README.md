@@ -98,5 +98,24 @@ Frontend web application will be running at `http://localhost:3000`.
 
 ## Deployment Configuration
 
-- **Frontend on Vercel**: Set the root directory to `frontend` and configure `NEXT_PUBLIC_API_BASE` to the healthy Django API base (including `/api`) and `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
+- **Frontend on Vercel**: Set the root directory to `frontend` and configure `NEXT_PUBLIC_API_BASE` to the healthy Django API base (including `/api`), `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, and the production canonical `NEXT_PUBLIC_SITE_URL`/`NEXT_PUBLIC_SITE_HOST`. The current migration target is `https://admission-team.vercel.app`.
 - **Backend on Render or Railway**: Use `render.yaml` or `backend/railway.toml`, verify `/healthz` before connecting the frontend, and configure `TURNSTILE_SECRET_KEY` as a backend-only variable. Never add the secret key to Vercel.
+
+### Legacy listing SEO migration
+
+The Website admin's **Listing pages** tab edits exact-path SEO records for meta title, description, keywords, heading, intro, read-more copy, canonical URL, and robots settings. Category-level listing copy remains the fallback for routes without an exact-path record.
+
+From `backend`, export a reviewable CSV from the old site's listing URLs:
+
+```powershell
+python manage.py export_legacy_listing_seo --output legacy_listing_seo.csv
+```
+
+The exporter proposes current canonical listing paths for uniquely matched city/state pages and marks ambiguous, unsupported, failed, or colliding rows in `mapping_status`. Location filters are stored as slugs and resolved against the database used for import, so the CSV does not depend on local database IDs. Review `target_path`, `listing_type`, and `filters_json`; rows with a blank `target_path` are skipped. The importer validates without writing first, then explicitly applies:
+
+```powershell
+python manage.py import_legacy_listing_seo legacy_listing_seo.csv
+python manage.py import_legacy_listing_seo legacy_listing_seo.csv --apply
+```
+
+Unmapped rows are skipped. The importer will not redirect them to the homepage. Old-domain traffic must reach the Vercel deployment for host and path redirects to take effect; add `www.admissionteam.com` and `admissionteam.com` to the Vercel project/domain routing before cutover.

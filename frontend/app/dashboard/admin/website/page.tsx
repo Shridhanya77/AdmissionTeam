@@ -9,7 +9,7 @@ import {
 } from "@/components/dashboard/DashboardShell";
 import { refreshPublicCmsConfig } from "@/components/CmsConfigProvider";
 import { apiErrorMessage, authRequest } from "@/lib/api";
-import type { CmsBanner, CmsCategorySettings, CmsContentField, CmsSectionStyle } from "@/lib/cms";
+import type { CmsBanner, CmsCategorySettings, CmsContentField, CmsSeoSettings, CmsSectionStyle } from "@/lib/cms";
 
 type CmsList<T> = T[] | { results?: T[] };
 type CmsBranding = Record<string, unknown>;
@@ -28,6 +28,10 @@ type CmsAdminBanner = CmsBanner & {
   is_active: boolean;
   starts_at: string | null;
   ends_at: string | null;
+};
+type CmsAdminSeo = CmsSeoSettings & {
+  id: number;
+  key: string;
 };
 type EditorTab = "branding" | "homepage" | "listings" | "locations";
 
@@ -177,6 +181,9 @@ export default function WebsiteSettingsPage() {
   const [categories, setCategories] = useState<CmsAdminCategory[]>([]);
   const [categoryDraft, setCategoryDraft] = useState<CmsAdminCategory[]>([]);
   const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [seoSettings, setSeoSettings] = useState<CmsAdminSeo[]>([]);
+  const [seoDraft, setSeoDraft] = useState<CmsAdminSeo | null>(null);
+  const [seoId, setSeoId] = useState<number | null>(null);
   const [categoryBannerFile, setCategoryBannerFile] = useState<File | null>(null);
   const [categoryLogoFile, setCategoryLogoFile] = useState<File | null>(null);
   const [categoryBannerPreview, setCategoryBannerPreview] = useState("");
@@ -203,15 +210,17 @@ export default function WebsiteSettingsPage() {
     setLoading(true);
     setError("");
     try {
-      const [brand, content, categoryRows, bannerRows, styleRows] = await Promise.all([
+      const [brand, content, categoryRows, bannerRows, styleRows, seoRows] = await Promise.all([
         authRequest<CmsBranding>("/cms/branding/1/"),
         authRequest<CmsList<CmsAdminField>>("/cms/content-fields/"),
         authRequest<CmsList<CmsAdminCategory>>("/cms/categories/"),
         authRequest<CmsList<CmsAdminBanner>>("/cms/banners/"),
         authRequest<CmsList<CmsSectionStyle>>("/cms/section-styles/"),
+        authRequest<CmsList<CmsAdminSeo>>("/cms/seo/"),
       ]);
       const nextCategories = rows(categoryRows);
       const nextBanners = rows(bannerRows);
+      const nextSeoSettings = rows(seoRows).filter((item) => Boolean(item.listing_type));
       setBranding(brand);
       setBrandingDraft(brand);
       setBrandingFiles({});
@@ -222,6 +231,9 @@ export default function WebsiteSettingsPage() {
       setCategoryId((current) => current && nextCategories.some((item) => item.id === current)
         ? current
         : nextCategories[0]?.id ?? null);
+      setSeoSettings(nextSeoSettings);
+      setSeoId(nextSeoSettings[0]?.id ?? null);
+      setSeoDraft(nextSeoSettings[0] ?? null);
       setCategoryBannerFile(null);
       setCategoryLogoFile(null);
       setBanners(nextBanners);
@@ -286,12 +298,14 @@ export default function WebsiteSettingsPage() {
   }, [contentDraft]);
 
   const selectedCategory = categoryDraft.find((item) => item.id === categoryId) ?? null;
+  const selectedSeo = seoSettings.find((item) => item.id === seoId) ?? null;
   const selectedBanner = bannerDraft;
   const logoUrl = brandingLogoPreview || display(brandingDraft?.header_logo) || display(brandingDraft?.logo) || DEFAULT_SITE_LOGO;
   const categoryDirty = selectedCategory
     ? JSON.stringify(selectedCategory) !== JSON.stringify(categories.find((item) => item.id === selectedCategory.id)) ||
       Boolean(categoryBannerFile || categoryLogoFile)
     : false;
+  const seoDirty = Boolean(seoDraft && selectedSeo && JSON.stringify(seoDraft) !== JSON.stringify(selectedSeo));
   const brandingDirty = Boolean(brandingFiles && Object.keys(brandingFiles).length) ||
     BRAND_TEXT_FIELDS.some((key) => display(branding?.[key]) !== display(brandingDraft?.[key]));
   const hasContentChanges = (group: string) => contentDraft.some((field) =>
@@ -306,6 +320,10 @@ export default function WebsiteSettingsPage() {
 
   function setBrandValue(key: string, value: string) {
     setBrandingDraft((current) => current ? { ...current, [key]: value } : current);
+  }
+
+  function setSeoValue<Key extends keyof CmsAdminSeo>(key: Key, value: CmsAdminSeo[Key]) {
+    setSeoDraft((current) => current ? { ...current, [key]: value } : current);
   }
 
   async function publishBranding() {
@@ -544,6 +562,38 @@ export default function WebsiteSettingsPage() {
       setCategoryLogoFile(null);
       refreshPublicCmsConfig();
       setNotice(`${saved.display_name} listing settings published.`);
+    } catch (reason) {
+      setError(apiErrorMessage(reason));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function publishListingSeo() {
+    if (!seoDraft || !seoDirty) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const saved = await authRequest<CmsAdminSeo>(`/cms/seo/${seoDraft.id}/`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          title: seoDraft.title || "",
+          description: seoDraft.description || "",
+          keywords: seoDraft.keywords || [],
+          canonical_url: seoDraft.canonical_url || "",
+          robots: seoDraft.robots || "index,follow",
+          heading: seoDraft.heading || "",
+          intro: seoDraft.intro || "",
+          read_more: seoDraft.read_more || "",
+          is_active: seoDraft.is_active !== false,
+          sitemap_include: seoDraft.sitemap_include !== false,
+        }),
+      });
+      setSeoSettings((current) => current.map((item) => item.id === saved.id ? saved : item));
+      setSeoDraft(saved);
+      refreshPublicCmsConfig();
+      setNotice(`SEO content for ${saved.key} published.`);
     } catch (reason) {
       setError(apiErrorMessage(reason));
     } finally {
@@ -972,6 +1022,94 @@ export default function WebsiteSettingsPage() {
                   </>
                 )}
 
+              </DashboardPanel>
+              <DashboardPanel
+                title="SEO and read-more content by URL"
+                subtitle="Edit the metadata and visible copy for one configured listing page. Blank fields use the listing's generated fallback."
+              >
+                {seoSettings.length > 0 ? (
+                  <>
+                    <EditorField label="Listing page">
+                      <select
+                        className="ws-input"
+                        value={seoId ?? ""}
+                        onChange={(event) => {
+                          const nextId = Number(event.target.value);
+                          const nextSeo = seoSettings.find((item) => item.id === nextId) ?? null;
+                          setSeoId(nextSeo?.id ?? null);
+                          setSeoDraft(nextSeo);
+                        }}
+                      >
+                        {seoSettings.map((item) => (
+                          <option value={item.id} key={item.id}>
+                            {item.key} ({item.listing_type?.replace(/_/g, " ")})
+                          </option>
+                        ))}
+                      </select>
+                    </EditorField>
+                    {seoDraft && (
+                      <>
+                        <p className="dash-note">Editing <code>{seoDraft.key}</code>. SEO records are created by the legacy import or in the backend SEO settings.</p>
+                        <div className="ws-grid">
+                          <EditorField label="Meta title">
+                            <input className="ws-input" value={display(seoDraft.title)} maxLength={240} onChange={(event) => setSeoValue("title", event.target.value)} />
+                          </EditorField>
+                          <EditorField label="Meta description">
+                            <textarea className="ws-input" rows={3} value={display(seoDraft.description)} maxLength={1000} onChange={(event) => setSeoValue("description", event.target.value)} />
+                          </EditorField>
+                          <EditorField label="Keywords (comma or line separated)">
+                            <textarea
+                              className="ws-input"
+                              rows={3}
+                              value={(seoDraft.keywords ?? []).join(", ")}
+                              onChange={(event) => setSeoValue("keywords", event.target.value.split(/[,\n]/).map((keyword) => keyword.trim()).filter(Boolean))}
+                            />
+                          </EditorField>
+                          <EditorField label="Page heading (H1)">
+                            <input className="ws-input" value={display(seoDraft.heading)} maxLength={180} onChange={(event) => setSeoValue("heading", event.target.value)} />
+                          </EditorField>
+                          <EditorField label="Page introduction">
+                            <textarea className="ws-input" rows={4} value={display(seoDraft.intro)} onChange={(event) => setSeoValue("intro", event.target.value)} />
+                          </EditorField>
+                          <EditorField label="Read-more content">
+                            <textarea className="ws-input" rows={10} value={display(seoDraft.read_more)} onChange={(event) => setSeoValue("read_more", event.target.value)} />
+                          </EditorField>
+                          <EditorField label="Canonical URL (optional)">
+                            <input className="ws-input" value={display(seoDraft.canonical_url)} maxLength={500} onChange={(event) => setSeoValue("canonical_url", event.target.value)} />
+                          </EditorField>
+                          <EditorField label="Robots directive">
+                            <input className="ws-input" value={display(seoDraft.robots) || "index,follow"} onChange={(event) => setSeoValue("robots", event.target.value)} />
+                          </EditorField>
+                          <EditorField label="Include page in sitemap">
+                            <input type="checkbox" checked={seoDraft.sitemap_include !== false} onChange={(event) => setSeoValue("sitemap_include", event.target.checked)} />
+                          </EditorField>
+                          <EditorField label="Publish SEO settings">
+                            <input type="checkbox" checked={seoDraft.is_active !== false} onChange={(event) => setSeoValue("is_active", event.target.checked)} />
+                          </EditorField>
+                        </div>
+                        <div className="ws-actions">
+                          <button className="dash-action" type="button" onClick={() => setPreview((current) => !current)}>
+                            <Eye size={15} aria-hidden />{preview ? "Hide preview" : "Preview changes"}
+                          </button>
+                          <button className="dash-action dash-action--approve" type="button" disabled={saving || !seoDirty} onClick={() => void publishListingSeo()}>
+                            {saving ? <Loader2 size={15} className="spin" aria-hidden /> : <Save size={15} aria-hidden />}Publish SEO and copy
+                          </button>
+                        </div>
+                        {preview && (
+                          <div className="ws-content-preview">
+                            <strong>{display(seoDraft.title) || "Generated meta title"}</strong>
+                            <p>{display(seoDraft.description) || "Generated meta description"}</p>
+                            <h3>{display(seoDraft.heading) || "Generated page heading"}</h3>
+                            <p>{display(seoDraft.intro) || "Generated listing introduction"}</p>
+                            <p>{display(seoDraft.read_more) || "Generated read-more content"}</p>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <p className="dash-empty">No per-URL listing SEO records are configured. Import the reviewed legacy listing data or add a listing in backend SEO settings to edit its copy here.</p>
+                )}
               </DashboardPanel>
               {groupedFields.filter(([group]) => group === "category").map(([group, fields]) => (
                 <DashboardPanel key={group} title="Listing headings" subtitle="These short headings appear on the corresponding directory pages.">

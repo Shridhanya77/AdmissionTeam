@@ -354,6 +354,7 @@ class PageSectionViewSet(SuperAdminModelViewSet):
 class SEOSettingsViewSet(SuperAdminModelViewSet):
     queryset = SEOSettings.objects.all().select_related("page")
     serializer_class = SEOSettingsSerializer
+    pagination_class = None
 
 
 class MediaAssetViewSet(SuperAdminModelViewSet):
