@@ -7,13 +7,13 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { LayoutGrid, List, MapPin } from "lucide-react";
 import DirectoryMapPreview from "@/components/category/DirectoryMapPreview";
 import SchoolShortlistButton from "@/components/SchoolShortlistButton";
-import ReadMore from "@/components/ReadMore";
 import { useToast } from "@/components/ui/Toast";
 import DirectoryLoadMore from "@/components/category/DirectoryLoadMore";
 import {
   apiErrorMessage,
   fetchAllPages,
   fees as feeApi,
+  colleges,
   geography,
   schools,
 } from "@/lib/api";
@@ -22,13 +22,17 @@ import type {
   BoardListItem,
   CityListItem,
   GradeListItem,
+  CollegeListItem,
   SchoolListItem,
   SchoolFAQListItem,
   SchoolTypeListItem,
   StateListItem,
 } from "@/lib/api";
 import SchoolFaqList from "@/components/SchoolFaqList";
+import ListingGuide from "@/components/ListingGuide";
+import type { SeoGuideFaq } from "@/components/SeoGuide";
 import { boardListingPath, schoolDirectoryFilteredPath, schoolEnquiryPath, schoolListPath } from "@/lib/school-urls";
+import { collegeProfilePath } from "@/lib/college-urls";
 import { MAX_COMPARED_SCHOOLS, useSearchExperience } from "@/lib/search-experience";
 import { publicSchoolImageUrl } from "@/lib/school-media";
 import { toSeoSlug } from "@/lib/seo-slugs";
@@ -67,7 +71,13 @@ export type CategoryListingProps = {
   presetFilters?: Partial<AppliedFilters>;
   lockPlace?: boolean;
   preservePath?: boolean;
-  contactCategory?: "BOARDING_SCHOOL" | "DAY_SCHOOL" | "ENGINEERING_COLLEGE" | "MANAGEMENT_COLLEGE";
+  contactCategory?: "BOARDING_SCHOOL" | "ENGINEERING_COLLEGE" | "MANAGEMENT_COLLEGE";
+  seoGuide?: {
+    heading?: string;
+    intro?: string;
+    body?: string;
+    faqs?: SeoGuideFaq[];
+  };
 };
 
 type AppliedFilters = {
@@ -167,6 +177,7 @@ export default function CategoryListing({
   lockPlace = false,
   preservePath = false,
   contactCategory,
+  seoGuide,
 }: CategoryListingProps) {
   usePageCategory(contactCategory ?? category);
   const cms = useCmsConfig();
@@ -227,6 +238,9 @@ export default function CategoryListing({
   const [schoolTypes, setSchoolTypes] = useState<SchoolTypeListItem[]>([]);
   const [academicYears, setAcademicYears] = useState<AcademicYearListItem[]>([]);
   const [rows, setRows] = useState<SchoolListItem[]>([]);
+  const [featuredSchools, setFeaturedSchools] = useState<SchoolListItem[]>([]);
+  const [featuredColleges, setFeaturedColleges] = useState<CollegeListItem[]>([]);
+  const [featuredError, setFeaturedError] = useState("");
   const [nextPage, setNextPage] = useState(2);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -250,6 +264,60 @@ export default function CategoryListing({
     setMinFee(initial.minFee);
     setMaxFee(initial.maxFee);
   }, [initial]);
+
+  useEffect(() => {
+    let active = true;
+    setFeaturedError("");
+    const place = {
+      country: applied.countryId || undefined,
+      state: applied.stateId || undefined,
+      city: applied.cityId || undefined,
+    };
+    if (category === "BOARDING_SCHOOL") {
+      schools.list({
+        institution_category: "BOARDING_SCHOOL",
+        is_featured: true,
+        status: true,
+        ...place,
+        board: applied.boardId || undefined,
+        gender: applied.gender || undefined,
+        ordering: "-average_rating",
+        page_size: 8,
+      })
+        .then((response) => {
+          if (!active) return;
+          setFeaturedColleges([]);
+          setFeaturedSchools(response.results.filter((school) => school.is_featured && (!school.institution_category || school.institution_category === "BOARDING_SCHOOL")));
+        })
+        .catch((reason: unknown) => {
+          if (!active) return;
+          setFeaturedSchools([]);
+          setFeaturedError(reason instanceof Error ? reason.message : "Could not load featured schools.");
+        });
+    } else {
+      const collegeCategory = category === "ENGINEERING_COLLEGE" ? "ENGINEERING" : "MANAGEMENT";
+      colleges.list({
+        category: collegeCategory,
+        is_featured: true,
+        ...place,
+        ordering: "-average_rating",
+        page_size: 8,
+      })
+        .then((response) => {
+          if (!active) return;
+          setFeaturedSchools([]);
+          setFeaturedColleges(response.results.filter((college) => college.is_featured && college.categories.includes(collegeCategory)));
+        })
+        .catch((reason: unknown) => {
+          if (!active) return;
+          setFeaturedColleges([]);
+          setFeaturedError(reason instanceof Error ? reason.message : "Could not load featured colleges.");
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, [applied.boardId, applied.cityId, applied.countryId, applied.gender, applied.stateId, category]);
 
   useEffect(() => {
     const updateScrollState = () => setSidebarScrolled(window.scrollY > 180);
@@ -641,16 +709,15 @@ export default function CategoryListing({
   const categoryConfig = cms?.categories?.find((item) => item.category === configCategory && item.is_active);
   const headingKey = configCategory === "BOARDING_SCHOOL"
     ? "boarding-schools-heading"
-    : configCategory === "DAY_SCHOOL"
-      ? "day-schools-heading"
-      : configCategory === "ENGINEERING_COLLEGE"
+    : configCategory === "ENGINEERING_COLLEGE"
         ? "engineering-heading"
         : "management-heading";
   const managedHeading = cms?.content?.find((field) => field.key === headingKey)?.value;
-  const pageTitle = locationSummary ? title : managedHeading || categoryConfig?.heading || categoryConfig?.title || title;
+  const pageTitle = preservePath || locationSummary
+    ? title
+    : managedHeading || categoryConfig?.heading || categoryConfig?.title || title;
   const pageIntro = categoryConfig?.description || categoryConfig?.subtitle || intro;
   const pageImage = categoryConfig?.banner || image;
-  const readMoreText = `${pageIntro} Browse published ${institutionLabel}${locationSummary ? ` in ${locationSummary}` : " across India"}${boardName ? ` following ${boardName}` : ""}. Use the filters to compare education boards, classes, school type, gender, and published fee details. Each profile includes the verified information currently available for that institution, so families can explore options and follow up directly.`;
   const firstSchoolByLetter = useMemo(() => {
     const anchors = new Map<string, string>();
     rows.forEach((school) => {
@@ -677,9 +744,17 @@ export default function CategoryListing({
               <p className="at-kicker">{category === "BOARDING_SCHOOL" ? "School discovery, made clearer" : "College discovery, made clearer"}</p>
               <h1>{pageTitle}</h1>
               <p>{pageIntro}</p>
-              <div className="at-listing__read-more">
-                <ReadMore text={readMoreText} title={`About ${pageTitle}`} limit={190} />
-              </div>
+              <ListingGuide
+                placement="hero"
+                tone="light"
+                title={pageTitle}
+                subject={institutionLabel}
+                place={locationSummary || "India"}
+                board={boardName}
+                article={seoGuide?.body}
+                faqs={seoGuide?.faqs}
+                listingType={category}
+              />
             </div>
             <div className="at-college-directory__hero-image">
               <Image src={pageImage} alt={categoryConfig?.display_name || ""} width={900} height={600} priority unoptimized />
@@ -688,6 +763,33 @@ export default function CategoryListing({
           </div>
         </div>
       </header>
+      {(featuredError || featuredSchools.length > 0 || featuredColleges.length > 0) && (
+        <section className="at-listing__featured at-featured-strip" aria-labelledby="listing-featured-heading">
+          <p className="at-kicker">
+            {category === "BOARDING_SCHOOL" ? "Featured boarding schools" : category === "ENGINEERING_COLLEGE" ? "Featured engineering colleges" : "Featured management colleges"}
+          </p>
+          <h2 id="listing-featured-heading">
+            {category === "BOARDING_SCHOOL" ? "Featured schools" : "Featured colleges"}
+            {locationSummary ? ` in ${locationSummary}` : ""}
+          </h2>
+          {featuredError ? <p role="alert">{featuredError}</p> : (
+            <div className="at-featured-strip__row">
+              {featuredSchools.map((school) => (
+                <Link key={school.school_id} href={schoolListPath(school)}>
+                  <strong>{school.school_name}</strong>
+                  <span>{[school.city_name, school.state_name].filter(Boolean).join(", ")}</span>
+                </Link>
+              ))}
+              {featuredColleges.map((college) => (
+                <Link key={college.college_id} href={collegeProfilePath(college)}>
+                  <strong>{college.college_name}</strong>
+                  <span>{[college.city_name, college.state_name].filter(Boolean).join(", ")}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="at-listing__layout">
         {filtersOpen && (

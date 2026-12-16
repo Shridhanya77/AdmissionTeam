@@ -17,7 +17,7 @@ export default function PlaceDirectory({
   cityId?: string;
   boardId?: string;
   query?: string;
-  contactCategory?: "BOARDING_SCHOOL" | "DAY_SCHOOL";
+  contactCategory?: "BOARDING_SCHOOL";
 }) {
   return (
     <CategoryListing

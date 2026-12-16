@@ -24,7 +24,7 @@ export function configuredSeoSitemapEntries(
 ): MetadataRoute.Sitemap {
   const siteOrigin = new URL(SITE_URL).origin;
   return settings.flatMap((setting) => {
-    if (setting.sitemap_include === false || setting.robots?.toLowerCase().includes("noindex")) {
+    if (setting.is_active === false || setting.sitemap_include === false || setting.robots?.toLowerCase().includes("noindex")) {
       return [];
     }
     const configuredUrl = setting.canonical_url?.trim() || setting.key.trim();
@@ -54,7 +54,6 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     { url: loc(collegeDirectoryPath("MANAGEMENT")), changeFrequency: "daily", priority: 0.85 },
     { url: loc("/states"), changeFrequency: "weekly", priority: 0.7 },
     { url: loc("/cities"), changeFrequency: "weekly", priority: 0.7 },
-    { url: loc(schoolDirectoryPath("day-school")), changeFrequency: "daily", priority: 0.85 },
     { url: loc(schoolDirectoryPath("residential-school")), changeFrequency: "daily", priority: 0.85 },
     { url: loc("/compare"), changeFrequency: "weekly", priority: 0.4 },
     { url: loc("/privacy"), changeFrequency: "yearly", priority: 0.2 },

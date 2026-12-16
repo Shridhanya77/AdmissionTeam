@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 
 export default function ReadMore({
   text,
@@ -12,51 +12,25 @@ export default function ReadMore({
   title?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const trimmed = text.trim();
   const long = trimmed.length > limit;
-  const shown = !long || (open && !isMobile) ? trimmed : `${trimmed.slice(0, limit).trim()}…`;
-
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 700px)");
-    const updateViewport = () => {
-      setIsMobile(media.matches);
-      if (!media.matches) dialogRef.current?.close();
-    };
-    updateViewport();
-    media.addEventListener("change", updateViewport);
-    return () => media.removeEventListener("change", updateViewport);
-  }, []);
+  const shown = !long || open ? trimmed : `${trimmed.slice(0, limit).trim()}…`;
 
   return (
     <div className="read-more">
-      <p>{shown}</p>
+      <p id={titleId}>{shown}</p>
       {long && (
         <button
           type="button"
-          onClick={() => {
-            if (isMobile) {
-              dialogRef.current?.showModal();
-            } else {
-              setOpen((current) => !current);
-            }
-          }}
-          aria-expanded={!isMobile && open}
+          onClick={() => setOpen((current) => !current)}
+          aria-expanded={open}
+          aria-controls={titleId}
+          aria-label={`${open ? "Read less" : "Read more"} about ${title}`}
         >
-          {!isMobile && open ? "Show less" : "Read more"}
+          {open ? "Read less" : "Read more"}
         </button>
       )}
-      <dialog ref={dialogRef} className="read-more__dialog" aria-labelledby={titleId}>
-        <div className="read-more__dialog-header">
-          <h2 id={titleId}>{title}</h2>
-          <button type="button" onClick={() => dialogRef.current?.close()} aria-label="Close school overview">
-            Close
-          </button>
-        </div>
-        <p>{trimmed}</p>
-      </dialog>
     </div>
   );
 }

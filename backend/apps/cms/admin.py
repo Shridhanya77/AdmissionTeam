@@ -207,8 +207,10 @@ class SEOSettingsAdminForm(forms.ModelForm):
 @admin.register(SEOSettings)
 class SEOSettingsAdmin(SuperAdminOnlyAdmin):
     form = SEOSettingsAdminForm
-    list_display = ("key", "institution_category", "listing_type", "title", "robots", "sitemap_include")
-    list_filter = ("institution_category", "listing_type", "country", "state", "city", "robots", "sitemap_include")
+    list_display = ("key", "institution_category", "listing_type", "title", "is_active", "robots", "sitemap_include")
+    list_filter = ("is_active", "institution_category", "listing_type", "country", "state", "city", "robots", "sitemap_include")
+    readonly_fields = ("default_heading", "default_intro", "default_read_more")
+    actions = ("restore_default_copy",)
     search_fields = (
         "key",
         "title",
@@ -221,7 +223,26 @@ class SEOSettingsAdmin(SuperAdminOnlyAdmin):
     )
     autocomplete_fields = ("country", "state", "city", "location", "board", "academic_year")
     fieldsets = (
-        ("Page", {"fields": ("key", "page")}),
+        ("Page", {"fields": ("key", "page", "is_active")}),
+        (
+            "Landing copy",
+            {
+                "fields": (
+                    "heading",
+                    "intro",
+                    "read_more",
+                    "faqs",
+                    "default_heading",
+                    "default_intro",
+                    "default_read_more",
+                ),
+                "description": (
+                    "Heading, introduction, and Read More are shown on the public page. "
+                    "The default fields are the original system copy. Use the action "
+                    "“Restore default landing copy” to put that copy back."
+                ),
+            },
+        ),
         (
             "Directory category and filters",
             {
@@ -286,6 +307,14 @@ class SEOSettingsAdmin(SuperAdminOnlyAdmin):
                 "/colleges/engineering/filter/affiliation/example-university/."
             )
         return field
+
+    @admin.action(description="Restore default landing copy")
+    def restore_default_copy(self, request, queryset):
+        restored = 0
+        for setting in queryset:
+            setting.restore_default_copy()
+            restored += 1
+        self.message_user(request, f"Restored default copy on {restored} landing page(s).")
 
 
 @admin.register(MediaAsset)

@@ -25,7 +25,7 @@ import { listingCopy, pageMetadata } from "@/lib/seo";
 import { boardListingPath, indiaRegionBoardListingPath, indiaRegionListingPath, schoolCityDirectoryPath, schoolDirectoryPath, schoolSearchPath, schoolStateDirectoryPath, withCategorySegment } from "@/lib/school-urls";
 import { collegeCityPath, collegeDirectoryPath, collegeProfilePath, collegeSectionPath } from "@/lib/college-urls";
 import { isSchoolSectionId, schoolSectionPath, schoolSectionSeo } from "@/lib/school-sections";
-import { breadcrumbJsonLd } from "@/lib/structured-data";
+import { breadcrumbJsonLd, faqJsonLd } from "@/lib/structured-data";
 import JsonLd from "@/components/JsonLd";
 import { indiaRegionBySlug } from "@/lib/india-regions";
 import { publicSchoolImageUrl } from "@/lib/school-media";
@@ -963,6 +963,26 @@ async function generateFallbackMetadata({ params, searchParams }: Props): Promis
   }
 }
 
+function landingGuide(setting: {
+  heading?: string;
+  title?: string;
+  intro?: string;
+  read_more?: string;
+  faqs?: { question?: string; answer?: string }[];
+}) {
+  const faqs = (setting.faqs ?? []).flatMap((item) => {
+    const question = item.question?.trim();
+    const answer = item.answer?.trim();
+    return question && answer ? [{ question, answer }] : [];
+  });
+  return {
+    heading: setting.heading || setting.title || "",
+    intro: setting.intro || "",
+    body: setting.read_more || "",
+    faqs,
+  };
+}
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const segments = props.params.segments ?? [];
   const path = segments.length ? `/${segments.join("/")}` : "/";
@@ -972,6 +992,12 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function LocationRoute({ params, searchParams }: Props) {
   const segments = params.segments ?? [];
+  if (segments.some((segment) => ["day-school", "day-schools", "day_schools"].includes(segment.toLowerCase()))) {
+    const next = segments.map((segment) => (
+      ["day-school", "day-schools", "day_schools"].includes(segment.toLowerCase()) ? "boarding-schools" : segment
+    ));
+    redirect(`/${next.join("/")}/`);
+  }
   const requestedPath = `/${segments.join("/")}`;
   const redirectTarget = await getPublicRedirect(requestedPath);
   if (redirectTarget && redirectTarget !== requestedPath && redirectTarget !== `${requestedPath}/`) {
@@ -979,13 +1005,21 @@ export default async function LocationRoute({ params, searchParams }: Props) {
   }
   const seoLanding = await getPublicCmsSeo(requestedPath);
   if (seoLanding?.listing_type === "BOARDING_SCHOOL") {
-    const title = seoLanding.title || "Boarding schools in India";
+    const title = seoLanding.heading || seoLanding.title || "Boarding schools in India";
+    const guide = landingGuide(seoLanding);
+    const breadcrumbs = [
+      { name: "Home", url: "/" },
+      { name: title, url: requestedPath },
+    ];
     return (
       <Suspense fallback={<main className="at-listing"><p className="at-note">Loading published schools…</p></main>}>
+        <JsonLd data={breadcrumbJsonLd(breadcrumbs)} />
+        {guide.faqs.length > 0 && <JsonLd data={faqJsonLd(guide.faqs)} />}
         <CategoryListing
           category="BOARDING_SCHOOL"
           title={title}
-          intro={seoLanding.description || `Explore ${title.toLowerCase()} and compare verified school profiles.`}
+          intro={seoLanding.intro || seoLanding.description || `Explore ${title.toLowerCase()} and compare verified school profiles.`}
+          seoGuide={guide}
           emptyLabel={`No schools match ${title.toLowerCase()}.`}
           image="/branding/category-boarding.jpg"
           filters={{ gender: true, board: true, classes: true, boarding: true, fees: true }}
@@ -1008,62 +1042,28 @@ export default async function LocationRoute({ params, searchParams }: Props) {
     );
   }
   if (
-    seoLanding?.listing_type === "DAY_SCHOOL"
-    || seoLanding?.listing_type === "DAY_BOARDING_SCHOOL"
-  ) {
-    const isDayBoarding = seoLanding.listing_type === "DAY_BOARDING_SCHOOL";
-    const dayBoardingTypes = isDayBoarding
-      ? await resolveTypes("day-boarding-school")
-      : [];
-    const title = seoLanding.title || (
-      isDayBoarding ? "Day boarding schools in India" : "Day schools in India"
-    );
-    const breadcrumbs = [
-      { name: "Home", url: "/" },
-      { name: title, url: requestedPath },
-    ];
-    return (
-      <Suspense fallback={<main className="at-listing"><p className="at-note">Loading published schools…</p></main>}>
-        <SchoolDiscovery
-          initialFilter={{
-            homeCategory: isDayBoarding ? "residential-school" : "day-school",
-            ...(isDayBoarding
-              ? { schoolTypes: dayBoardingTypes.map((type) => type.school_type_id) }
-              : {}),
-            ...(seoLanding.board ? { boardIds: [seoLanding.board] } : {}),
-            ...(seoLanding.country ? { country: seoLanding.country } : {}),
-            ...(seoLanding.state ? { state: seoLanding.state } : {}),
-            ...(seoLanding.city ? { city: seoLanding.city } : {}),
-            ...(seoLanding.location ? { location: seoLanding.location } : {}),
-            ...(seoLanding.gender ? { gender: seoLanding.gender } : {}),
-            ...(seoLanding.institution_name ? { search: seoLanding.institution_name } : {}),
-            ...(seoLanding.min_fee != null ? { minFee: String(seoLanding.min_fee) } : {}),
-            ...(seoLanding.max_fee != null ? { maxFee: String(seoLanding.max_fee) } : {}),
-            ...(seoLanding.academic_year_code
-              ? { academicYearCode: seoLanding.academic_year_code }
-              : {}),
-            ...(seoLanding.listing_ordering
-              ? { ordering: seoLanding.listing_ordering }
-              : {}),
-          }}
-          breadcrumbs={breadcrumbs}
-        />
-      </Suspense>
-    );
-  }
-  if (
     seoLanding?.listing_type === "ENGINEERING_COLLEGE"
     || seoLanding?.listing_type === "MANAGEMENT_COLLEGE"
   ) {
     const category = seoLanding.listing_type === "ENGINEERING_COLLEGE"
       ? "ENGINEERING"
       : "MANAGEMENT";
-    const title = seoLanding.title || `${category === "ENGINEERING" ? "Engineering" : "Management"} colleges in India`;
+    const title = seoLanding.heading || seoLanding.title || `${category === "ENGINEERING" ? "Engineering" : "Management"} colleges in India`;
+    const guide = landingGuide(seoLanding);
+    const breadcrumbs = [
+      { name: "Home", url: "/" },
+      { name: "Colleges", url: "/colleges/" },
+      { name: title, url: requestedPath },
+    ];
     return (
+      <>
+      <JsonLd data={breadcrumbJsonLd(breadcrumbs)} />
+      {guide.faqs.length > 0 && <JsonLd data={faqJsonLd(guide.faqs)} />}
       <CollegeDirectory
         category={category}
         title={title}
-        intro={seoLanding.description || `Explore ${title.toLowerCase()} and compare verified college profiles.`}
+        intro={seoLanding.intro || seoLanding.description || `Explore ${title.toLowerCase()} and compare verified college profiles.`}
+        seoGuide={guide}
         emptyLabel={`No colleges match ${title.toLowerCase()}.`}
         image={category === "ENGINEERING" ? "/branding/category-engineering.jpg" : "/branding/category-management.jpg"}
         initialFilters={{
@@ -1087,6 +1087,7 @@ export default async function LocationRoute({ params, searchParams }: Props) {
         }}
         preservePath
       />
+      </>
     );
   }
   const enquiryRoute = segments[segments.length - 1]?.toLowerCase() === "enquiry";
@@ -1692,7 +1693,7 @@ export default async function LocationRoute({ params, searchParams }: Props) {
           <PlaceDirectory
             title={category === "day-school" ? "Day schools in India" : "Boarding schools in India"}
             intro="Explore verified boarding schools published on AdmissionTeam."
-            contactCategory={category === "day-school" ? "DAY_SCHOOL" : "BOARDING_SCHOOL"}
+            contactCategory="BOARDING_SCHOOL"
           />
         </Suspense>
       </>

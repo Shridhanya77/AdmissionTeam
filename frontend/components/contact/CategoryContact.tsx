@@ -26,6 +26,10 @@ export function CategoryContactProvider({ children }: { children: React.ReactNod
   );
 }
 
+export function useActivePageCategory() {
+  return useContext(CategoryContactContext).category;
+}
+
 export function usePageCategory(category: ContactCategory | null) {
   const { setCategory } = useContext(CategoryContactContext);
   useEffect(() => {

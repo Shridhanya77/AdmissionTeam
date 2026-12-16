@@ -49,6 +49,7 @@ import type { LocationCategory } from "@/lib/location-preferences";
 import SchoolFaqList from "@/components/SchoolFaqList";
 import HomepageBanners from "@/components/home/HomepageBanners";
 import { useCmsText, useSectionEnabled } from "@/components/contact/CategoryContact";
+import ReadMore from "@/components/ReadMore";
 import { useCmsConfig } from "@/components/CmsConfigProvider";
 import type { CmsSectionStyle } from "@/lib/cms";
 
@@ -142,6 +143,7 @@ export default function AdmissionHome() {
   const showCounselling = useSectionEnabled("homepage-counselling");
   const showReviews = useSectionEnabled("homepage-reviews");
   const showFaqs = useSectionEnabled("homepage-faqs");
+  const showGuide = useSectionEnabled("homepage-guide");
   const [locationPickerOpen, setLocationPickerOpen] = useState(false);
   const [locationCategory, setLocationCategory] = useState<LocationCategory>("BOARDING_SCHOOL");
   const openLocationPicker = (category: LocationCategory) => {
@@ -175,8 +177,29 @@ export default function AdmissionHome() {
         </div>
       </section>}
       {showReviews && <ReviewStrip />}
+      {showGuide && <HomeSeoGuide />}
       {showFaqs && <ManagedHomeFAQs />}
     </main>
+  );
+}
+
+function HomeSeoGuide() {
+  const heading = useCmsText("homepage-seo-heading", "How to use AdmissionTeam");
+  const intro = useCmsText(
+    "homepage-seo-intro",
+    "AdmissionTeam helps families compare published boarding schools, engineering colleges, and management colleges.",
+  );
+  const body = useCmsText(
+    "homepage-seo-body",
+    "Start with a category, then narrow by state, city, board, or course. Each listing shows institutions that have a published profile.",
+  );
+  return (
+    <section className="at-seo-guide" aria-labelledby="home-seo-guide-heading">
+      <p className="at-kicker">Guide</p>
+      <h2 id="home-seo-guide-heading">{heading}</h2>
+      <p>{intro}</p>
+      <ReadMore text={body} title={heading} limit={220} />
+    </section>
   );
 }
 

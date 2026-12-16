@@ -30,7 +30,8 @@ import {
   schoolTypeLabel,
   toSeoSlug,
 } from "@/lib/seo-slugs";
-import { boardListingPath, placeListingPath } from "@/lib/school-urls";
+import { boardListingPath, placeListingPath, schoolSearchPath } from "@/lib/school-urls";
+import ProfileSuggestions from "@/components/ProfileSuggestions";
 import { schoolProfileFaqs } from "@/lib/school-faqs";
 import { faqJsonLd, schoolJsonLd } from "@/lib/structured-data";
 import SchoolFaqList from "./SchoolFaqList";
@@ -121,33 +122,41 @@ async function loadNearbySchools(
   const board = selectedBoard ?? (
     school.boards_detail.length === 1 ? school.boards_detail[0] : null
   );
+  const primaryType = school.school_types_detail[0];
+  const family = primaryType && homeSchoolCategory(primaryType.type_code, primaryType.slug, primaryType.type_name) === "day-school"
+    ? "day schools"
+    : "boarding schools";
+  const sameType = school.school_types_detail.length
+    ? { school_type: school.school_types_detail.map((type) => type.school_type_id) }
+    : {};
+  const sameFamily = family === "boarding schools" ? { institution_category: "BOARDING_SCHOOL" as const } : {};
   const cityTier = {
-    label: `Other schools in ${school.city_detail.city_name}`,
-    filters: { city: school.city_detail.city_id },
+    label: `Similar ${family} in ${school.city_detail.city_name}`,
+    filters: { city: school.city_detail.city_id, ...sameType, ...sameFamily },
   };
   const stateTier = {
-    label: `Other schools in ${school.state_detail.state_name}`,
-    filters: { state: school.state_detail.state_id },
+    label: `Similar ${family} in ${school.state_detail.state_name}`,
+    filters: { state: school.state_detail.state_id, ...sameType, ...sameFamily },
   };
   const boardTiers: { label: string; filters: SchoolFilters }[] = board
     ? school.boards_detail.length > 1
       ? [
           {
-            label: `Other ${board.board_name} schools in ${school.city_detail.city_name}`,
-            filters: { city: school.city_detail.city_id, board: board.board_id },
+            label: `Similar ${board.board_name} ${family} in ${school.city_detail.city_name}`,
+            filters: { city: school.city_detail.city_id, board: board.board_id, ...sameType, ...sameFamily },
           },
           {
-            label: `Other ${board.board_name} schools in ${school.state_detail.state_name}`,
-            filters: { state: school.state_detail.state_id, board: board.board_id },
+            label: `Similar ${board.board_name} ${family} in ${school.state_detail.state_name}`,
+            filters: { state: school.state_detail.state_id, board: board.board_id, ...sameType, ...sameFamily },
           },
           {
-            label: `Other ${board.board_name} schools`,
-            filters: { board: board.board_id },
+            label: `Similar ${board.board_name} ${family}`,
+            filters: { board: board.board_id, ...sameType, ...sameFamily },
           },
         ]
       : [{
-          label: `Other ${board.board_name} schools`,
-          filters: { board: board.board_id },
+          label: `Similar ${board.board_name} ${family}`,
+          filters: { board: board.board_id, ...sameType, ...sameFamily },
         }]
     : [];
   const tiers = school.boards_detail.length > 1 && board
@@ -178,10 +187,13 @@ async function loadPopularRecommendations(
   selectedBoard?: BoardListItem | null,
 ): Promise<SchoolListItem[]> {
   const schoolTypeIds = school.school_types_detail.map((type) => type.school_type_id);
+  const primaryType = school.school_types_detail[0];
+  const boardingFamily = !primaryType || homeSchoolCategory(primaryType.type_code, primaryType.slug, primaryType.type_name) !== "day-school";
   const filters: SchoolFilters = {
     city: school.city_detail.city_id,
     page_size: 6,
     ...(schoolTypeIds.length ? { school_type: schoolTypeIds } : {}),
+    ...(boardingFamily ? { institution_category: "BOARDING_SCHOOL" } : {}),
     ...(selectedBoard ? { board: selectedBoard.board_id } : {}),
   };
 
@@ -773,8 +785,10 @@ export default async function SchoolProfile({
               <section className="school-detail-recommendations" aria-labelledby="school-detail-recommendations-heading">
                 <div className="school-detail-recommendations__heading">
                   <span className="school-detail-recommendations__eyebrow">POPULAR IN {cityName}</span>
-                  <h2 id="school-detail-recommendations-heading">Families also explore</h2>
-                  <p>Popular schools, with verified family reviews where available.</p>
+                  <h2 id="school-detail-recommendations-heading">
+                    {homeCategory === "day-school" ? "Popular day schools" : "Popular boarding schools"}
+                  </h2>
+                  <p>Popular {homeCategory === "day-school" ? "day schools" : "boarding schools"} in {cityName}, with published reviews where available.</p>
                 </div>
                 <div className="school-detail-recommendations__list">
                   {recommendedSchools.map((item) => {
@@ -833,6 +847,21 @@ export default async function SchoolProfile({
           </p>
         )}
         <SchoolFaqList schoolName={school.school_name} city={cityName} items={profileFaqs} />
+        <ProfileSuggestions
+          eyebrow={homeCategory === "day-school" ? "Day schools" : "Boarding schools"}
+          title={homeCategory === "day-school" ? "Similar day schools" : "Popular boarding schools"}
+          kind="school"
+          excludeId={school.school_id}
+          schoolFilters={{
+            city: school.city_detail.city_id,
+            ...(school.school_types_detail.length
+              ? { school_type: school.school_types_detail.map((type) => type.school_type_id) }
+              : {}),
+            ...(homeCategory === "day-school" ? {} : { institution_category: "BOARDING_SCHOOL" }),
+            page_size: 6,
+          }}
+          searchHref={schoolSearchPath}
+        />
 
         {nearbySchools && (
           <>
@@ -841,8 +870,10 @@ export default async function SchoolProfile({
               <div className="detail-panel__heading">
                 <span className="detail-panel__icon"><Star size={18} /></span>
                 <div>
-                  <h2 id="school-profile-featured-heading">Featured schools nearby</h2>
-                  <p>Explore featured schools around {cityName}.</p>
+                  <h2 id="school-profile-featured-heading">
+                    Featured {homeCategory === "day-school" ? "day schools" : "boarding schools"} nearby
+                  </h2>
+                  <p>Featured {homeCategory === "day-school" ? "day schools" : "boarding schools"} around {cityName}.</p>
                 </div>
               </div>
               <FeaturedSchoolCards schools={nearbyFeaturedSchools} />

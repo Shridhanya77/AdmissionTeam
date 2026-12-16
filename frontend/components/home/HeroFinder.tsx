@@ -79,12 +79,9 @@ function LocationCombobox({
 }
 
 const homeCategories: { id: HomeSchoolCategory; label: string }[] = [
-  { id: "day-school", label: "Day Schools" },
   { id: "residential-school", label: "Boarding Schools" },
 ];
-// Explore Schools groups day boarding with the Boarding Schools family.
 const schoolTypeCategories: { id: SchoolTypeCategory; label: string }[] = [
-  { id: "day-school", label: "Day School" },
   { id: "boarding-school", label: "Boarding School" },
 ];
 
@@ -276,7 +273,7 @@ export default function HeroFinder({ value, schoolTypes, locationMessage, locati
     </fieldset>
     {!activeCategory ? (
       <p className="finder-instruction" role="status">
-        Choose Day Schools or Boarding Schools to continue to location selection.
+        Choose Boarding Schools to continue to location selection.
       </p>
     ) : <fieldset className="finder-group finder-group--location">
       <legend><span>02</span> Select a location</legend>

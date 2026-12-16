@@ -1,6 +1,6 @@
 import { homeSchoolCategory } from "@/lib/seo-slugs";
 
-export type ContactCategory = "BOARDING_SCHOOL" | "DAY_SCHOOL" | "ENGINEERING_COLLEGE" | "MANAGEMENT_COLLEGE";
+export type ContactCategory = "BOARDING_SCHOOL" | "ENGINEERING_COLLEGE" | "MANAGEMENT_COLLEGE";
 
 export function contactCategoryForSchool(school: {
   institution_category?: string | null;
@@ -13,7 +13,6 @@ export function contactCategoryForSchool(school: {
   const families = types.map((type) => homeSchoolCategory(type.type_code, type.slug ?? "", type.type_name ?? ""));
   const hasDay = families.includes("day-school");
   const hasBoarding = families.includes("residential-school");
-  if (hasDay && !hasBoarding) return "DAY_SCHOOL";
-  if (school.institution_category === "BOARDING_SCHOOL" || hasBoarding) return "BOARDING_SCHOOL";
+  if (school.institution_category === "BOARDING_SCHOOL" || hasBoarding || hasDay) return "BOARDING_SCHOOL";
   return null;
 }

@@ -44,6 +44,33 @@ type SpotlightInstitution = {
   unoptimizedImage: boolean;
 };
 
+function spotlightTitle(scope: FeaturedSpotlightScope) {
+  if (scope.mode === "colleges") {
+    if (scope.category === "ENGINEERING") return "Featured engineering colleges";
+    if (scope.category === "MANAGEMENT") return "Featured management colleges";
+    return "Featured colleges";
+  }
+  if (scope.mode === "schools") {
+    if (scope.family === "day") return "Featured day schools";
+    if (scope.family === "boarding") return "Featured boarding schools";
+    return "Featured schools";
+  }
+  return "Featured institutions";
+}
+
+function spotlightHref(scope: FeaturedSpotlightScope) {
+  if (scope.mode === "colleges") {
+    if (scope.category === "all") return "/colleges/";
+    return collegeDirectoryPath(scope.category);
+  }
+  if (scope.mode === "schools") {
+    if (scope.family === "day") return schoolDirectoryPath("day-school");
+    if (scope.family === "boarding") return schoolDirectoryPath("residential-school");
+    return schoolDirectoryPath();
+  }
+  return schoolDirectoryPath();
+}
+
 function collegeSpotlightPath(college: CollegeListItem): string {
   return collegeProfilePath(college);
 }
@@ -166,66 +193,91 @@ function ExploreByStream() {
   );
 }
 
-function FeaturedSpotlight() {
+export type FeaturedSpotlightScope =
+  | { mode: "schools"; family: "boarding" | "day" | "all" }
+  | { mode: "colleges"; category: "ENGINEERING" | "MANAGEMENT" | "all" }
+  | { mode: "mixed" };
+
+function FeaturedSpotlight({ scope }: { scope: FeaturedSpotlightScope }) {
   const [items, setItems] = useState<SpotlightInstitution[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const scopeKey = scope.mode === "schools"
+    ? `schools:${scope.family}`
+    : scope.mode === "colleges"
+      ? `colleges:${scope.category}`
+      : "mixed";
+
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      schools.list({
-        institution_category: "BOARDING_SCHOOL",
-        status: true,
-        page_size: 3,
-        ordering: "-is_featured",
-      }),
-      colleges.list({ category: "MANAGEMENT", page_size: 3, ordering: "-average_rating" }),
-      colleges.list({ category: "ENGINEERING", page_size: 3, ordering: "-average_rating" }),
-    ])
-      .then(([boarding, management, engineering]) => {
+    setLoading(true);
+    setError(null);
+    const schoolCard = (school: SchoolListItem): SpotlightInstitution => ({
+      id: `school:${school.school_id}`,
+      name: school.school_name,
+      href: schoolListPath(school),
+      cover: schoolCoverImageUrl(school),
+      city: school.city_name,
+      state: school.state_name,
+      category: school.institution_category_display || (scope.mode === "schools" && scope.family === "day" ? "Day school" : "Boarding school"),
+      rating: Number(school.average_rating) > 0 ? Number(school.average_rating) : null,
+      reviewCount: school.review_count,
+      featured: school.is_featured,
+      unoptimizedImage: false,
+    });
+    const collegeCard = (college: CollegeListItem): SpotlightInstitution => ({
+      id: `college:${college.college_id}`,
+      name: college.college_name,
+      href: collegeSpotlightPath(college),
+      cover: college.cover_image_url || college.logo_url,
+      city: college.city_name,
+      state: college.state_name,
+      category: college.categories.includes("ENGINEERING") ? "Engineering" : "Management",
+      rating: Number(college.average_rating) > 0 ? Number(college.average_rating) : null,
+      reviewCount: college.review_count,
+      featured: Boolean(college.is_featured),
+      unoptimizedImage: true,
+    });
+    const loadSchools = (family: "boarding" | "day" | "all") => schools.list({
+      status: true,
+      is_featured: true,
+      page_size: 6,
+      ordering: "-is_featured",
+      ...(family === "boarding" ? { institution_category: "BOARDING_SCHOOL", home_category: "residential-school" } : {}),
+      ...(family === "day" ? { home_category: "day-school" } : {}),
+    });
+    const loadColleges = (category: "ENGINEERING" | "MANAGEMENT") => colleges.list({
+      category,
+      is_featured: true,
+      page_size: 6,
+      ordering: "-average_rating",
+    });
+    const request = scope.mode === "schools"
+      ? loadSchools(scope.family).then((page) => page.results.filter((school) => school.is_featured).map(schoolCard))
+      : scope.mode === "colleges"
+        ? Promise.all(
+          (scope.category === "all" ? ["ENGINEERING", "MANAGEMENT"] as const : [scope.category])
+            .map((category) => loadColleges(category)),
+        ).then((pages) => pages.flatMap((page, index) => {
+          const categories = scope.category === "all" ? ["ENGINEERING", "MANAGEMENT"] as const : [scope.category];
+          const category = categories[index];
+          return page.results
+            .filter((college) => college.is_featured && category && college.categories.includes(category))
+            .map(collegeCard);
+        }))
+        : Promise.all([
+          loadSchools("boarding"),
+          loadColleges("MANAGEMENT"),
+          loadColleges("ENGINEERING"),
+        ]).then(([boarding, management, engineering]) => [
+          ...boarding.results.filter((school) => school.is_featured).map(schoolCard),
+          ...management.results.filter((college) => college.is_featured && college.categories.includes("MANAGEMENT")).map(collegeCard),
+          ...engineering.results.filter((college) => college.is_featured && college.categories.includes("ENGINEERING")).map(collegeCard),
+        ]);
+    request
+      .then((merged) => {
         if (cancelled) return;
-        const merged: SpotlightInstitution[] = [
-          ...boarding.results.map((school: SchoolListItem) => ({
-            id: `school:${school.school_id}`,
-            name: school.school_name,
-            href: schoolListPath(school),
-            cover: schoolCoverImageUrl(school),
-            city: school.city_name,
-            state: school.state_name,
-            category: school.institution_category_display || "Boarding school",
-            rating: Number(school.average_rating) > 0 ? Number(school.average_rating) : null,
-            reviewCount: school.review_count,
-            featured: school.is_featured,
-            unoptimizedImage: false,
-          })),
-          ...management.results.map((college: CollegeListItem) => ({
-            id: `college:${college.college_id}`,
-            name: college.college_name,
-            href: collegeSpotlightPath(college),
-            cover: college.cover_image_url || college.logo_url,
-            city: college.city_name,
-            state: college.state_name,
-            category: college.categories.includes("MANAGEMENT") ? "Management" : "Engineering",
-            rating: Number(college.average_rating) > 0 ? Number(college.average_rating) : null,
-            reviewCount: college.review_count,
-            featured: false,
-            unoptimizedImage: true,
-          })),
-          ...engineering.results.map((college: CollegeListItem) => ({
-            id: `college:${college.college_id}`,
-            name: college.college_name,
-            href: collegeSpotlightPath(college),
-            cover: college.cover_image_url || college.logo_url,
-            city: college.city_name,
-            state: college.state_name,
-            category: college.categories.includes("ENGINEERING") ? "Engineering" : "Management",
-            rating: Number(college.average_rating) > 0 ? Number(college.average_rating) : null,
-            reviewCount: college.review_count,
-            featured: false,
-            unoptimizedImage: true,
-          })),
-        ];
         const unique = new Map<string, SpotlightInstitution>();
         merged.forEach((institution) => unique.set(institution.id, institution));
         setItems([...unique.values()].slice(0, 6));
@@ -240,7 +292,7 @@ function FeaturedSpotlight() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [scopeKey]);
 
   return (
     <section className="ed-featured-wrap" aria-labelledby="featured-institutions">
@@ -248,9 +300,9 @@ function FeaturedSpotlight() {
         <header className="ed-featured__header">
           <div>
             <p className="ed-featured__eyebrow"><Award size={14} aria-hidden /> Spotlight</p>
-            <h2 id="featured-institutions">Featured institutions</h2>
+            <h2 id="featured-institutions">{spotlightTitle(scope)}</h2>
           </div>
-          <Link className="ed-featured__all" href={schoolDirectoryPath()}>
+          <Link className="ed-featured__all" href={spotlightHref(scope)}>
             View all <ArrowRight size={15} aria-hidden />
           </Link>
         </header>
@@ -336,15 +388,17 @@ export default function DiscoverySections({
   showNewsletter = true,
   showFeatured = true,
   showStreams = false,
+  featuredScope = { mode: "mixed" },
 }: {
   showNewsletter?: boolean;
   showFeatured?: boolean;
   showStreams?: boolean;
+  featuredScope?: FeaturedSpotlightScope;
 }) {
   return (
     <div className="ed-discovery-sections">
       {showStreams && <ExploreByStream />}
-      {showFeatured && <FeaturedSpotlight />}
+      {showFeatured && <FeaturedSpotlight scope={featuredScope} />}
       {showNewsletter && <BlogNewsletter variant="spotlight" />}
     </div>
   );

@@ -6,18 +6,18 @@ import ProfileCardActions from "@/components/category/ProfileCardActions";
 import { SchoolEnquiryButton } from "@/components/SchoolProfileActions";
 import SchoolEnquiryProvider from "@/components/SchoolEnquiryDialog";
 import { reviews, schools, type SchoolDetail, type SchoolListItem } from "@/lib/api";
-import { placeListingPath, schoolListPath } from "@/lib/school-urls";
+import { placeListingPath, schoolCityDirectoryPath, schoolListPath, schoolSearchPath } from "@/lib/school-urls";
 import { buildProfileGalleryPhotos } from "@/lib/profile-media";
 import { isLogoSchoolMedia, publicSchoolImageUrl, schoolCoverImageUrl } from "@/lib/school-media";
 import ReadMore from "@/components/ReadMore";
 import SchoolFeesAndGrades from "@/components/SchoolFeesAndGrades";
 import { publicBrandText } from "@/lib/site";
 import { collegeDirectoryPath } from "@/lib/college-urls";
-import { schoolCityDirectoryPath } from "@/lib/school-urls";
 import InstitutionProfileFAQs from "@/components/category/InstitutionProfileFAQs";
 import ProfileSectionSidebar from "@/components/category/ProfileSectionSidebar";
 import DirectoryMapPreview from "@/components/category/DirectoryMapPreview";
 import ManagedCmsText from "@/components/contact/ManagedCmsText";
+import ProfileSuggestions from "@/components/ProfileSuggestions";
 import SchoolClaimAction from "@/components/SchoolClaimAction";
 
 type Fact = { label: string; value: string };
@@ -72,6 +72,7 @@ export default async function CategoryInstitutionProfile({
 }) {
   const category = school.institution_category;
   const isBoardingSchool = category === "BOARDING_SCHOOL";
+  const contactDetailsVisible = school.contact_details_visible === true;
   const categoryLabel = school.institution_category_display || "Institution";
   const schoolImage = publicSchoolImageUrl(school.school_logo_url);
   const placeFilters = {
@@ -120,11 +121,15 @@ export default async function CategoryInstitutionProfile({
     try {
       const page = await schools.list({
         institution_category: category,
-        state: school.state,
-        ordering: "school_name",
+        ...(school.city ? { city: school.city } : { state: school.state }),
+        ...(school.school_type ? { school_type: [school.school_type] } : {}),
+        ordering: "-review_count",
         page_size: 6,
       });
-      similar = page.results.filter((item) => item.school_id !== school.school_id).slice(0, 4);
+      similar = page.results
+        .filter((item) => item.school_id !== school.school_id)
+        .filter((item) => !item.institution_category || item.institution_category === category)
+        .slice(0, 4);
     } catch {
       similar = [];
     }
@@ -507,6 +512,16 @@ export default async function CategoryInstitutionProfile({
               boardId={school.board ?? undefined}
               schoolTypeId={school.school_type ?? undefined}
             />
+            <ProfileSuggestions
+              eyebrow={category === "BOARDING_SCHOOL" ? "Boarding schools" : category === "ENGINEERING_COLLEGE" ? "Engineering colleges" : "Management colleges"}
+              title={category === "BOARDING_SCHOOL" ? "Similar boarding schools" : category === "ENGINEERING_COLLEGE" ? "Popular engineering colleges" : "Similar management colleges"}
+              kind="school"
+              excludeId={school.school_id}
+              loadMatches={false}
+              searchHref={category === "BOARDING_SCHOOL"
+                ? schoolSearchPath
+                : (term) => `${collegeDirectoryPath(category === "ENGINEERING_COLLEGE" ? "ENGINEERING" : "MANAGEMENT")}?search=${encodeURIComponent(term)}`}
+            />
             <section className="at-dossier__section" id="similar">
               <ManagedCmsText fieldKey="detail-related-heading" fallback="Similar institutions to {name}" name={school.school_name} as="h2" />
               {similar.length === 0 ? <p className="at-dossier__missing">{NOT_AVAILABLE}</p> : (
@@ -526,11 +541,11 @@ export default async function CategoryInstitutionProfile({
             <ul className="at-dossier__contact">
               {(place || !isBoardingSchool) && <li>{place || NOT_AVAILABLE}</li>}
               {(school.address || !isBoardingSchool) && <li>{school.address || NOT_AVAILABLE}</li>}
-              {(school.phone || !isBoardingSchool) && (
-                <li>{school.phone ? <a href={`tel:${school.phone}`}>{school.phone}</a> : NOT_AVAILABLE}</li>
+              {contactDetailsVisible && school.phone && (
+                <li><a href={`tel:${school.phone}`}>{school.phone}</a></li>
               )}
-              {(school.email || !isBoardingSchool) && (
-                <li>{school.email ? <a href={`mailto:${school.email}`}>{school.email}</a> : NOT_AVAILABLE}</li>
+              {contactDetailsVisible && school.email && (
+                <li><a href={`mailto:${school.email}`}>{school.email}</a></li>
               )}
               {(school.website || !isBoardingSchool) && (
                 <li>

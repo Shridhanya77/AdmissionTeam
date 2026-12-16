@@ -18,7 +18,6 @@ export type SchoolTypePickerRequest = {
 };
 
 const OPTIONS: { category: HomeSchoolCategory; title: string }[] = [
-  { category: "day-school", title: "Day Schools" },
   { category: "residential-school", title: "Boarding Schools" },
 ];
 

@@ -40,6 +40,7 @@ import SchoolReviews from "@/components/SchoolReviews";
 import SchoolFaqList from "@/components/SchoolFaqList";
 import JsonLd from "@/components/JsonLd";
 import { collegeDirectoryPath, collegeProfilePath } from "@/lib/college-urls";
+import ProfileSuggestions from "@/components/ProfileSuggestions";
 import { usePageCategory } from "@/components/contact/CategoryContact";
 import ManagedCmsText from "@/components/contact/ManagedCmsText";
 import { collegeJsonLd } from "@/lib/structured-data";
@@ -435,8 +436,8 @@ function CollegeContactCard({
       <dl className="at-college__contact-list">
         {location && <div><dt><MapPin size={16} aria-hidden="true" />Location</dt><dd>{location}</dd></div>}
         {college.address && <div><dt>Address</dt><dd>{college.address}</dd></div>}
-        {college.phone && <div><dt><Phone size={16} aria-hidden="true" />Phone</dt><dd><a href={`tel:${college.phone.replace(/[^\d+]/g, "")}`}>{college.phone}</a></dd></div>}
-        {college.email && <div><dt>Email</dt><dd><a href={`mailto:${college.email}`}>{college.email}</a></dd></div>}
+        {college.contact_details_visible === true && college.phone && <div><dt><Phone size={16} aria-hidden="true" />Phone</dt><dd><a href={`tel:${college.phone.replace(/[^\d+]/g, "")}`}>{college.phone}</a></dd></div>}
+        {college.contact_details_visible === true && college.email && <div><dt>Email</dt><dd><a href={`mailto:${college.email}`}>{college.email}</a></dd></div>}
         {websiteUrl && <div><dt>Website</dt><dd><a href={websiteUrl} target="_blank" rel="noreferrer">{college.website.replace(/^https?:\/\//i, "")}</a></dd></div>}
       </dl>
       <DirectoryMapPreview
@@ -697,9 +698,8 @@ function splitCriteriaSentences(criteria: string[]) {
     });
 }
 
-function AdmissionsSection({ programs, sourceRows, collegeName }: {
+function AdmissionsSection({ programs, collegeName }: {
   programs: CollegeDetail["programs"];
-  sourceRows: CollegeDetail["source_details"];
   collegeName: string;
 }) {
   const sentences = splitCriteriaSentences(programs.map((program) => program.eligibility_criteria).filter(Boolean));
@@ -714,7 +714,7 @@ function AdmissionsSection({ programs, sourceRows, collegeName }: {
   );
   const exams = normalizeEntranceExams(programs.flatMap((program) => program.entrance_exams));
   const cutoffs = programs.flatMap((program) => program.cutoffs);
-  const hasDetails = qualifications.length || selection.length || additional.length || exams.length || cutoffs.length || sourceRows.length;
+  const hasDetails = qualifications.length || selection.length || additional.length || exams.length || cutoffs.length;
 
   return (
     <section className="at-college__section" id="admissions">
@@ -763,12 +763,6 @@ function AdmissionsSection({ programs, sourceRows, collegeName }: {
                 ))}
               </ul>
             </article>
-          )}
-          {sourceRows.length > 0 && (
-            <details className="at-college__source-disclosure at-college__admission-card--wide">
-              <summary>View {uniqueSourceRows(sourceRows).length} source-reported cutoff and admission records</summary>
-              <SourceRecordGroups rows={sourceRows} />
-            </details>
           )}
         </div>
       ) : (
@@ -1136,7 +1130,6 @@ export default function CollegeProfile({
   const programs = dedupeCollegePrograms(college.programs);
   const tables = detailTables(college);
   const sourceFees = sourceFeeRows(tables);
-  const cutoffRows = college.source_details.filter((row) => row.dataset.toLowerCase() === "cutoffs");
   const similarRows = uniqueSourceRows(college.source_details).filter((row) =>
     /similar.?colleges?/i.test(`${row.dataset} ${row.section_name} ${row.field}`),
   );
@@ -1178,10 +1171,20 @@ export default function CollegeProfile({
             <OverviewSection college={college} />
             <CoursesSection programs={programs} collegeName={college.college_name} />
             <FeesSection programs={programs} sourceFees={sourceFees} collegeName={college.college_name} />
-            <AdmissionsSection programs={programs} sourceRows={cutoffRows} collegeName={college.college_name} />
+            <AdmissionsSection programs={programs} collegeName={college.college_name} />
             <PlacementSection placements={college.placements} sourceTables={tables} collegeName={college.college_name} />
             <FacilitySection college={college} />
             <GallerySection photos={photos} collegeName={college.college_name} />
+            <ProfileSuggestions
+              eyebrow={isEngineering ? "Engineering colleges" : "Management colleges"}
+              title={isEngineering ? "Popular engineering colleges" : "Similar management colleges"}
+              kind="college"
+              excludeId={college.college_id}
+              collegeCategory={isEngineering ? "ENGINEERING" : "MANAGEMENT"}
+              collegeCityId={college.city_id}
+              collegeStateId={college.state_id}
+              searchHref={(term) => `${collegeDirectoryPath(isEngineering ? "ENGINEERING" : "MANAGEMENT")}?search=${encodeURIComponent(term)}`}
+            />
             <SimilarColleges rows={similarRows} collegeName={college.college_name} />
             <SchoolFaqList
               schoolName={college.college_name}

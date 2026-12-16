@@ -463,6 +463,48 @@ class CollegeCatalogueApiTests(TestCase):
         self.assertEqual(non_matching.status_code, 200)
         self.assertEqual(non_matching.data["count"], 0)
 
+    def test_public_college_contacts_require_featured_status_or_active_subscription(self):
+        from datetime import timedelta
+        from apps.subscriptions.models import SchoolSubscription, SubscriptionPlan
+
+        college = College.objects.get(slug="verified-example-college")
+        college.phone = "+911122334455"
+        college.email = "admissions@college-contact.test"
+        college.save(update_fields=["phone", "email"])
+
+        listing = self.client.get("/api/colleges/institutions/")
+        self.assertNotIn("phone", listing.data["results"][0])
+        self.assertNotIn("email", listing.data["results"][0])
+
+        profile_url = "/api/colleges/institutions/by-slug/verified-example-college/"
+        hidden = self.client.get(profile_url)
+        self.assertFalse(hidden.data["contact_details_visible"])
+        self.assertEqual(hidden.data["phone"], "")
+        self.assertEqual(hidden.data["email"], "")
+
+        college.is_featured = True
+        college.save(update_fields=["is_featured"])
+        featured = self.client.get(profile_url)
+        self.assertTrue(featured.data["contact_details_visible"])
+        self.assertEqual(featured.data["phone"], "+911122334455")
+        self.assertEqual(featured.data["email"], "admissions@college-contact.test")
+
+        college.is_featured = False
+        college.save(update_fields=["is_featured"])
+        now = timezone.now()
+        plan = SubscriptionPlan.objects.create(name="College contact visibility plan")
+        SchoolSubscription.objects.create(
+            college=college,
+            plan=plan,
+            status=SchoolSubscription.STATUS_ACTIVE,
+            starts_at=now - timedelta(minutes=1),
+            expires_at=now + timedelta(days=30),
+        )
+        subscribed = self.client.get(profile_url)
+        self.assertTrue(subscribed.data["contact_details_visible"])
+        self.assertEqual(subscribed.data["phone"], "+911122334455")
+        self.assertEqual(subscribed.data["email"], "admissions@college-contact.test")
+
     def test_directory_filters_by_academic_year(self):
         college = College.objects.get(slug="verified-example-college")
         academic_year = AcademicYear.objects.create(

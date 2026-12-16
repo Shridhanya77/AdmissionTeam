@@ -27,8 +27,9 @@ import CollegeShortlistButton from "@/components/CollegeShortlistButton";
 import { useSearchExperience, MAX_COMPARED_INSTITUTIONS } from "@/lib/search-experience";
 import { useToast } from "@/components/ui/Toast";
 import { collegeDirectoryPath, collegeProfilePath } from "@/lib/college-urls";
-import ReadMore from "@/components/ReadMore";
 import { toSeoSlug } from "@/lib/seo-slugs";
+import ListingGuide from "@/components/ListingGuide";
+import type { SeoGuideFaq } from "@/components/SeoGuide";
 import { usePageCategory } from "@/components/contact/CategoryContact";
 import SchoolFaqList from "@/components/SchoolFaqList";
 import { useCmsConfig } from "@/components/CmsConfigProvider";
@@ -64,6 +65,12 @@ type Props = {
   image: string;
   initialFilters?: Partial<DirectoryFilters>;
   preservePath?: boolean;
+  seoGuide?: {
+    heading?: string;
+    intro?: string;
+    body?: string;
+    faqs?: SeoGuideFaq[];
+  };
 };
 
 const DEFAULT_FILTERS: DirectoryFilters = {
@@ -152,6 +159,7 @@ export default function CollegeDirectory({
   image,
   initialFilters,
   preservePath = false,
+  seoGuide,
 }: Props) {
   usePageCategory(category === "ENGINEERING" ? "ENGINEERING_COLLEGE" : "MANAGEMENT_COLLEGE");
   const cms = useCmsConfig();
@@ -281,7 +289,7 @@ export default function CollegeDirectory({
     })
       .then((response) => {
         if (!active) return;
-        setFeaturedRows(response.results.filter((college) => college.is_featured));
+        setFeaturedRows(response.results.filter((college) => college.is_featured && college.categories.includes(category)));
       })
       .catch((reason: unknown) => {
         if (!active) return;
@@ -494,10 +502,11 @@ export default function CollegeDirectory({
   const stateName = states.find((state) => state.state_id === filters.state)?.state_name;
   const cityName = cities.find((city) => city.city_id === filters.city)?.city_name;
   const locationSummary = [cityName, stateName].filter(Boolean).join(", ");
-  const pageTitle = locationSummary ? title : managedHeading || categoryConfig?.heading || categoryConfig?.title || title;
+  const pageTitle = preservePath || locationSummary
+    ? title
+    : managedHeading || categoryConfig?.heading || categoryConfig?.title || title;
   const pageIntro = categoryConfig?.description || categoryConfig?.subtitle || intro;
   const pageImage = categoryConfig?.banner || image;
-  const readMoreText = `${pageIntro} Browse verified ${category === "ENGINEERING" ? "engineering" : "management"} college profiles${locationSummary ? ` in ${locationSummary}` : " across India"}. Use the directory filters to narrow results by course, ownership, accreditation, entrance exam, and published tuition fees. Compare colleges using the details available on each profile, then shortlist the options that best fit your plans.`;
   const chips = [
     ...(stateName ? [{ key: "state" as const, label: stateName }] : []),
     ...(cityName ? [{ key: "city" as const, label: cityName }] : []),
@@ -542,9 +551,16 @@ export default function CollegeDirectory({
               <p className="at-kicker">College discovery, made clearer</p>
               <h1>{pageTitle}</h1>
               <p>{pageIntro}</p>
-              <div className="at-listing__read-more">
-                <ReadMore text={readMoreText} title={`About ${pageTitle}`} limit={190} />
-              </div>
+              <ListingGuide
+                placement="hero"
+                tone="light"
+                title={pageTitle}
+                subject={category === "ENGINEERING" ? "engineering colleges" : "management colleges"}
+                place={locationSummary || "India"}
+                article={seoGuide?.body}
+                faqs={seoGuide?.faqs}
+                listingType={category === "ENGINEERING" ? "ENGINEERING_COLLEGE" : "MANAGEMENT_COLLEGE"}
+              />
             </div>
             <div className="at-college-directory__hero-image">
               <Image src={pageImage} alt={categoryConfig?.display_name || ""} width={900} height={600} priority unoptimized />

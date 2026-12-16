@@ -1,14 +1,8 @@
 import Link from "next/link";
-import { ArrowRight, GraduationCap, House } from "lucide-react";
+import { ArrowRight, House } from "lucide-react";
 import { schoolDirectoryPath } from "@/lib/school-urls";
 
 const categories = [
-  {
-    href: schoolDirectoryPath("day-school"),
-    title: "Day Schools",
-    text: "Explore schools where students travel home after class.",
-    Icon: GraduationCap,
-  },
   {
     href: schoolDirectoryPath("residential-school"),
     title: "Boarding Schools",

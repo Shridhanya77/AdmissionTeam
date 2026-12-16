@@ -251,7 +251,6 @@ export default function CounsellingModal({
                 onChange={(event) => setSchoolCategory(event.target.value as HomeSchoolCategory)}
               >
                 <option value="residential-school">Boarding School</option>
-                <option value="day-school">Day School</option>
               </select>
             </label>
             <CounsellingLocationMultiSelect

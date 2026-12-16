@@ -62,6 +62,39 @@ def current_subscription(institution):
     )
 
 
+def institution_contact_details_visible(institution):
+    if isinstance(institution, School):
+        try:
+            promotion = institution.featured_promotion
+        except ObjectDoesNotExist:
+            is_featured = institution.is_featured
+        else:
+            is_featured = promotion.is_publicly_active()
+    else:
+        is_featured = bool(getattr(institution, "is_featured", False))
+    return bool(is_featured or current_subscription(institution))
+
+
+def viewer_can_see_institution_contacts(user, institution):
+    if institution_contact_details_visible(institution):
+        return True
+    if not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superuser", False) or getattr(user, "role", None) in {
+        User.ROLE_SUPER_ADMIN,
+        User.ROLE_STAFF_ADMIN,
+    }:
+        return True
+    if getattr(user, "role", None) != User.ROLE_SCHOOL_ADMIN:
+        return False
+    owned = _own_institution(user)
+    return bool(
+        owned
+        and type(owned) is type(institution)
+        and owned.pk == institution.pk
+    )
+
+
 def latest_subscription(institution):
     field = _institution_field(institution)
     if field is None:

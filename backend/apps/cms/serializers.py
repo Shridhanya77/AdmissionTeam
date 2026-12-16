@@ -189,6 +189,7 @@ class SEOSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = SEOSettings
         fields = "__all__"
+        read_only_fields = ("default_heading", "default_intro", "default_read_more")
 
 
 class WebsitePageSerializer(serializers.ModelSerializer):

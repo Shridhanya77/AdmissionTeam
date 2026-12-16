@@ -291,9 +291,7 @@ class SEOSettings(models.Model):
     ]
     LISTING_TYPE_CHOICES = [
         ("", "Content page"),
-        ("DAY_SCHOOL", "Day schools"),
         ("BOARDING_SCHOOL", "Boarding schools"),
-        ("DAY_BOARDING_SCHOOL", "Day boarding schools"),
         ("ENGINEERING_COLLEGE", "Engineering colleges"),
         ("MANAGEMENT_COLLEGE", "Management colleges"),
     ]
@@ -398,11 +396,19 @@ class SEOSettings(models.Model):
     robots = models.CharField(max_length=100, default="index,follow")
     structured_data = models.JSONField(default=dict, blank=True)
     sitemap_include = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True)
+    heading = models.CharField(max_length=180, blank=True)
+    intro = models.TextField(blank=True)
+    read_more = models.TextField(blank=True)
+    default_heading = models.CharField(max_length=180, blank=True)
+    default_intro = models.TextField(blank=True)
+    default_read_more = models.TextField(blank=True)
+    faqs = models.JSONField(default=list, blank=True)
 
     def clean(self):
         super().clean()
         errors = {}
-        school_types = {"DAY_SCHOOL", "BOARDING_SCHOOL", "DAY_BOARDING_SCHOOL"}
+        school_types = {"BOARDING_SCHOOL"}
         college_types = {"ENGINEERING_COLLEGE", "MANAGEMENT_COLLEGE"}
         if self.listing_type:
             expected_category = (
@@ -447,12 +453,29 @@ class SEOSettings(models.Model):
     def save(self, *args, **kwargs):
         self.institution_category = (
             "SCHOOL"
-            if self.listing_type in {"DAY_SCHOOL", "BOARDING_SCHOOL", "DAY_BOARDING_SCHOOL"}
+            if self.listing_type == "BOARDING_SCHOOL"
             else "COLLEGE"
             if self.listing_type in {"ENGINEERING_COLLEGE", "MANAGEMENT_COLLEGE"}
             else ""
         )
+        if not self.default_heading and self.heading:
+            self.default_heading = self.heading
+        if not self.default_intro and self.intro:
+            self.default_intro = self.intro
+        if not self.default_read_more and self.read_more:
+            self.default_read_more = self.read_more
         super().save(*args, **kwargs)
+
+    def restore_default_copy(self):
+        if self.default_heading:
+            self.heading = self.default_heading
+            self.title = self.default_heading
+        if self.default_intro:
+            self.intro = self.default_intro
+            self.description = self.default_intro[:500]
+        if self.default_read_more:
+            self.read_more = self.default_read_more
+        self.save()
 
     def __str__(self):
         return self.key
@@ -791,7 +814,6 @@ class SectionAppearance(models.Model):
 class CategoryConfiguration(models.Model):
     CATEGORY_CHOICES = [
         ("BOARDING_SCHOOL", "Boarding Schools"),
-        ("DAY_SCHOOL", "Day Schools"),
         ("ENGINEERING_COLLEGE", "Engineering Colleges"),
         ("MANAGEMENT_COLLEGE", "Management Colleges"),
     ]

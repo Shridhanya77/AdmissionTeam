@@ -15,6 +15,7 @@ from apps.geography.serializers import (
     CityListSerializer,
     LocationListSerializer,
 )
+from apps.subscriptions.access import viewer_can_see_institution_contacts
 
 from config.school_media import SchoolMediaUrlMixin, cover_image_url_for_school, rewrite_school_media_url
 
@@ -444,8 +445,6 @@ class SchoolListSerializer(
             'address',
             'lat',
             'lng',
-            'phone',
-            'email',
             'website',
             'principal_name',
             'tagline',
@@ -599,6 +598,7 @@ class SchoolDetailSerializer(
     serializers.ModelSerializer,
 ):
     is_featured = serializers.BooleanField(read_only=True)
+    contact_details_visible = serializers.SerializerMethodField()
 
     country_detail = CountryListSerializer(
         source='country',
@@ -703,6 +703,7 @@ class SchoolDetailSerializer(
             'address',
             'lat',
             'lng',
+            'contact_details_visible',
             'phone',
             'email',
             'website',
@@ -761,6 +762,20 @@ class SchoolDetailSerializer(
         boards = list(obj.boards.all())
         school_types = list(obj.school_types.all())
         return (boards[0] if boards else None, school_types[0] if school_types else None)
+
+    def get_contact_details_visible(self, obj):
+        request = self.context.get("request")
+        return viewer_can_see_institution_contacts(
+            getattr(request, "user", None),
+            obj,
+        )
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if not data["contact_details_visible"]:
+            data["phone"] = ""
+            data["email"] = ""
+        return data
 
     def get_seo_keywords(self, obj):
         return school_seo_keywords(obj)

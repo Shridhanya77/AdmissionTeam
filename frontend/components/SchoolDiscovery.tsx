@@ -59,6 +59,7 @@ import FeeRangeFilter from "@/components/search/FeeRangeFilter";
 import SchoolSearchAutocomplete from "@/components/search/SchoolSearchAutocomplete";
 import HeroFinder, { type HeroFinderValue } from "@/components/home/HeroFinder";
 import CounsellingSection from "@/components/home/CounsellingSection";
+import ListingGuide from "@/components/ListingGuide";
 import CounsellingModal from "@/components/home/CounsellingModal";
 import HomeCategoryCards from "@/components/home/HomeCategoryCards";
 import ParentTools from "@/components/home/ParentTools";
@@ -717,7 +718,6 @@ function HomeSectionTypeSelector({
             }
           >
             <option value="">All school types</option>
-            <option value="day-school">Day schools</option>
             <option value="residential-school">Boarding schools</option>
           </select>
           <ChevronDown size={14} aria-hidden="true" />
@@ -734,7 +734,7 @@ function HomeSectionTypeSelector({
   );
 }
 
-export default function SchoolDiscovery({ initialFilter, relatedSearches, breadcrumbs }: { initialFilter?: InitialDiscoveryFilter; relatedSearches?: RelatedSearch[]; breadcrumbs?: Breadcrumb[] } = {}) {
+export default function SchoolDiscovery({ initialFilter, relatedSearches, breadcrumbs, seoGuide }: { initialFilter?: InitialDiscoveryFilter; relatedSearches?: RelatedSearch[]; breadcrumbs?: Breadcrumb[]; seoGuide?: { heading?: string; intro?: string; body?: string; faqs?: { question: string; answer: string }[] } } = {}) {
   const router = useRouter();
   const pathname = usePathname();
   const [reviewsDialogOpen, setReviewsDialogOpen] = useState(false);
@@ -2461,19 +2461,26 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
     let cancelled = false;
     setFeaturedError(null);
 
+    const featuredTypeIds = schoolType.length
+      ? schoolType
+      : homeCategory
+        ? homeSchoolTypeIds(schoolTypes, homeCategory)
+        : [];
+    if (homeCategory && !featuredTypeIds.length) {
+      setFeaturedSchools([]);
+      setFeaturedDisplaySchools([]);
+      setFeaturedLoading(false);
+      return;
+    }
     schools.list({
-      institution_category: "BOARDING_SCHOOL",
+      ...(homeCategory === "residential-school" ? { institution_category: "BOARDING_SCHOOL" as const } : {}),
       is_featured: true,
       ...(activeCountryId ? { country: activeCountryId } : {}),
       ...(activeStateId ? { state: activeStateId } : {}),
       ...(activeCityId ? { city: activeCityId } : {}),
       ...(geoLocation ? { location: geoLocation } : {}),
       ...(board.length ? { board } : {}),
-      ...(schoolType.length
-        ? { school_type: schoolType }
-        : homeCategory
-          ? { school_type: homeSchoolTypeIds(schoolTypes, homeCategory) }
-          : {}),
+      ...(featuredTypeIds.length ? { school_type: featuredTypeIds } : {}),
       ...(gender ? { gender } : {}),
       ordering: "-average_rating",
       page_size: 12,
@@ -3027,6 +3034,19 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
               ? "Explore boarding schools, management colleges, and engineering colleges across India."
               : listingDescription}
           </p>
+          {!isHomePage && (
+            <ListingGuide
+              placement="hero"
+              tone="on-dark"
+              title={listingHeading}
+              subject={listingSubject.toLowerCase()}
+              place={listingPlaceLabel}
+              board={listingBoardName}
+              article={seoGuide?.body}
+              faqs={seoGuide?.faqs}
+              listingType="BOARDING_SCHOOL"
+            />
+          )}
 
           {isHomePage && (
             <div id="hero-search">
@@ -3111,15 +3131,18 @@ export default function SchoolDiscovery({ initialFilter, relatedSearches, breadc
           >
             <div className="home-section__heading">
               <div>
-                <div className="section-eyebrow">FEATURED SCHOOLS</div>
+                <div className="section-eyebrow">
+                  {homeCategory === "day-school" ? "FEATURED DAY SCHOOLS" : homeCategory === "residential-school" ? "FEATURED BOARDING SCHOOLS" : "FEATURED SCHOOLS"}
+                </div>
                 <h2 id="listing-featured-heading">
-                  Featured schools{listingPlaceLabel ? ` in ${listingPlaceLabel}` : ""}
+                  {homeCategory === "day-school" ? "Featured day schools" : homeCategory === "residential-school" ? "Featured boarding schools" : "Featured schools"}
+                  {listingPlaceLabel ? ` in ${listingPlaceLabel}` : ""}
                 </h2>
               </div>
             </div>
             <FeaturedSchoolMarquee
               schools={featuredCardSchools}
-              label={`Featured schools${listingPlaceLabel ? ` in ${listingPlaceLabel}` : ""}`}
+              label={`${homeCategory === "day-school" ? "Featured day schools" : homeCategory === "residential-school" ? "Featured boarding schools" : "Featured schools"}${listingPlaceLabel ? ` in ${listingPlaceLabel}` : ""}`}
             />
           </section>
         </>

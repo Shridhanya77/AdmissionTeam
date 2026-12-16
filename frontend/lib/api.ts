@@ -434,7 +434,7 @@ export type SchoolListItem = {
   verification_status: string;                 // "Verified" etc
   pincode: string | null; address: string | null;
   lat: number | string | null; lng: number | string | null;
-  phone: string | null; email: string | null;
+  phone?: string | null; email?: string | null;
   website?: string;
   principal_name: string | null;
   tagline?: string;
@@ -460,6 +460,7 @@ export type SchoolListItem = {
   grades_range?: string | null;
   boarding_required: boolean;
   is_featured: boolean;
+  contact_details_visible?: boolean;
   promotion?: SchoolPromotion | null;
   status: boolean;
   published_at: string | null;
@@ -681,6 +682,9 @@ export type SchoolDetail = Omit<
   city_detail: CityListItem;
   location: string | null;
   location_detail: LocationListItem | null;
+  phone: string | null;
+  email: string | null;
+  contact_details_visible?: boolean;
   boards: string[];
   boards_detail: BoardListItem[];
   school_types: string[];
@@ -825,6 +829,7 @@ export type CollegeListItem = {
   established_year: number | null;
   verification_status: string;
   is_featured?: boolean;
+  contact_details_visible?: boolean;
   average_rating: number | null;
   review_count: number;
   actual_review_count?: number;
@@ -1911,6 +1916,7 @@ export function schoolDetailToListItem(school: SchoolDetail): SchoolListItem {
     lng: school.lng,
     phone: school.phone,
     email: school.email,
+    contact_details_visible: school.contact_details_visible,
     principal_name: school.principal_name,
     established_year: school.established_year,
     student_teacher_ratio: school.student_teacher_ratio,

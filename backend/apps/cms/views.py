@@ -138,6 +138,7 @@ class PublicConfigViewSet(viewsets.ViewSet):
             "seo": SEOSettingsSerializer(
                 SEOSettings.objects.select_related("board", "academic_year").filter(
                     sitemap_include=True,
+                    is_active=True,
                 ),
                 many=True,
                 context={"request": request},
@@ -336,7 +337,10 @@ class PublicSEOViewSet(viewsets.ViewSet):
         if not path.startswith("/"):
             return Response({"detail": "A page path is required."}, status=status.HTTP_400_BAD_REQUEST)
         path = path.rstrip("/") or "/"
-        setting = SEOSettings.objects.filter(key__in=(path, f"{path}/")).first()
+        setting = SEOSettings.objects.filter(
+            key__in=(path, f"{path}/"),
+            is_active=True,
+        ).first()
         if setting is None:
             return Response({})
         return Response(SEOSettingsSerializer(setting, context={"request": request}).data)

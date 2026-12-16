@@ -67,7 +67,7 @@ export type CmsSectionStyle = {
 };
 
 export type CmsCategorySettings = {
-  category: "BOARDING_SCHOOL" | "DAY_SCHOOL" | "ENGINEERING_COLLEGE" | "MANAGEMENT_COLLEGE";
+  category: "BOARDING_SCHOOL" | "ENGINEERING_COLLEGE" | "MANAGEMENT_COLLEGE";
   display_name: string;
   title: string;
   description: string;
@@ -149,7 +149,7 @@ export function getCmsField(
 export type CmsSeoSettings = {
   key: string;
   sitemap_include?: boolean;
-  listing_type?: "" | "DAY_SCHOOL" | "BOARDING_SCHOOL" | "DAY_BOARDING_SCHOOL" | "ENGINEERING_COLLEGE" | "MANAGEMENT_COLLEGE";
+  listing_type?: "" | "BOARDING_SCHOOL" | "ENGINEERING_COLLEGE" | "MANAGEMENT_COLLEGE";
   listing_ordering?: "" | "-review_count" | "-average_rating" | "-is_featured" | "annual_fee" | "-annual_fee";
   institution_category?: "" | "SCHOOL" | "COLLEGE";
   board?: string | null;
@@ -167,6 +167,11 @@ export type CmsSeoSettings = {
   max_fee?: string | number | null;
   academic_year_code?: string | null;
   title?: string;
+  heading?: string;
+  intro?: string;
+  read_more?: string;
+  faqs?: { question: string; answer: string }[];
+  is_active?: boolean;
   description?: string;
   keywords?: string[];
   canonical_url?: string;

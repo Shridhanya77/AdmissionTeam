@@ -54,13 +54,13 @@ class PublicSEOViewTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data, {})
 
-    def test_returns_configured_day_school_listing_filters(self):
+    def test_returns_configured_boarding_school_listing_filters(self):
         setting = SEOSettings.objects.create(
-            key="/best-girls-day-schools",
-            listing_type="DAY_SCHOOL",
+            key="/best-girls-boarding-schools",
+            listing_type="BOARDING_SCHOOL",
             gender="GIRLS",
             listing_ordering="-review_count",
-            title="Best girls' day schools",
+            title="Best girls' boarding schools",
         )
 
         response = self.client.get(
@@ -69,9 +69,43 @@ class PublicSEOViewTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["listing_type"], "DAY_SCHOOL")
+        self.assertEqual(response.data["listing_type"], "BOARDING_SCHOOL")
         self.assertEqual(response.data["gender"], "GIRLS")
         self.assertEqual(response.data["listing_ordering"], "-review_count")
+
+    def test_seeded_landing_pages_have_unique_copy_and_restore(self):
+        from apps.cms.seo_landings import sync_seo_landings
+
+        sync_seo_landings()
+        boarding = SEOSettings.objects.get(key="/best-boarding-schools-in-india/")
+        girls = SEOSettings.objects.get(key="/best-girls-boarding-schools-in-india/")
+        engineering = SEOSettings.objects.get(key="/best-engineering-colleges-in-india/")
+        self.assertNotEqual(boarding.read_more, girls.read_more)
+        self.assertNotEqual(boarding.read_more, engineering.read_more)
+        self.assertEqual(girls.gender, "GIRLS")
+        self.assertFalse(
+            SEOSettings.objects.filter(key="/best-boarding-schools-in-karnataka/").exists()
+        )
+
+        boarding.heading = "Temporary heading"
+        boarding.save()
+        response = self.client.get(
+            reverse("cms:cms-public-seo-list"),
+            {"path": boarding.key},
+        )
+        self.assertEqual(response.data["heading"], "Temporary heading")
+        boarding.restore_default_copy()
+        boarding.refresh_from_db()
+        self.assertEqual(boarding.heading, boarding.default_heading)
+        self.assertNotEqual(boarding.heading, "Temporary heading")
+
+        boarding.is_active = False
+        boarding.save()
+        hidden = self.client.get(
+            reverse("cms:cms-public-seo-list"),
+            {"path": boarding.key},
+        )
+        self.assertEqual(hidden.data, {})
 
     def test_returns_all_configured_directory_filters(self):
         country = Country.objects.create(
@@ -233,17 +267,17 @@ class WebsiteControlTests(APITestCase):
         self.assertEqual(headings, ["Visible"])
         numbers = {item["category"]: item["contact_number"] for item in response.data["categories"]}
         self.assertEqual(numbers["BOARDING_SCHOOL"], "9999999999")
-        self.assertEqual(numbers["DAY_SCHOOL"], "9999999999")
+        self.assertNotIn("DAY_SCHOOL", numbers)
         self.assertNotIn("backend_api_base_url", response.data["settings"])
 
     def test_public_config_exposes_seo_urls_selected_for_sitemap(self):
         included = SEOSettings.objects.create(
             key="/best-day-schools-in-karnataka",
-            listing_type="DAY_SCHOOL",
+            listing_type="BOARDING_SCHOOL",
         )
         SEOSettings.objects.create(
             key="/private-seo-draft",
-            listing_type="DAY_SCHOOL",
+            listing_type="BOARDING_SCHOOL",
             sitemap_include=False,
         )
 

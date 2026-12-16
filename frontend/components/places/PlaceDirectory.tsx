@@ -7,17 +7,20 @@ import type { CityListItem, SchoolListItem, StateListItem } from "@/lib/api";
 import { schoolDirectoryFilteredPath, schoolListPath } from "@/lib/school-urls";
 import { toSeoSlug } from "@/lib/seo-slugs";
 import { collegeDirectoryPath } from "@/lib/college-urls";
+import ListingGuide from "@/components/ListingGuide";
 
 function PlaceHero({
   kicker,
   title,
   intro,
   crumbs,
+  showGuide = false,
 }: {
   kicker: string;
   title: string;
   intro: string;
   crumbs: { href?: string; label: string }[];
+  showGuide?: boolean;
 }) {
   return (
     <header className="at-listing__hero is-plain">
@@ -33,6 +36,15 @@ function PlaceHero({
         <p className="at-kicker">{kicker}</p>
         <h1>{title}</h1>
         <p>{intro}</p>
+        {showGuide && (
+          <ListingGuide
+            placement="hero"
+            tone="on-dark"
+            title={title}
+            subject="schools and colleges"
+            place={title}
+          />
+        )}
       </div>
     </header>
   );
@@ -246,6 +258,7 @@ export function StateDetail({ slug }: { slug: string }) {
         kicker="State"
         title={state?.state_name || "State"}
         intro="Cities and verified institutions for this state. Missing institutions stay blank."
+        showGuide
         crumbs={[
           { href: "/", label: "Home" },
           { href: "/states/", label: "States" },
@@ -350,6 +363,7 @@ export function CityDetail({ slug }: { slug: string }) {
         kicker="City"
         title={title}
         intro={matches.map((city) => city.state_name).filter(Boolean).join(" · ") || "Verified institutions for this city."}
+        showGuide
         crumbs={[{ href: "/", label: "Home" }, { href: "/cities/", label: "Cities" }, { label: title }]}
       />
       {matches[0] && (

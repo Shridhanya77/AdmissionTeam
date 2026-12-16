@@ -1,5 +1,6 @@
 from django.db.models import F, Prefetch
 from rest_framework import serializers
+from apps.subscriptions.access import viewer_can_see_institution_contacts
 from .models import (
     College,
     CollegeDetail,
@@ -57,8 +58,6 @@ class CollegeListSerializer(serializers.ModelSerializer):
             "is_featured",
             "address",
             "gender",
-            "phone",
-            "email",
             "website",
             "ownership_display",
             "logo_url",
@@ -149,6 +148,9 @@ class CollegeSourceDetailSerializer(serializers.ModelSerializer):
 
 
 class CollegeDetailViewSerializer(CollegeListSerializer):
+    phone = serializers.CharField(read_only=True)
+    email = serializers.EmailField(read_only=True)
+    contact_details_visible = serializers.SerializerMethodField()
     detail = serializers.SerializerMethodField()
     programs = serializers.SerializerMethodField()
     photos = serializers.SerializerMethodField()
@@ -165,6 +167,7 @@ class CollegeDetailViewSerializer(CollegeListSerializer):
             "pincode",
             "phone",
             "email",
+            "contact_details_visible",
             "about",
             "ownership",
             "institution_type",
@@ -180,6 +183,20 @@ class CollegeDetailViewSerializer(CollegeListSerializer):
             "source_details",
             "profile_details",
         ]
+
+    def get_contact_details_visible(self, obj):
+        request = self.context.get("request")
+        return viewer_can_see_institution_contacts(
+            getattr(request, "user", None),
+            obj,
+        )
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if not data["contact_details_visible"]:
+            data["phone"] = ""
+            data["email"] = ""
+        return data
 
     def get_detail(self, obj):
         try:

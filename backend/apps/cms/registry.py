@@ -226,6 +226,24 @@ CONTENT_REGISTRY = {
         "default": "Questions parents search for",
         "max_chars": 80,
     },
+    "homepage-seo-heading": {
+        "label": "Homepage guide heading",
+        "group": "homepage",
+        "default": "How to use AdmissionTeam",
+        "max_chars": 80,
+    },
+    "homepage-seo-intro": {
+        "label": "Homepage guide introduction",
+        "group": "homepage",
+        "default": "AdmissionTeam helps families compare published boarding schools, engineering colleges, and management colleges.",
+        "max_chars": 280,
+    },
+    "homepage-seo-body": {
+        "label": "Homepage guide details",
+        "group": "homepage",
+        "default": "Start with a category, then narrow by state, city, board, or course. Each listing shows institutions that have a published profile, so the results stay tied to the records in the directory. Open a profile for classes or programmes, fees, and contact details, and confirm the latest admission rules with the institution. Guides such as best boarding schools in India and best engineering colleges in Karnataka use the same published records with a more specific filter.",
+        "max_chars": 1200,
+    },
     "home-card-boarding-title": {
         "label": "Boarding schools card title",
         "group": "homepage",
@@ -515,6 +533,7 @@ SECTION_STYLES = {
     "homepage-counselling": {"label": "Homepage counselling", "page": "homepage"},
     "homepage-reviews": {"label": "Homepage reviews", "page": "homepage"},
     "homepage-faqs": {"label": "Homepage FAQs", "page": "homepage"},
+    "homepage-guide": {"label": "Homepage guide", "page": "homepage"},
 }
 
 SECTION_STYLE_FIELDS = (
@@ -609,3 +628,6 @@ def sync_managed_defaults():
                 "enabled": True,
             },
         )
+    from .seo_landings import sync_seo_landings
+
+    sync_seo_landings()

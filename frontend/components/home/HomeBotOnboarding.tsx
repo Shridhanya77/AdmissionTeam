@@ -178,7 +178,6 @@ export default function HomeBotOnboarding({
           {step === 0 && (
             <div className="bot-onboarding__options">
               {[
-                { label: "Day School", value: "day-school" as const },
                 { label: "Boarding School", value: "residential-school" as const },
               ].map((option) => (
                 <button

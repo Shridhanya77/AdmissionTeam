@@ -1885,6 +1885,62 @@ class SchoolClassificationTests(TestCase):
         featured.refresh_from_db()
         self.assertTrue(featured.is_featured)
 
+    def test_public_school_contacts_require_featured_status_or_active_subscription(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.subscriptions.models import SchoolSubscription, SubscriptionPlan
+
+        school = self.create_school("CONTACT-ACCESS")
+        school.phone = "+919876543210"
+        school.email = "admissions@contact-access.test"
+        school.save(update_fields=["phone", "email"])
+
+        listing = SchoolListSerializer(school).data
+        self.assertNotIn("phone", listing)
+        self.assertNotIn("email", listing)
+
+        profile_url = f"/api/schools/schools/by-slug/{school.slug}/"
+        hidden = self.client.get(profile_url)
+        self.assertFalse(hidden.data["contact_details_visible"])
+        self.assertEqual(hidden.data["phone"], "")
+        self.assertEqual(hidden.data["email"], "")
+
+        school.is_featured = True
+        school.save(update_fields=["is_featured"])
+        featured = self.client.get(profile_url)
+        self.assertTrue(featured.data["contact_details_visible"])
+        self.assertEqual(featured.data["phone"], "+919876543210")
+        self.assertEqual(featured.data["email"], "admissions@contact-access.test")
+
+        school.is_featured = False
+        school.save(update_fields=["is_featured"])
+        now = timezone.now()
+        plan = SubscriptionPlan.objects.create(name="Contact visibility plan")
+        expired_subscription = SchoolSubscription.objects.create(
+            school=school,
+            plan=plan,
+            status=SchoolSubscription.STATUS_ACTIVE,
+            starts_at=now - timedelta(days=31),
+            expires_at=now - timedelta(minutes=1),
+        )
+        expired = self.client.get(profile_url)
+        expired_subscription.refresh_from_db()
+        self.assertEqual(expired_subscription.status, SchoolSubscription.STATUS_EXPIRED)
+        self.assertFalse(expired.data["contact_details_visible"])
+        self.assertEqual(expired.data["phone"], "")
+
+        SchoolSubscription.objects.create(
+            school=school,
+            plan=plan,
+            status=SchoolSubscription.STATUS_ACTIVE,
+            starts_at=now - timedelta(minutes=1),
+            expires_at=now + timedelta(days=30),
+        )
+        subscribed = self.client.get(profile_url)
+        self.assertTrue(subscribed.data["contact_details_visible"])
+        self.assertEqual(subscribed.data["phone"], "+919876543210")
+        self.assertEqual(subscribed.data["email"], "admissions@contact-access.test")
+
     def test_expired_or_inactive_promotions_are_hidden_from_the_public_filter(self):
         from datetime import date, timedelta
 
