@@ -6,7 +6,7 @@ import ProfileCardActions from "@/components/category/ProfileCardActions";
 import { SchoolEnquiryButton } from "@/components/SchoolProfileActions";
 import SchoolEnquiryProvider from "@/components/SchoolEnquiryDialog";
 import { reviews, schools, type SchoolDetail, type SchoolListItem } from "@/lib/api";
-import { placeListingPath, schoolCityDirectoryPath, schoolListPath, schoolSearchPath } from "@/lib/school-urls";
+import { placeListingPath, schoolCityDirectoryPath, schoolListPath } from "@/lib/school-urls";
 import { buildProfileGalleryPhotos } from "@/lib/profile-media";
 import { isLogoSchoolMedia, publicSchoolImageUrl, schoolCoverImageUrl } from "@/lib/school-media";
 import ReadMore from "@/components/ReadMore";
@@ -518,9 +518,11 @@ export default async function CategoryInstitutionProfile({
               kind="school"
               excludeId={school.school_id}
               loadMatches={false}
-              searchHref={category === "BOARDING_SCHOOL"
-                ? schoolSearchPath
-                : (term) => `${collegeDirectoryPath(category === "ENGINEERING_COLLEGE" ? "ENGINEERING" : "MANAGEMENT")}?search=${encodeURIComponent(term)}`}
+              searchKind={category === "BOARDING_SCHOOL"
+                ? "school"
+                : category === "ENGINEERING_COLLEGE"
+                  ? "engineering"
+                  : "management"}
             />
             <section className="at-dossier__section" id="similar">
               <ManagedCmsText fieldKey="detail-related-heading" fallback="Similar institutions to {name}" name={school.school_name} as="h2" />

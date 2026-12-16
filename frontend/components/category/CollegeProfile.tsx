@@ -1183,7 +1183,7 @@ export default function CollegeProfile({
               collegeCategory={isEngineering ? "ENGINEERING" : "MANAGEMENT"}
               collegeCityId={college.city_id}
               collegeStateId={college.state_id}
-              searchHref={(term) => `${collegeDirectoryPath(isEngineering ? "ENGINEERING" : "MANAGEMENT")}?search=${encodeURIComponent(term)}`}
+              searchKind={isEngineering ? "engineering" : "management"}
             />
             <SimilarColleges rows={similarRows} collegeName={college.college_name} />
             <SchoolFaqList

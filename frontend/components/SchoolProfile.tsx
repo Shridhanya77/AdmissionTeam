@@ -30,7 +30,7 @@ import {
   schoolTypeLabel,
   toSeoSlug,
 } from "@/lib/seo-slugs";
-import { boardListingPath, placeListingPath, schoolSearchPath } from "@/lib/school-urls";
+import { boardListingPath, placeListingPath } from "@/lib/school-urls";
 import ProfileSuggestions from "@/components/ProfileSuggestions";
 import { schoolProfileFaqs } from "@/lib/school-faqs";
 import { faqJsonLd, schoolJsonLd } from "@/lib/structured-data";
@@ -860,7 +860,7 @@ export default async function SchoolProfile({
             ...(homeCategory === "day-school" ? {} : { institution_category: "BOARDING_SCHOOL" }),
             page_size: 6,
           }}
-          searchHref={schoolSearchPath}
+          searchKind="school"
         />
 
         {nearbySchools && (

@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { colleges, schools, type CollegeListItem, type SchoolFilters, type SchoolListItem } from "@/lib/api";
-import { collegeProfilePath } from "@/lib/college-urls";
-import { schoolListPath } from "@/lib/school-urls";
+import { collegeDirectoryPath, collegeProfilePath } from "@/lib/college-urls";
+import { schoolListPath, schoolSearchPath } from "@/lib/school-urls";
 
 const RECENT_SEARCHES_KEY = "boardingeu:recent-searches";
 
@@ -35,7 +35,7 @@ export default function ProfileSuggestions({
   collegeCategory,
   collegeCityId,
   collegeStateId,
-  searchHref,
+  searchKind,
   loadMatches = true,
 }: {
   title: string;
@@ -46,7 +46,7 @@ export default function ProfileSuggestions({
   collegeCategory?: "ENGINEERING" | "MANAGEMENT";
   collegeCityId?: string;
   collegeStateId?: string;
-  searchHref: (term: string) => string;
+  searchKind: "school" | "engineering" | "management";
   loadMatches?: boolean;
 }) {
   const [recent, setRecent] = useState<string[]>([]);
@@ -135,7 +135,7 @@ export default function ProfileSuggestions({
           <ul>
             {recent.map((term) => (
               <li key={term}>
-                <Link href={searchHref(term)}>{term}</Link>
+                <Link href={searchPathForTerm(searchKind, term)}>{term}</Link>
               </li>
             ))}
           </ul>
@@ -143,6 +143,12 @@ export default function ProfileSuggestions({
       )}
     </section>
   );
+}
+
+function searchPathForTerm(kind: "school" | "engineering" | "management", term: string): string {
+  if (kind === "school") return schoolSearchPath(term);
+  const category = kind === "engineering" ? "ENGINEERING" : "MANAGEMENT";
+  return `${collegeDirectoryPath(category)}?search=${encodeURIComponent(term)}`;
 }
 
 function schoolSuggestion(school: SchoolListItem): Suggestion {
