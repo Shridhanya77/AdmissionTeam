@@ -118,4 +118,12 @@ python manage.py import_legacy_listing_seo legacy_listing_seo.csv
 python manage.py import_legacy_listing_seo legacy_listing_seo.csv --apply
 ```
 
-Unmapped rows are skipped. The importer will not redirect them to the homepage. Old-domain traffic must reach the Vercel deployment for host and path redirects to take effect; add `www.admissionteam.com` and `admissionteam.com` to the Vercel project/domain routing before cutover.
+For a full old-site URL crawl workbook, generate redirect candidates for supported listing, affiliation, static, and uniquely matched public institution profile URLs:
+
+```powershell
+python manage.py export_legacy_redirects "AdmissionTeam_Old_Affiliation_SEO_Metadata.xlsx" --listing-copy-csv legacy_listing_seo.csv --output legacy_redirects.csv
+python manage.py import_legacy_listing_seo legacy_redirects.csv
+python manage.py import_legacy_listing_seo legacy_redirects.csv --apply
+```
+
+Review the CSV before applying it. Ambiguous locations, unmatched/ambiguous profiles, failed or unsupported routes, and legacy search-result URLs remain unmapped; the importer never sends them to a generic homepage. Run the importer against the database that serves the deployed backend to publish redirects there. Old-domain traffic must reach the Vercel deployment for host and path redirects to take effect; add `www.admissionteam.com` and `admissionteam.com` to the Vercel project/domain routing before cutover.

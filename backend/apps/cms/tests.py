@@ -14,7 +14,11 @@ from rest_framework.test import APITestCase
 
 from apps.users.models import User
 from apps.geography.models import City, Country, Location, State
-from apps.cms.management.commands.export_legacy_listing_seo import resolve_legacy_listing_target
+from apps.schools.models import Board
+from apps.cms.management.commands.export_legacy_listing_seo import (
+    infer_listing_type,
+    resolve_legacy_listing_target,
+)
 from apps.notifications.models import EmailDelivery
 from apps.notifications.services import send_email_now
 from .admin import SEOSettingsAdminForm
@@ -227,6 +231,14 @@ class PublicSEOViewTests(APITestCase):
 
 
 class WebsiteControlTests(APITestCase):
+    def test_listing_type_uses_explicit_legacy_path_before_conflicting_title(self):
+        self.assertEqual(
+            infer_listing_type(
+                "/cbse/boarding-school-in-coimbatore/",
+                "Management Colleges in Coimbatore",
+            ),
+            "BOARDING_SCHOOL",
+        )
     def setUp(self):
         cache.clear()
         self.admin = User.objects.create_user(
@@ -372,6 +384,11 @@ class WebsiteControlTests(APITestCase):
             city_name=f"Test City {suffix}",
             slug=f"test-city-{suffix}",
         )
+        board = Board.objects.create(
+            board_code=f"T{suffix[:5]}",
+            board_name=f"Test Board {suffix}",
+            slug=f"test-board-{suffix}",
+        )
         old_description = "x" * 883
         with tempfile.TemporaryDirectory() as temp_dir:
             csv_path = Path(temp_dir) / "legacy.csv"
@@ -398,7 +415,7 @@ class WebsiteControlTests(APITestCase):
                     "listing_type": "BOARDING_SCHOOL",
                     "filters_json": (
                         f'{{"country_slug":"{country.slug}","state_slug":"{state.slug}",'
-                        f'"city_slug":"{city.slug}"}}'
+                        f'"city_slug":"{city.slug}","board_slug":"{board.slug}"}}'
                     ),
                     "title": "Old meta title",
                     "description": old_description,
@@ -431,6 +448,7 @@ class WebsiteControlTests(APITestCase):
         self.assertEqual(setting.country_id, country.pk)
         self.assertEqual(setting.state_id, state.pk)
         self.assertEqual(setting.city_id, city.pk)
+        self.assertEqual(setting.board_id, board.pk)
         redirect = UrlRedirect.objects.get(source_path=source_path)
         self.assertEqual(redirect.target_path, target_path)
         self.assertTrue(redirect.is_permanent)
@@ -456,6 +474,11 @@ class WebsiteControlTests(APITestCase):
             city_name=f"Test City {suffix}",
             slug=f"test-city-{suffix}",
         )
+        board = Board.objects.create(
+            board_code=f"B{suffix[:5]}",
+            board_name=f"Test Board {suffix}",
+            slug=f"test-board-{suffix}",
+        )
         other_state = State.objects.create(
             country=country,
             state_code=f"OS{suffix[:6]}",
@@ -477,11 +500,55 @@ class WebsiteControlTests(APITestCase):
         self.assertEqual(filters["city_slug"], city.slug)
 
         target_path, filters, status = resolve_legacy_listing_target(
+            f"/{board.slug}/boarding-school-in-{city.slug},-{state.slug}"
+        )
+        self.assertEqual(status, "mapped")
+        self.assertEqual(
+            target_path,
+            f"/india/{state.slug}/{city.slug}/board/{board.slug}/boarding/",
+        )
+        self.assertEqual(filters["board_slug"], board.slug)
+
+        target_path, filters, status = resolve_legacy_listing_target(
             f"/boarding-school-in-{city.slug}"
         )
         self.assertEqual(status, "ambiguous")
         self.assertEqual(target_path, "")
         self.assertEqual(filters, {})
+
+    def test_redirect_only_import_allows_shared_target_and_decodes_source_path(self):
+        source_path = "/vendor-details/kings-%26-queens-residential-school/NTc1"
+        target_path = "/schools/"
+        with tempfile.TemporaryDirectory() as temp_dir:
+            csv_path = Path(temp_dir) / "redirects.csv"
+            with csv_path.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(
+                    stream,
+                    fieldnames=("source_path", "target_path", "redirect_only"),
+                )
+                writer.writeheader()
+                writer.writerow({
+                    "source_path": source_path,
+                    "target_path": target_path,
+                    "redirect_only": "true",
+                })
+                writer.writerow({
+                    "source_path": "/old-school-alias/",
+                    "target_path": target_path,
+                    "redirect_only": "true",
+                })
+            call_command(
+                "import_legacy_listing_seo",
+                str(csv_path),
+                apply=True,
+                stdout=StringIO(),
+            )
+
+        encoded_redirect = UrlRedirect.objects.get(source_path="/vendor-details/kings-&-queens-residential-school/NTc1/")
+        alias_redirect = UrlRedirect.objects.get(source_path="/old-school-alias/")
+        self.assertEqual(encoded_redirect.target_path, target_path)
+        self.assertEqual(alias_redirect.target_path, target_path)
+        self.assertFalse(SEOSettings.objects.filter(key=target_path).exists())
 
     def test_email_template_rejects_unknown_variables_and_keeps_otp_expiry(self):
         self.client.force_authenticate(self.admin)

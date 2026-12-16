@@ -5,7 +5,7 @@ import time
 import xml.etree.ElementTree as ET
 from collections import deque
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 
 import requests
@@ -14,6 +14,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils.text import slugify
 
 from apps.geography.models import City, Country, State
+from apps.schools.models import Board
 
 
 DEFAULT_SITEMAP_URL = "https://www.admissionteam.com/sitemap.xml"
@@ -122,7 +123,15 @@ def extract_read_more(soup):
 
 
 def infer_listing_type(path, title):
-    content = f"{path} {title}".casefold()
+    path = path.casefold()
+    if "engineering-college" in path:
+        return "ENGINEERING_COLLEGE"
+    if "management-college" in path:
+        return "MANAGEMENT_COLLEGE"
+    if "boarding-school" in path or path.startswith("/affilated/"):
+        return "BOARDING_SCHOOL"
+
+    content = title.casefold()
     if "engineering" in content:
         return "ENGINEERING_COLLEGE"
     if any(term in content for term in ("management", "mba", "business school")):
@@ -133,9 +142,26 @@ def infer_listing_type(path, title):
 
 
 def resolve_legacy_listing_target(path):
+    path = unquote(path)
     country = Country.objects.filter(status=True, slug="india").first()
     if country is None:
         return "", {}, "unresolved"
+
+    parts = [part for part in path.split("/") if part]
+    board = None
+    if len(parts) == 3 and parts[0].casefold() == "affilated" and parts[2].casefold() in {"state", "city"}:
+        board = Board.objects.filter(status=True, slug=slugify(parts[1])).first()
+        if board is None:
+            return "", {}, "unresolved"
+        return (
+            f"/board/{board.slug}/boarding/",
+            {"board_slug": board.slug},
+            "mapped",
+        )
+    if len(parts) == 2:
+        board = Board.objects.filter(status=True, slug=slugify(parts[0])).first()
+        if board is not None:
+            path = f"/{parts[1]}"
 
     state_match = re.fullmatch(
         r"/(?:boarding-school|engineering-college)-available-in-([^/]+)/?",
@@ -161,10 +187,17 @@ def resolve_legacy_listing_target(path):
                 filters,
                 "mapped",
             )
+        if board is not None:
+            filters["board_slug"] = board.slug
+            return (
+                f"/{country.slug}/{state.slug}/board/{board.slug}/boarding/",
+                filters,
+                "mapped",
+            )
         return f"/{country.slug}/{state.slug}/boarding/", filters, "mapped"
 
     city_match = re.fullmatch(
-        r"/(?:boarding-school|management-college)-in-(.+?)/?",
+        r"/(?:boarding-school|management-college|engineering-college)-in-(.+?)/?",
         path,
         re.IGNORECASE,
     )
@@ -193,6 +226,20 @@ def resolve_legacy_listing_target(path):
         "state_slug": city.state.slug,
         "city_slug": city.slug,
     }
+    if board is not None:
+        filters["board_slug"] = board.slug
+        return (
+            f"/{country.slug}/{city.state.slug}/{city.slug}/"
+            f"board/{board.slug}/boarding/",
+            filters,
+            "mapped",
+        )
+    if path.lower().startswith("/engineering-college-"):
+        target = (
+            f"/{country.slug}/{city.state.slug}/{city.slug}/"
+            "colleges/engineering/"
+        )
+        return target, filters, "mapped"
     if path.lower().startswith("/management-college-"):
         target = (
             f"/{country.slug}/{city.state.slug}/{city.slug}/"
