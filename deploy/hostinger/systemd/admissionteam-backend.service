@@ -1,0 +1,16 @@
+[Unit]
+Description=AdmissionTeam Django (Gunicorn)
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/AdmissionTeam/backend
+EnvironmentFile=/var/www/AdmissionTeam/backend/.env
+ExecStart=/var/www/AdmissionTeam/backend/.venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 3 --timeout 120
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

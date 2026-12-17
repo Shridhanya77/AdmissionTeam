@@ -1,10 +1,19 @@
 // Central AdmissionTeam DRF API client — single source of truth
 import { getSearchAnalyticsConsent } from "@/lib/search-analytics";
 
-const DEFAULT_API_BASE = "https://admissionteam-backend.onrender.com/api";
-const configuredApiBase = process.env.NEXT_PUBLIC_API_BASE?.trim();
+import {
+  resolvePublicApiBase,
+  resolveServerApiBase,
+} from "@/lib/self-hosted-api";
 
-export const API_BASE = (configuredApiBase || DEFAULT_API_BASE).replace(/\/+$/, "");
+function configuredApiBase(): string {
+  if (typeof window !== "undefined") {
+    return resolvePublicApiBase();
+  }
+  return resolveServerApiBase();
+}
+
+export const API_BASE = configuredApiBase().replace(/\/+$/, "");
 const API_PATH = new URL(API_BASE).pathname.replace(/\/+$/, "");
 
 /** Map DRF absolute or alternate-host pagination links onto the configured API base. */

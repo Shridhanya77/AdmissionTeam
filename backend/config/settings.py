@@ -758,6 +758,11 @@ OTP_MAX_ATTEMPTS = int(os.getenv("OTP_MAX_ATTEMPTS", "5"))
 OTP_BACKEND = os.getenv("OTP_BACKEND", "database").strip().lower()
 OTP_DEV_DELIVERY = os.getenv("OTP_DEV_DELIVERY", "").strip().lower() in {"1", "true", "yes"}
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/")
+for _frontend_origin in (FRONTEND_URL, PUBLIC_FRONTEND_URL):
+    if _frontend_origin and _frontend_origin not in CORS_ALLOWED_ORIGINS:
+        CORS_ALLOWED_ORIGINS.append(_frontend_origin)
+    if _frontend_origin and _frontend_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_frontend_origin)
 EMAIL_PROVIDER = os.getenv("EMAIL_PROVIDER", "resend").strip().lower()
 OTP_EMAIL_PROVIDER = os.getenv("OTP_EMAIL_PROVIDER", "auto").strip().lower()
 MEILI_URL = os.getenv("MEILI_URL", "").strip().rstrip("/")

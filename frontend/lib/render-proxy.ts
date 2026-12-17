@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-
-const DEFAULT_API_BASE = "https://admissionteam-backend.onrender.com/api";
+import { resolveServerApiBase } from "@/lib/self-hosted-api";
 
 const DROPPED_REQUEST_HEADERS = new Set([
   "host",
@@ -14,8 +13,7 @@ const DROPPED_REQUEST_HEADERS = new Set([
 ]);
 
 export function renderOrigin(): string {
-  const configured = process.env.NEXT_PUBLIC_API_BASE?.trim();
-  const base = configured || DEFAULT_API_BASE;
+  const base = resolveServerApiBase();
   return base.replace(/\/+$/, "").replace(/\/api$/i, "");
 }
 
@@ -34,12 +32,26 @@ export async function proxyToRender(request: NextRequest, upstreamPath: string):
   }
 
   const method = request.method.toUpperCase();
-  const upstream = await fetch(target, {
-    method,
-    headers,
-    body: method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer(),
-    redirect: "manual",
-  });
+  let upstream: Response;
+  try {
+    upstream = await fetch(target, {
+      method,
+      headers,
+      body: method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer(),
+      redirect: "manual",
+    });
+  } catch (reason) {
+    const message = reason instanceof Error ? reason.message : "Upstream fetch failed";
+    return NextResponse.json(
+      {
+        detail: "AdmissionTeam API is not reachable from the web server.",
+        hint: "Start Gunicorn on 127.0.0.1:8000 (see docs/HOSTINGER_VPS.md).",
+        upstream: target.origin,
+        error: message,
+      },
+      { status: 503 },
+    );
+  }
 
   const responseHeaders = new Headers();
   upstream.headers.forEach((value, key) => {

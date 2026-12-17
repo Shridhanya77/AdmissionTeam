@@ -17,6 +17,15 @@ const configuredSiteHost =
   "admission-team.vercel.app";
 const siteHost = configuredSiteHost.replace(/^www\./i, "");
 
+const selfHosted =
+  process.env.SELF_HOSTED === "1" ||
+  siteHost.endsWith(".nip.io") ||
+  siteHost === "localhost" ||
+  siteHost === "127.0.0.1";
+const internalBackendOrigin = (
+  process.env.INTERNAL_BACKEND_ORIGIN || "http://127.0.0.1:8000"
+).replace(/\/+$/, "");
+
 const nextConfig = {
   trailingSlash: true,
   skipTrailingSlashRedirect: false,
@@ -45,6 +54,7 @@ const nextConfig = {
       siteHost.endsWith(".vercel.app") ||
       siteHost.includes("vercel.app") ||
       siteHost.endsWith(".railway.app") ||
+      siteHost.endsWith(".nip.io") ||
       siteHost === "localhost" ||
       siteHost === "127.0.0.1";
 
@@ -87,7 +97,19 @@ const nextConfig = {
     return redirects;
   },
   async rewrites() {
-    return [];
+    if (!selfHosted) return [];
+    return [
+      { source: "/api/:path*", destination: `${internalBackendOrigin}/api/:path*` },
+      { source: "/healthz", destination: `${internalBackendOrigin}/healthz` },
+      { source: "/healthz/", destination: `${internalBackendOrigin}/healthz/` },
+      { source: "/admin/:path*", destination: `${internalBackendOrigin}/admin/:path*` },
+      { source: "/static/:path*", destination: `${internalBackendOrigin}/static/:path*` },
+    ];
+  },
+  env: {
+    ...(selfHosted && !process.env.API_BASE_URL
+      ? { API_BASE_URL: "http://127.0.0.1:8000/api" }
+      : {}),
   },
 };
 

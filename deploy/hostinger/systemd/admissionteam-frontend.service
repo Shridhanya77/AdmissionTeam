@@ -1,0 +1,16 @@
+[Unit]
+Description=AdmissionTeam Next.js
+After=network.target admissionteam-backend.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/AdmissionTeam/frontend
+EnvironmentFile=/var/www/AdmissionTeam/frontend/.env.production
+ExecStart=/usr/bin/npm run start -- --port 3000 --hostname 127.0.0.1
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
